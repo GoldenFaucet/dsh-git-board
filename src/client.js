@@ -153,7 +153,7 @@ window.__ModuleLoader__.load({
       'changes.untracked': '未跟踪',
       'changes.conflicted': '冲突',
       'changes.empty': '没有未提交的变更',
-      'changes.commitPlaceholder': '提交信息(Ctrl+Enter 提交)',
+      'changes.commitPlaceholder': '提交信息(Ctrl+Enter 提交；已填文字会作为 AI 生成提示)',
       'changes.commit': '提交',
       'changes.amend': '修补',
       'changes.stageAll': '全部暂存',
@@ -672,7 +672,7 @@ window.__ModuleLoader__.load({
       'changes.untracked': 'Untracked',
       'changes.conflicted': 'Conflicts',
       'changes.empty': 'No pending changes',
-      'changes.commitPlaceholder': 'Commit message (Ctrl+Enter)',
+      'changes.commitPlaceholder': 'Commit message (Ctrl+Enter; typed text guides AI generation)',
       'changes.commit': 'Commit',
       'changes.amend': 'Amend',
       'changes.stageAll': 'Stage all',
@@ -16034,7 +16034,11 @@ window.__ModuleLoader__.load({
              the session cwd, which need not be one (several sibling repos). */
           const langDirective = aiLangDirectiveOf(readAiCommitLang())
           const basePrompt = typeof settings.prompt === 'string' ? settings.prompt.trim() : ''
-          const effectivePrompt = [langDirective, basePrompt].filter(Boolean).join('\n')
+          const draftNote = typeof message === 'string' ? message.trim() : ''
+          const draftDirective = draftNote !== ''
+            ? 'User notes / draft from the commit box (treat as additional guidance and refine/incorporate accurately with the diff):\n' + draftNote
+            : ''
+          const effectivePrompt = [langDirective, basePrompt, draftDirective].filter(Boolean).join('\n\n')
           const data = await props.request('commit-message', Object.assign(
             {},
             props.base === undefined ? { cwd: props.cwd } : props.base,
@@ -17902,11 +17906,20 @@ window.__ModuleLoader__.load({
       }
 
       const operation = data !== null && data.operation !== null ? data.operation : props.operation
+      const progressText = textMode ? (chosenCount + '/' + conflictCount) : ''
       const header = E('div', { className: 'dsp-cx-head' },
         E('div', { className: 'dsp-cx-headtext' },
-          E('strong', null, t('cx.title')),
           E('span', { className: 'dsp-cx-path', title: path }, path),
-          E('span', { className: 'dsp-cx-sub' }, fill(t('cx.subtitle'), { operation: cxOpName(t, operation) }))),
+          E('span', { className: 'dsp-cx-badge' }, cxOpName(t, operation) + (progressText ? ' · ' + progressText : ''))),
+        textMode ? E('div', { className: 'board-seg dsp-cx-tabs' },
+          E('button', {
+            type: 'button', className: 'board-seg-item', 'data-active': mode === 'hunks' ? 'true' : 'false',
+            onClick: leaveManual,
+          }, t('cx.mode.hunks')),
+          E('button', {
+            type: 'button', className: 'board-seg-item', 'data-active': mode === 'manual' ? 'true' : 'false',
+            onClick: enterManual,
+          }, t('cx.mode.manual'))) : null,
         E('button', {
           type: 'button', className: 'board-icon-btn', title: t('cx.close'), 'aria-label': t('cx.close'),
           disabled: busy, onClick: props.onClose,
@@ -17916,32 +17929,23 @@ window.__ModuleLoader__.load({
       if (data !== null && loading === false) {
         const versions = data.versions || {}
         tools = E('div', { className: 'dsp-cx-tools' },
-          textMode ? E('div', { className: 'board-seg dsp-cx-tabs' },
-            E('button', {
-              type: 'button', className: 'board-seg-item', 'data-active': mode === 'hunks' ? 'true' : 'false',
-              onClick: leaveManual,
-            }, t('cx.mode.hunks')),
-            E('button', {
-              type: 'button', className: 'board-seg-item', 'data-active': mode === 'manual' ? 'true' : 'false',
-              onClick: enterManual,
-            }, t('cx.mode.manual'))) : null,
-          E('div', { className: 'dsp-cx-whole' },
-            textMode ? E('button', {
-              type: 'button', className: 'board-btn board-btn-small dsp-cx-ai-btn', disabled: busy || aiBusy !== null,
-              onClick: () => { void resolveFileAi() },
-            }, aiBusy === 'file' ? t('cx.aiResolving') : t('cx.aiResolveFile')) : null,
-            typeof props.onSendToChat === 'function' ? E('button', {
-              type: 'button', className: 'board-btn board-btn-small dsp-cx-chat-btn', disabled: busy,
-              onClick: () => { props.onSendToChat(path, operation, conflictCount) },
-            }, E(Icon, { name: 'send', size: 12 }), E('span', null, t('cx.sendToChat'))) : null,
-            E('button', {
-              type: 'button', className: 'board-btn board-btn-small', disabled: busy || aiBusy !== null,
-              onClick: () => { void takeWhole('ours') },
-            }, versions.ours === false ? t('cx.takeOursDeleted') : t('cx.takeOurs')),
-            E('button', {
-              type: 'button', className: 'board-btn board-btn-small', disabled: busy || aiBusy !== null,
-              onClick: () => { void takeWhole('theirs') },
-            }, versions.theirs === false ? t('cx.takeTheirsDeleted') : t('cx.takeTheirs'))))
+          textMode ? E('button', {
+            type: 'button', className: 'board-btn board-btn-small dsp-cx-ai-btn', disabled: busy || aiBusy !== null,
+            onClick: () => { void resolveFileAi() },
+          }, aiBusy === 'file' ? t('cx.aiResolving') : t('cx.aiResolveFile')) : null,
+          typeof props.onSendToChat === 'function' ? E('button', {
+            type: 'button', className: 'board-btn board-btn-small dsp-cx-chat-btn', disabled: busy,
+            onClick: () => { props.onSendToChat(path, operation, conflictCount) },
+          }, E(Icon, { name: 'send', size: 12 }), E('span', null, t('cx.sendToChat'))) : null,
+          E('span', { className: 'dsp-cx-tools-spacer' }),
+          E('button', {
+            type: 'button', className: 'board-btn board-btn-small', disabled: busy || aiBusy !== null,
+            onClick: () => { void takeWhole('ours') },
+          }, versions.ours === false ? t('cx.takeOursDeleted') : t('cx.takeOurs')),
+          E('button', {
+            type: 'button', className: 'board-btn board-btn-small', disabled: busy || aiBusy !== null,
+            onClick: () => { void takeWhole('theirs') },
+          }, versions.theirs === false ? t('cx.takeTheirsDeleted') : t('cx.takeTheirs')))
       }
 
       let body = null
@@ -17978,8 +17982,7 @@ window.__ModuleLoader__.load({
           const cid = ordinal
           ordinal += 1
           const choice = choices[cid]
-          const panes = [
-            { id: 'base', label: t('cx.base'), hint: t('cx.baseHint'), text: segment.base },
+          const primaryPanes = [
             { id: 'ours', label: t('cx.ours'), hint: t('cx.oursHint'), text: segment.ours },
             { id: 'theirs', label: t('cx.theirs'), hint: t('cx.theirsHint'), text: segment.theirs },
           ]
@@ -17991,24 +17994,31 @@ window.__ModuleLoader__.load({
           ]
           rendered.push(E('section', { key: 'c' + index, className: 'dsp-cx-block', 'data-cx-choice': choice || '' },
             E('div', { className: 'dsp-cx-block-head' },
-              E('strong', null, fill(t('cx.regionLabel'), { n: cid + 1 })),
-              E('span', { className: 'dsp-cx-choice-status' }, choice === undefined ? t('cx.unselected') : t('cx.choice.' + choice))),
-            E('div', { className: 'dsp-cx-panes' }, panes.map((pane) => E('div', { key: pane.id, className: 'dsp-cx-pane', 'data-side': pane.id },
+              E('div', { className: 'dsp-cx-block-meta' },
+                E('strong', null, fill(t('cx.regionLabel'), { n: cid + 1 })),
+                E('span', { className: 'dsp-cx-choice-status', 'data-picked': choice ? 'true' : 'false' }, choice === undefined ? t('cx.unselected') : t('cx.choice.' + choice))),
+              E('div', { className: 'dsp-cx-choices' }, options.map((option) => E('button', {
+                key: option[0], type: 'button', 'data-cx-option': option[0],
+                className: 'board-btn board-btn-small dsp-cx-opt' + (choice === option[0] ? ' board-btn-primary' : ''),
+                'aria-pressed': choice === option[0] ? 'true' : 'false',
+                disabled: busy || aiBusy !== null, onClick: () => choose(cid, option[0]),
+              }, option[1])),
+                E('button', {
+                  key: 'ai', type: 'button', 'data-cx-option': 'ai',
+                  className: 'board-btn board-btn-small dsp-cx-opt dsp-cx-ai-btn' + (choice === 'ai' ? ' board-btn-primary' : ''),
+                  'aria-pressed': choice === 'ai' ? 'true' : 'false',
+                  disabled: busy || aiBusy !== null, onClick: () => { void resolveHunkAi(cid) },
+                }, aiBusy === cid ? t('cx.aiResolving') : t('cx.aiResolveHunk')))),
+            E('div', { className: 'dsp-cx-panes' }, primaryPanes.map((pane) => E('div', {
+              key: pane.id, className: 'dsp-cx-pane', 'data-side': pane.id,
+              'data-selected': choice === pane.id ? 'true' : 'false',
+            },
               E('div', { className: 'dsp-cx-pane-label', title: pane.hint },
                 E('span', null, pane.label), E('small', null, pane.id)),
               E('pre', null, pane.text === '' ? t('cx.empty') : pane.text)))),
-            E('div', { className: 'dsp-cx-choices' }, options.map((option) => E('button', {
-              key: option[0], type: 'button', 'data-cx-option': option[0],
-              className: 'board-btn board-btn-small' + (choice === option[0] ? ' board-btn-primary' : ''),
-              'aria-pressed': choice === option[0] ? 'true' : 'false',
-              disabled: busy || aiBusy !== null, onClick: () => choose(cid, option[0]),
-            }, option[1])),
-              E('button', {
-                key: 'ai', type: 'button', 'data-cx-option': 'ai',
-                className: 'board-btn board-btn-small dsp-cx-ai-btn' + (choice === 'ai' ? ' board-btn-primary' : ''),
-                'aria-pressed': choice === 'ai' ? 'true' : 'false',
-                disabled: busy || aiBusy !== null, onClick: () => { void resolveHunkAi(cid) },
-              }, aiBusy === cid ? t('cx.aiResolving') : t('cx.aiResolveHunk'))),
+            segment.base !== '' ? E('details', { className: 'dsp-cx-base-fold' },
+              E('summary', { title: t('cx.baseHint') }, t('cx.base') + ' (base)'),
+              E('pre', null, segment.base)) : null,
             choice === 'ai' && typeof aiTexts[cid] === 'string' ? E('div', { className: 'dsp-cx-ai-preview' },
               E('div', { className: 'dsp-cx-ai-preview-label' }, t('cx.aiPreview')),
               E('pre', null, aiTexts[cid] === '' ? t('cx.empty') : aiTexts[cid])) : null))
@@ -18033,12 +18043,12 @@ window.__ModuleLoader__.load({
       }
 
       return E('div', {
-        className: 'dsp-cx-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('cx.title'),
+        className: 'dsp-cx-inline', role: 'region', 'aria-label': t('cx.title'), 'data-cx-mode': data === null ? '' : data.mode,
         onKeyDown: (event) => { if (event.key === 'Escape' && busy !== true) { event.stopPropagation(); props.onClose() } },
-      }, E('div', { className: 'dsp-cx-modal', 'data-cx-mode': data === null ? '' : data.mode },
+      },
         header, tools,
         error === null ? null : E('div', { className: 'dsp-cx-error', role: 'alert' }, error),
-        body, footer))
+        body, footer)
     }
 
     function Panel(props) {
@@ -18117,6 +18127,31 @@ window.__ModuleLoader__.load({
          gets its own tab and the user can switch back (v0.26.0). */
       const [splitTab, setSplitTab] = useState('history')
       const [navTab, setNavTab] = useState('changes')
+      const [branchSplitRatio, setBranchSplitRatio] = useState(0.70)
+      const [conflictChangesRatio, setConflictChangesRatio] = useState(0.28)
+      const branchSplitRef = useRef(null)
+      const conflictSplitRef = useRef(null)
+      const startSimpleSplitDrag = (event, hostRef, setRatio, invert) => {
+        if (event.button !== 0 && event.pointerType === 'mouse') return
+        const host = hostRef.current
+        if (!host) return
+        event.preventDefault()
+        const rect = host.getBoundingClientRect()
+        if (rect.height <= 0) return
+        const onMove = (moveEvent) => {
+          const raw = (moveEvent.clientY - rect.top) / rect.height
+          const next = invert ? (1 - raw) : raw
+          setRatio(Math.max(0.15, Math.min(0.85, next)))
+        }
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove)
+          window.removeEventListener('pointerup', onUp)
+          window.removeEventListener('pointercancel', onUp)
+        }
+        window.addEventListener('pointermove', onMove)
+        window.addEventListener('pointerup', onUp)
+        window.addEventListener('pointercancel', onUp)
+      }
       useEffect(() => {
         if (splitTab === 'diff' && patch === '' && patchLoading === false) setSplitTab('history')
       }, [splitTab, patch, patchLoading])
@@ -20317,7 +20352,7 @@ window.__ModuleLoader__.load({
           fill(t(activeConflicts.length > 0 ? 'cx.opPending' : 'cx.opReady'), { operation: cxOpName(t, activeOp), n: activeConflicts.length })),
         activeConflicts.length > 0 ? E('button', {
           type: 'button', className: 'board-btn board-btn-small', disabled: busy,
-          onClick: () => setConflictPath(activeConflicts[0].path),
+          onClick: () => { setNavTab('changes'); setConflictPath(activeConflicts[0].path) },
         }, fill(t('cx.openConflicts'), { n: activeConflicts.length })) : null,
         E('button', {
           type: 'button', className: 'board-btn board-btn-small board-btn-primary', disabled: busy || activeConflicts.length > 0,
@@ -20716,7 +20751,7 @@ window.__ModuleLoader__.load({
         onUnstageAll: () => { void run('unstage', { paths: (summary === null ? [] : summary.changes.staged).map((entry) => entry.path) }) },
         onDiscard: (item, group) => setDialog({ kind: 'discard', item: item, group: group }),
         onDiff: (item, group) => {
-          if (group === 'conflicted') { setConflictPath(item.path); return }
+          if (group === 'conflicted') { setNavTab('changes'); setConflictPath(item.path); return }
           showDiff({ path: item.path, staged: group === 'staged', untracked: group === 'untracked' })
         },
         onChangeMenu: changeMenu,
@@ -21055,25 +21090,54 @@ window.__ModuleLoader__.load({
         setSelectedPath(null)
         setSplitTab('history')
       }
-      const combinedBranchWorktreePane = E('div', { className: 'board-pane board-pane-main' },
-        E('div', { className: 'board-pane board-pane-branch-top' },
+      const combinedBranchWorktreePane = E('div', { className: 'board-pane board-pane-main', ref: branchSplitRef },
+        E('div', { className: 'board-pane', style: { flex: '0 0 ' + Math.round(branchSplitRatio * 1000) / 10 + '%' } },
           E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })),
-        E('div', { className: 'board-gutter board-gutter-h', 'aria-hidden': 'true' }),
-        E('div', { className: 'board-pane board-pane-wt-bottom' }, worktreesPane))
-      const narrowLowerPane = diffActive
-        ? E('div', { className: 'board-pane board-pane-main' },
-            E('div', { className: 'board-nav-backbar' },
-              E('button', { type: 'button', className: 'board-btn board-btn-small board-nav-back', onClick: closeNarrowDiff },
-                view === 'detail' ? ('‹ ' + t('action.details')) : '× ' + t('diff.codeLabel')),
-              E('span', { className: 'board-nav-title', title: selectedPath || '' }, selectedPath || t('diff.codeLabel'))),
-            fillDiff)
-        : commitDetailView !== null
-          ? commitDetailView
-          : historyPane
-      const combinedChangesHistoryPane = E('div', { className: 'board-pane board-pane-main' },
+        E('button', {
+          type: 'button', className: 'board-gutter board-gutter-h', 'aria-label': t('toolbar.tree') + ' / ' + t('worktrees.title'),
+          onPointerDown: (event) => startSimpleSplitDrag(event, branchSplitRef, setBranchSplitRatio, false),
+          onDoubleClick: () => setBranchSplitRatio(0.70),
+        }),
+        E('div', { className: 'board-pane board-pane-main' }, worktreesPane))
+      const conflictView = conflictPath === null ? null : E(ConflictEditor, {
+        key: repoRoot + ':' + conflictPath, t: t, base: base, path: conflictPath, request: request, operation: activeOp,
+        sessionId: sessionId,
+        onSendToChat: (cPath, cOp, cCount) => {
+          const prompt = fill(t('cx.chatPrompt'), { operation: cxOpName(t, cOp), path: cPath, n: cCount })
+          sendToComposer({ text: prompt, fallback: prompt })
+        },
+        onResolved: async () => {
+          await refresh()
+          if (repoRoot !== null) notifyBranchSwitched(sessionId, repoRoot, 'panel')
+        },
+        onClose: () => setConflictPath(null),
+      })
+      const narrowLowerPane = conflictView !== null
+        ? conflictView
+        : diffActive
+          ? E('div', { className: 'board-pane board-pane-main' },
+              E('div', { className: 'board-nav-backbar' },
+                E('button', { type: 'button', className: 'board-btn board-btn-small board-nav-back', onClick: closeNarrowDiff },
+                  view === 'detail' ? ('‹ ' + t('action.details')) : '× ' + t('diff.codeLabel')),
+                E('span', { className: 'board-nav-title', title: selectedPath || '' }, selectedPath || t('diff.codeLabel'))),
+              fillDiff)
+          : commitDetailView !== null
+            ? commitDetailView
+            : historyPane
+      const combinedChangesHistoryPane = E('div', { className: 'board-pane board-pane-main', ref: conflictSplitRef },
         E('div', { className: 'board-pane board-pane-main' }, narrowLowerPane),
-        gutter('changes', 'next'),
-        E('div', { className: 'board-pane board-pane-changes-stack', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane))
+        conflictView !== null
+          ? E('button', {
+              type: 'button', className: 'board-gutter board-gutter-h', 'aria-label': t('cx.title') + ' / ' + t('changes.title'),
+              onPointerDown: (event) => startSimpleSplitDrag(event, conflictSplitRef, setConflictChangesRatio, true),
+              onDoubleClick: () => setConflictChangesRatio(0.28),
+            })
+          : gutter('changes', 'next'),
+        E('div', {
+          className: 'board-pane board-pane-changes-stack',
+          'data-pane': 'changes',
+          style: conflictView !== null ? { height: Math.round(conflictChangesRatio * 1000) / 10 + '%', maxHeight: 'none' } : paneStyle('changes'),
+        }, changesPane))
       const narrowStackBody = E('div', { className: 'board-pane board-pane-main' },
         tabPane(navTab === 'changes', combinedChangesHistoryPane),
         tabPane(navTab === 'tree', combinedBranchWorktreePane))
@@ -21119,9 +21183,9 @@ window.__ModuleLoader__.load({
           leftSidebarOpen ? E('div', { className: 'board-pane board-pane-tree', 'data-pane': 'tree', style: paneStyle('tree') }, leftSidebarContent) : null,
           leftSidebarOpen ? gutter('tree', 'prev') : null,
           E('div', { className: 'board-pane board-pane-main' },
-            commitDetailView !== null ? commitDetailView : historyPane,
-            diffGutter,
-            diffPane),
+            conflictView !== null
+              ? conflictView
+              : E(Fragment, null, commitDetailView !== null ? commitDetailView : historyPane, diffGutter, diffPane)),
           gutter('changes', 'next'),
           E('div', { className: 'board-pane board-pane-changes', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane))
       } else {
@@ -21567,19 +21631,6 @@ window.__ModuleLoader__.load({
           onClose: () => setGitOutput(null),
         }),
         overlays,
-        conflictPath === null ? null : E(ConflictEditor, {
-          key: repoRoot + ':' + conflictPath, t: t, base: base, path: conflictPath, request: request, operation: activeOp,
-          sessionId: sessionId,
-          onSendToChat: (cPath, cOp, cCount) => {
-            const prompt = fill(t('cx.chatPrompt'), { operation: cxOpName(t, cOp), path: cPath, n: cCount })
-            sendToComposer({ text: prompt, fallback: prompt })
-          },
-          onResolved: async () => {
-            await refresh()
-            if (repoRoot !== null) notifyBranchSwitched(sessionId, repoRoot, 'panel')
-          },
-          onClose: () => setConflictPath(null),
-        }),
         E(ToastStack, { t: t, toasts: toasts }))
     }
 
@@ -21777,6 +21828,7 @@ window.__ModuleLoader__.load({
       '.board-body-columns .board-pane-main{flex:1 1 360px;min-width:360px}',
       '.board-pane-changes{width:290px;flex:0 1 auto;min-width:200px;border-left:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 26%,transparent)}',
       '.board-pane-changes-stack{height:70%;max-height:70%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-pane-changes-conflict{height:28%;max-height:28%}',
       /* v0.26.1: both stacked chromes show history and diff in one tabbed
          window; the strip is the window's tab bar (the compact chrome also
          hosts the changes count and the tree toggle in it). */
@@ -22417,48 +22469,54 @@ window.__ModuleLoader__.load({
       /* ---- dsh-git-board: operation bar, pull dialog, conflict editor ---- */
       '.dsp-opbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 8px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 10%,transparent)}',
       '.dsp-opbar-text{flex:1 1 160px;min-width:0;color:var(--dsw-alias-label-primary);font-weight:500;line-height:1.45}',
-      '.dsp-cx-overlay{position:absolute;inset:0;z-index:65;display:flex;box-sizing:border-box;padding:8px;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.36));backdrop-filter:blur(2px)}',
-      '.dsp-cx-modal{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 8px 28px rgba(0,0,0,.18)}',
-      '.dsp-cx-head{display:flex;align-items:center;gap:8px;padding:8px 12px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
-      '.dsp-cx-headtext{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-weight:400}',
-      '.dsp-cx-headtext strong{font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary)}',
-      '.dsp-cx-path{font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}',
-      '.dsp-cx-sub{font-size:11px;color:var(--dsw-alias-label-tertiary)}',
-      '.dsp-cx-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 12px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)) 45%,transparent)}',
-      '.dsp-cx-whole{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-left:auto}',
-      '.dsp-cx-ai-btn{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 38%,var(--dsw-alias-border-l2));background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);color:var(--dsw-alias-brand-primary)}',
-      '.dsp-cx-ai-btn:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent)}',
-      '.dsp-cx-ai-btn.board-btn-primary{color:#fff;background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}',
+      '.dsp-cx-inline{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary)}',
+      '.dsp-cx-head{display:flex;align-items:center;gap:8px;padding:6px 10px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
+      '.dsp-cx-headtext{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-weight:400}',
+      '.dsp-cx-path{font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;font-weight:500;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.dsp-cx-badge{flex:none;padding:1px 7px;border-radius:999px;corner-shape:round;font-size:11px;font-weight:500;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dsp-cx-tools{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:5px 10px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:transparent}',
+      '.dsp-cx-tools-spacer{flex:1;min-width:4px}',
+      '.dsp-cx-ai-btn{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-weight:500}',
+      '.dsp-cx-ai-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}',
+      '.dsp-cx-ai-btn.board-btn-primary{color:var(--dsw-alias-label-primary-inverted,#fff);background:var(--dsw-alias-brand-primary);border-color:transparent}',
       '.dsp-cx-chat-btn{display:inline-flex;align-items:center;gap:4px}',
-      '.dsp-cx-regions{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px 12px;font-weight:400}',
-      '.dsp-cx-auto{margin:0;padding:4px 8px;max-height:110px;overflow:auto;border-left:2px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
-      '.dsp-cx-block{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);padding:8px 10px;display:flex;flex-direction:column;gap:7px;min-width:0;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)) 38%,transparent)}',
-      '.dsp-cx-block[data-cx-choice="ours"],.dsp-cx-block[data-cx-choice="theirs"],.dsp-cx-block[data-cx-choice="both-ot"],.dsp-cx-block[data-cx-choice="both-to"],.dsp-cx-block[data-cx-choice="ai"]{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,var(--dsw-alias-border-l2))}',
-      '.dsp-cx-block-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}',
-      '.dsp-cx-block-head strong{font-weight:500;color:var(--dsw-alias-label-primary)}',
-      '.dsp-cx-choice-status{padding:1px 7px;border-radius:999px;corner-shape:round;font-size:11px;font-weight:500;color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
-      '.dsp-cx-panes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0}',
+      '.dsp-cx-regions{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:8px 10px;font-weight:400}',
+      '.dsp-cx-auto{margin:0;padding:4px 8px;max-height:96px;overflow:auto;border-left:2px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
+      '.dsp-cx-block{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);overflow:hidden;display:flex;flex-direction:column;min-width:0;background:var(--dsw-alias-bg-layer-1)}',
+      '.dsp-cx-block[data-cx-choice="ours"],.dsp-cx-block[data-cx-choice="theirs"],.dsp-cx-block[data-cx-choice="both-ot"],.dsp-cx-block[data-cx-choice="both-to"],.dsp-cx-block[data-cx-choice="ai"]{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 50%,var(--dsw-alias-border-l2))}',
+      '.dsp-cx-block-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent);font-size:12px}',
+      '.dsp-cx-block-meta{display:inline-flex;align-items:center;gap:6px}',
+      '.dsp-cx-block-meta strong{font-weight:500;color:var(--dsw-alias-label-primary)}',
+      '.dsp-cx-choice-status{padding:1px 7px;border-radius:999px;corner-shape:round;font-size:11px;font-weight:500;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dsp-cx-choice-status[data-picked="true"]{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}',
+      '.dsp-cx-choices{display:flex;align-items:center;flex-wrap:wrap;gap:4px}',
+      '.dsp-cx-opt{height:22px;padding:0 7px;font-size:11px}',
+      '.dsp-cx-panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}',
       '.board-root-narrow .dsp-cx-panes{grid-template-columns:minmax(0,1fr)}',
-      '.dsp-cx-pane{display:flex;flex-direction:column;min-width:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xs,6px);overflow:hidden;background:var(--dsw-alias-bg-layer-1)}',
-      '.dsp-cx-pane[data-side="ours"]{border-top:2px solid var(--dsw-alias-state-success-primary)}',
-      '.dsp-cx-pane[data-side="theirs"]{border-top:2px solid var(--dsw-alias-brand-primary)}',
-      '.dsp-cx-pane[data-side="base"]{border-top:2px solid var(--dsw-alias-label-tertiary)}',
-      '.dsp-cx-pane-label{display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding:4px 7px;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:11px;font-weight:500;color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)) 55%,transparent)}',
+      '.dsp-cx-pane{display:flex;flex-direction:column;min-width:0}',
+      '.dsp-cx-pane + .dsp-cx-pane{border-left:1px solid var(--dsw-alias-border-l2)}',
+      '.board-root-narrow .dsp-cx-pane + .dsp-cx-pane{border-left:none;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.dsp-cx-pane[data-side="ours"]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 6%,transparent);box-shadow:inset 2px 0 0 var(--dsw-alias-state-success-primary)}',
+      '.dsp-cx-pane[data-side="theirs"]{background:color-mix(in srgb,var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary)) 6%,transparent);box-shadow:inset 2px 0 0 var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary))}',
+      '.dsp-cx-pane[data-selected="true"]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}',
+      '.dsp-cx-pane-label{display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding:3px 8px;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:11px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
       '.dsp-cx-pane-label small{font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:10px;font-weight:400;color:var(--dsw-alias-label-tertiary)}',
-      '.dsp-cx-pane pre{margin:0;padding:6px 7px;max-height:180px;overflow:auto;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
-      '.dsp-cx-choices{display:flex;align-items:center;flex-wrap:wrap;gap:5px}',
-      '.dsp-cx-ai-preview{border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-xs,6px);overflow:hidden;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 5%,var(--dsw-alias-bg-layer-1))}',
-      '.dsp-cx-ai-preview-label{padding:3px 7px;border-bottom:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,var(--dsw-alias-border-l2));font-size:11px;font-weight:500;color:var(--dsw-alias-brand-primary)}',
-      '.dsp-cx-ai-preview pre{margin:0;padding:6px 7px;max-height:160px;overflow:auto;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
-      '.dsp-cx-manualwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:10px 12px}',
-      '.dsp-cx-manual{flex:1;min-height:160px;width:100%;box-sizing:border-box;resize:none;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;line-height:1.5;font-weight:400;outline:none}',
-      '.dsp-cx-manual:focus{border-color:var(--dsw-alias-brand-primary)}',
+      '.dsp-cx-pane pre{margin:0;padding:6px 8px;max-height:180px;overflow:auto;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
+      '.dsp-cx-base-fold{border-top:1px solid var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-tertiary)}',
+      '.dsp-cx-base-fold summary{padding:3px 8px;cursor:pointer;user-select:none}',
+      '.dsp-cx-base-fold pre{margin:0;padding:5px 8px;max-height:120px;overflow:auto;border-top:1px solid var(--dsw-alias-border-l2);font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary)}',
+      '.dsp-cx-ai-preview{border-top:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 5%,transparent)}',
+      '.dsp-cx-ai-preview-label{padding:3px 8px;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:11px;font-weight:500;color:var(--dsw-alias-label-primary)}',
+      '.dsp-cx-ai-preview pre{margin:0;padding:6px 8px;max-height:160px;overflow:auto;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
+      '.dsp-cx-manualwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:8px 10px}',
+      '.dsp-cx-manual{flex:1;min-height:140px;width:100%;box-sizing:border-box;resize:none;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;line-height:1.5;font-weight:400;outline:none}',
+      '.dsp-cx-manual:focus{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary))}',
       '.dsp-cx-manual-hint{font-size:11px;color:var(--dsw-alias-label-tertiary);line-height:1.45}',
       '.dsp-cx-warn{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
       '.dsp-cx-center{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;color:var(--dsw-alias-label-secondary);text-align:center;font-weight:400}',
       '.dsp-cx-notice{padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6}',
-      '.dsp-cx-error{margin:6px 12px 0;padding:6px 10px;flex:none;border-radius:var(--dsw-radius-sm,8px);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
-      '.dsp-cx-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;flex:none;border-top:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
+      '.dsp-cx-error{margin:6px 10px 0;padding:6px 10px;flex:none;border-radius:var(--dsw-radius-sm,8px);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
+      '.dsp-cx-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 10px;flex:none;border-top:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
       '.dsp-cx-status{flex:1 1 140px;min-width:0;font-size:11px;line-height:1.45;color:var(--dsw-alias-label-secondary);font-weight:400}',
       '.dsp-cx-foot-actions{display:flex;align-items:center;gap:6px;margin-left:auto}',
       /* ---- layout refresh: calmer typography, grouped toolbar, softer surfaces ---- */

@@ -2805,8 +2805,8 @@ test('clicking a changed file shows its diff in every chrome (v0.25.1)', () => {
     'the stacked chrome hands its divider to the changes list as well')
   assert.match(client, /board-body-stack[\s\S]{0,200}narrowStackBody/,
     'the stacked chrome renders the unified icon-switched body')
-  assert.match(client, /E\('div', \{ className: 'board-pane board-pane-main' \},\s*commitDetailView !== null \? commitDetailView : historyPane,/,
-    'the three-column chrome keeps its history/detail + diff split directly in the main pane')
+  assert.match(client, /E\('div', \{ className: 'board-pane board-pane-main' \},\s*conflictView !== null/,
+    'the three-column chrome hosts conflict editor, commit detail, history and diff in the main pane')
   assert.match(client, /const diffPaneOf = \(fill\) => [^\n]*style: fill === true \? null : paneStyle\('diff'\)/,
     'the split pane still consumes the stored size')
   assert.match(client, /setSelectedPath\(seed\.path === undefined \? null : seed\.path\)/,
