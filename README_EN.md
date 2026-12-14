@@ -6,19 +6,47 @@
 ![Node.js](https://img.shields.io/badge/node-%3E%3D24.9-339933)
 ![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.1-4d6bfe)
 
-A Git panel plugin for DeepSeek Harness (DSH), built on top of [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git). No build step required; manage branches, commit history, working-tree changes, and merge conflicts directly in a session tab or sidebar.
+A Git panel plugin for DeepSeek Harness (DSH), evolved from [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git) (0.42.0). Single-file and zero-build: install and manage branches, commit history, working-tree changes, merge conflicts, multi-repo workspaces, and turn-level file rollbacks directly inside a session tab or sidebar.
 
 ![Three-column repository workbench](docs/screenshots/workbench.png)
 
 ## Highlights
 
-Building on upstream `dsh-ide-git`, `dsh-git-board` adds and reworks the following capabilities for conversational coding and multi-repo workflows:
+Building on upstream `dsh-ide-git`, `dsh-git-board` introduces and reworks the following capabilities for conversational coding, narrow sidebars, and multi-repository workflows:
 
-- **Undo to this point**: every user message includes a standalone **Undo to this point** button with no external chat plugin required. It verifies and restores workspace files in reverse turn order (covering edits, deletions, additions, and binary files while checking for later manual changes), truncates that message and all subsequent turns (persisted across reloads), and restores the original prompt to the composer. If session truncation fails, file restoration is automatically rolled back. See [docs/ROLLBACK.md](docs/ROLLBACK.md).
-- **All-repositories overview**: inspect every Git repository in the workspace at a glance. Dirty repositories appear as individual cards supporting inline file inspection, staging, commits, and diffs; clean repositories stay compact with equal card width and responsive wrapping.
-- **Inline three-way conflict editor with dual AI assistance**: embedded directly inside the main pane (keeping remaining conflicted files visible) with side-by-side `ours / theirs` diff cards and collapsible `base`; supports per-hunk and whole-file **AI Resolve** (previewed before saving), one-click **Send to chat**, manual editing, and continue/abort controls for `merge`, `rebase`, `cherry-pick`, and `revert`.
-- **Composer Git status capsule & enhanced AI commits**: displays the active repository, branch, ahead/behind counts, and dirty file/line details in the chat composer bar; the commit composer adds persistent **ZH / EN** language toggles (selecting both produces a parallel bilingual translation), treats typed draft notes as AI guidance, and tints staged, unstaged, and conflicted rows for instant clarity.
-- **Unified icon navigation & refined workbench**: consolidates narrow sidebars into two draggable split views (**History + Changes** 30/70 and **Branches + Worktrees** 70/30) with double-click inline diff/detail expansion and no overlapping drawers; pairs an on-demand history filter drawer with IME-safe `Ctrl/Cmd + Enter` commits, async host I/O, and background-tab poll pausing.
+### Undo to any point in a conversation
+
+Every user message carries a standalone **Undo to this point** button with no external chat plugin required. It verifies and restores workspace files in reverse turn order (covering edits, deletions, additions, and binary files while checking for later manual edits), truncates that message and all subsequent turns (persisted across reloads), and puts the original prompt back into the composer for editing. If session truncation fails, file restoration is automatically rolled back. See [docs/ROLLBACK.md](docs/ROLLBACK.md).
+
+### Inline three-way conflict editor with dual AI assistance
+
+When a `merge`, `rebase`, `cherry-pick`, or `revert` hits conflicts, clicking **Resolve conflicts** or double-clicking a conflicted file jumps directly into an inline three-way conflict editor inside the main pane instead of a blocking full-screen modal. The changes list remains visible underneath (automatically tucked to 28% height with a draggable divider) so you can inspect remaining conflicts and switch files seamlessly.
+
+- Side-by-side `ours / theirs` code panes with semantic tinting and collapsible `base` (automatically stacking on narrow viewports);
+- In-editor **AI suggest** (per-hunk with 20 lines of surrounding context) and **AI resolve** (whole-file), reusing the active DSH model route and plugin model/reasoning settings, stripping markdown code fences, rejecting leftover conflict markers, and always previewing before writing to disk;
+- One-click **Send to chat** to populate the DSH composer with the conflicted file path, operation, and conflict count so the active session agent can resolve complex cross-file conflicts with full context;
+- Built-in continue and abort controls for active Git operations.
+
+### All-repositories overview
+
+Inspect every Git repository in the workspace on one screen. Dirty repositories appear as individual cards supporting inline file inspection, staging, AI commit messages, commits, and diffs; clean repositories stay compact in the same responsive wrapping grid (440px base, 500px max, preventing lone trailing cards from stretching full width).
+
+### Composer Git status capsule
+
+Displays the active repository, branch, ahead/behind counts, and dirty file/line details directly in the chat composer bar, adapting across wide, medium, and narrow widths with quick repository and branch switching.
+
+### Enhanced AI commits and staging clarity
+
+- Persistent **ZH / EN** language toggles in both the main commit box and overview cards (synced globally across mounted panes); selecting both produces a parallel bilingual commit message (Simplified Chinese followed by its English translation);
+- Draft notes as AI guidance: any text already typed in the commit box is included as guidance when clicking **Write with AI**, while keeping one-click undo back to your original notes;
+- Instant staging clarity: staged (green tint + left accent), unstaged/untracked (warm amber tint), and conflicted (red tint + left accent) rows and group headers stand apart at a glance;
+- Right-aligned Amend, Stage All, Commit, and Commit & Push bar with IME-safe `Ctrl/Cmd + Enter` submission.
+
+### Sidebar-first layout and unified interaction
+
+- Unified icon-rail navigation in narrow sidebars: two consolidated, draggable split views — **Workbench (History & Changes)** (30/70) and **Branches & Worktrees** (70/30); wide three-column mode (>= 880px) also shares the left sidebar between branches and worktrees;
+- Consistent selection model across changes, history, branches, tags, commit details, and worktrees: single-click selects, `Shift` range-selects, `Ctrl/Cmd` toggles, `Ctrl+A` selects all, `Ctrl+C` copies paths, and double-click opens inline diffs or commit details with no floating overlay drawers;
+- Every divider supports smooth pointer dragging with text-selection lock and double-click reset; the history toolbar packs advanced filters into an on-demand funnel drawer with an active-count badge; host I/O is fully async and background polling pauses when the tab is hidden.
 
 <details>
 <summary>More screenshots (Three-way conflict editor / All-repositories overview)</summary>
@@ -33,9 +61,9 @@ Building on upstream `dsh-ide-git`, `dsh-git-board` adds and reworks the followi
 
 Retains the foundational Git workbench implemented by [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git):
 
-- Responsive three-column workbench (branch tree, commit graph, changes & commit) on wide screens and stacked layout in narrow sidebars, with inline diff viewing.
-- Staging, unstaging, discarding, directory grouping, multi-select batch actions, amend, commit & push, and optional AI commit message generation using the active DSH model.
-- Standard branch and remote management: checkout, create, rename, merge, rebase, delete, compare, stash, and tags.
+- Wide three-column workbench (branch tree, commit graph, changes & commit) and inline diff viewer (split/unified modes, line wrap, and send-lines-to-chat).
+- Staging, unstaging, discarding, directory grouping, batch actions, amend, commit & push, and pull with selectable strategies (`merge`, `rebase`, `ff-only`).
+- Standard branch, remote, stash, tag, and worktree management with a reversible undo stack.
 
 ## Install
 
