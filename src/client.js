@@ -21989,7 +21989,7 @@ window.__ModuleLoader__.load({
       '.board-pane-tree{width:200px;flex:0 1 auto;min-width:140px;border-right:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 26%,transparent)}',
       '.board-pane-tree-stack{max-height:20%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       '.board-pane-main{flex:1;min-width:0}',
-      '.board-body-columns .board-pane-main{flex:1 1 360px;min-width:360px}',
+      '.board-body-columns>.board-pane-main{flex:1 1 360px;min-width:360px}',
       '.board-pane-changes{width:290px;flex:0 1 auto;min-width:200px;border-left:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 26%,transparent)}',
       '.board-pane-changes-stack{height:70%;max-height:70%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       /* v0.26.1: both stacked chromes show history and diff in one tabbed

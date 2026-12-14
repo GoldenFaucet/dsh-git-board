@@ -3223,7 +3223,7 @@ test('three-column threshold and flexible widths protect the commit graph', () =
   assert.match(cssRule('.board-pane-tree'), /min-width:140px/)
   assert.match(cssRule('.board-pane-changes'), /flex:0 1 auto/, 'the changes column can shrink')
   assert.match(cssRule('.board-pane-changes'), /min-width:200px/)
-  assert.match(cssRule('.board-body-columns .board-pane-main'), /min-width:360px/, 'the graph keeps at least 360px in columns mode')
+  assert.match(cssRule('.board-body-columns>.board-pane-main'), /min-width:360px/, 'the graph keeps at least 360px in columns mode without forcing nested sidebar panes to 360px')
   assert.match(cssRule('.board-pane-changes-stack'), /max-height:70%/, 'vertical changes pane defaults to 70% height below history')
   assert.match(client, /'stack:changes': \{ ratio: 0\.70 \}/, 'stack default matches the 70% stylesheet height')
   assert.match(client, /'compact:changes': \{ ratio: 0\.70 \}/, 'compact default matches the 70% stylesheet height')
