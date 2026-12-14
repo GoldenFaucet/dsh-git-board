@@ -1662,7 +1662,7 @@ test('the ai commit message keeps the model honest and the input bounded', async
   assert.equal(thought.text, 'feat: x', 'reasoning text never lands in the message')
 
   // 2 — the budget: per-file lines, total bytes, lock files and binaries.
-  const long = 'diff --git a/big.txt b/big.txt\n' + Array.from({ length: 200 }, (_, i) => '+line ' + i).join('\n')
+  const long = 'diff --git a/big.txt b/big.txt\n' + Array.from({ length: api.COMMIT_FILE_LINES + 50 }, (_, i) => '+line ' + i).join('\n')
   const lock = 'diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml\n+x'
   const binary = 'diff --git a/logo.png b/logo.png\n+binary'
   const bounded = api.commitInputOf(long, lock + '\n' + binary)

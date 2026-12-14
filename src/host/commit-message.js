@@ -12,9 +12,9 @@ import { summary, diff } from './read.js'
    Config document it renders), so a setting change takes effect on the next
    click without the host caching anything. */
 const COMMIT_MAX_PROMPT_CHARS = 2000
-const COMMIT_TOTAL_BYTES = 12 * 1024
-const COMMIT_FILE_BYTES = 2048
-const COMMIT_FILE_LINES = 80
+const COMMIT_TOTAL_BYTES = 48 * 1024
+const COMMIT_FILE_BYTES = 16 * 1024
+const COMMIT_FILE_LINES = 400
 const COMMIT_MAX_FILES = 30
 const COMMIT_BINARY = /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|tgz|bz2|xz|7z|jar|war|woff2?|ttf|otf|eot|mp[34]|mov|avi|mkv|so|dylib|dll|exe|bin|wasm|class|o|a)$/i
 
@@ -49,7 +49,30 @@ function commitInputOf(stagedPatch, unstagedPatch) {
     let body = 'diff --git ' + part
     let trimmed = false
     const lines = body.split('\n')
-    if (lines.length > COMMIT_FILE_LINES) { body = lines.slice(0, COMMIT_FILE_LINES).join('\n'); trimmed = true }
+    if (lines.length > COMMIT_FILE_LINES) {
+      /* Sample across all hunks instead of keeping only the top lines, so
+         edits later in a large file (after i18n blocks, etc.) still reach the model. */
+      const hunkStarts = []
+      for (let idx = 0; idx < lines.length; idx += 1) {
+        if (lines[idx].startsWith('@@ ')) hunkStarts.push(idx)
+      }
+      if (hunkStarts.length > 1) {
+        const header = lines.slice(0, hunkStarts[0])
+        const perHunk = Math.max(4, Math.floor((COMMIT_FILE_LINES - header.length) / hunkStarts.length))
+        const sampled = header.slice()
+        for (let h = 0; h < hunkStarts.length; h += 1) {
+          const start = hunkStarts[h]
+          const end = h + 1 < hunkStarts.length ? hunkStarts[h + 1] : lines.length
+          const slice = lines.slice(start, Math.min(end, start + perHunk))
+          sampled.push(...slice)
+          if (sampled.length >= COMMIT_FILE_LINES) break
+        }
+        body = sampled.slice(0, COMMIT_FILE_LINES).join('\n')
+      } else {
+        body = lines.slice(0, COMMIT_FILE_LINES).join('\n')
+      }
+      trimmed = true
+    }
     if (body.length > COMMIT_FILE_BYTES) { body = body.slice(0, COMMIT_FILE_BYTES); trimmed = true }
     /* A file the total budget then drops was never sent, so it must not report
        as "truncated": truncated means "the model saw a shortened version". */
@@ -292,7 +315,8 @@ async function commitMessage(payload) {
     const route = await commitRouteOf(payload)
     const sums = await summary(scope)
     const stagedPatch = sums.changes.staged.length > 0 ? (await diff(Object.assign({}, scope, { staged: true }))).patch : ''
-    const input = commitInputOf(stagedPatch, (await diff(scope)).patch)
+    const unstagedPatch = stagedPatch === '' ? (await diff(scope)).patch : ''
+    const input = commitInputOf(stagedPatch, unstagedPatch)
     if (input.files.length === 0) {
       if (input.dropped > 0) {
         throw new PanelError('only-ignored-changes', 'the only changes are lock files or binary files, which are not sent to the model; stage a source change first')
