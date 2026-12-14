@@ -1,6 +1,6 @@
 {
   "id": "dsh-external/dsh-git-board",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "main": "./src/index.js",
   "description": "dsh-git-board：DeepSeek Harness 的可视化 Git 面板，提供仓库总览、分支图谱、变更提交与三方冲突解决。",
   "engines": {
