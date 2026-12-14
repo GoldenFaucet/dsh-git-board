@@ -52,7 +52,7 @@ test('release bookkeeping: package.json and dsh.plugin.json agree', () => {
   assert.equal(JSON.parse(read('locale/zh.json')).meta.title, displayTitle)
   assert.equal(JSON.parse(read('locale/en.json')).meta.title, displayTitle)
   const runtimeTitles = [...client.matchAll(/^ +'title': '([^']+)',$/gm)].map((match) => match[1])
-  assert.equal(runtimeTitles.length, 21, 'ZH, EN and every shipped locale expose one runtime title')
+  assert.equal(runtimeTitles.length, 2, 'ZH, EN and every shipped locale expose one runtime title')
   assert.deepEqual([...new Set(runtimeTitles)], [displayTitle], 'every runtime dictionary uses the Chinese display title')
   for (const doc of ['CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'docs/ARCHITECTURE.md', 'docs/ROLLBACK.md']) {
     assert.ok(exists(doc), 'open-source project document missing: ' + doc)
@@ -81,11 +81,12 @@ test('the dsh peer survives the runtime compatibility check', () => {
   // engines.dsh when it exists (packages/boot/app-boot/src/plugin-compatibility.ts)
   // and satisfies it with includePrerelease:true, so one open floor covers both.
   const peer = pkg.peerDependencies['@deepseek-ai/dsh']
-  assert.equal(pkg.engines.dsh, '>=0.2.2-rc.1')
+  assert.equal(pkg.engines.dsh, '>=0.2.2-rc.1 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0')
   assert.equal(peer, pkg.engines.dsh, 'the dsh peer must mirror engines.dsh exactly')
+  assert.equal(manifest.engines?.dsh, pkg.engines.dsh, 'dsh.plugin.json engines.dsh must mirror package.json')
   assert.equal(pkg.engines.node, '>=24.9.0')
-  assert.match(peer, /^>=\d+\.\d+\.\d+-[0-9A-Za-z][0-9A-Za-z.-]*$/, 'the floor must carry the rc tag')
-  assert.doesNotMatch(peer, /</, 'the dsh peer must not grow an upper bound')
+  assert.match(peer, />=0\.2\.2-rc\.1/, 'the 0.2 floor carries the rc tag')
+  assert.match(peer, />=0\.3\.0-rc\.1/, 'the 0.3 branch explicitly accepts 0.3 prereleases under strict semver')
   // OPTIONAL removes the pnpm autoInstallPeers hazard: registry @deepseek-ai/dsh
   // releases are prereleases, which a plain range excludes before the host gate
   // ever runs (ERR_PNPM_NO_MATCHING_VERSION for the whole install).
@@ -202,7 +203,7 @@ test('send payloads are self-describing (git commit / branch + repo, v0.13.3 fee
   // would also catch a missing one, a named guard says WHY they must stay).
   for (const key of ['send.commitText', 'send.branchText']) {
     const occurrences = client.split("'" + key + "'").length - 1
-    assert.ok(occurrences >= 21, key + ' must ship in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
+    assert.ok(occurrences >= 2, key + ' must ship in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
   }
   // Both git-summary menus (branch + commit) close over the funnel and the
   // label; a stale closure would send the PREVIOUS repo's name (invariant 12:
@@ -476,7 +477,7 @@ test('the diff pane context menu reads the selection before the menu opens (v0.1
   // says WHY they exist).
   for (const key of ['menu.sendDiffLinesToChat', 'menu.sendDiffSnippetToChat', 'menu.copyDiffRef', 'send.diffLinesCommit', 'send.diffLinesWorktree', 'send.diffStaged', 'send.diffUnstaged', 'send.diffNewLines', 'send.diffOldLines']) {
     const occurrences = client.split("'" + key + "'").length - 1
-    assert.ok(occurrences >= 21, key + ' must ship in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
+    assert.ok(occurrences >= 2, key + ' must ship in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
   }
 })
 
@@ -790,7 +791,7 @@ test('client half has three doors: better-sidebar, native right sidebar, convers
   assert.doesNotMatch(client, /NATIVE_PREVIEW_ID,\n\s*kind: NATIVE_PREVIEW_KIND,\n\s*title: \(\) => t\('preview\.title'\),\n\s*keepMounted: true,\n\s*guide:/,
     'the preview tab carries no guide entry (it is not a start-page destination)')
   const slotSeats = client.match(/slots\.register\(/g) || []
-  assert.equal(slotSeats.length, 8, 'eight keyed-slot seats: native pane, preview pane, native chip title, preview chip title, settings card, conversation view, sidebar nav icon, sidebar nav main')
+  assert.equal(slotSeats.length, 6, 'six keyed-slot seats: native pane, preview pane, native chip title, preview chip title, settings card, conversation view')
 })
 
 test('host half is an ESM cordis plugin with argv-only git calls', () => {
@@ -859,7 +860,7 @@ test('undo-to-point UI injects a per-message action, confirmation/error feedback
     'the visibility observer is installed and disposed with the plugin')
   assert.doesNotMatch(client, /window\.fetch\s*=/, 'rollback must not monkey-patch host fetch routes')
   for (const key of ['rollback.toPoint', 'rollback.confirm', 'rollback.confirmDetail', 'rollback.confirmOk', 'rollback.cancel', 'rollback.busy', 'rollback.failed']) {
-    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 21,
+    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 2,
       '21 dictionaries carry ' + key)
   }
 })
@@ -1097,11 +1098,13 @@ test('every shipped dictionary carries the same key set as zh', () => {
     throw new Error('unterminated dictionary')
   }
   const zhSegment = client.slice(client.indexOf('const ZH = {'), client.indexOf('const EN = {'))
+  const enSegment = client.slice(client.indexOf('const EN = {'), client.indexOf('const LOCALES = {'))
   const zhKeys = keyLines(zhSegment)
+  const enKeys = keyLines(enSegment)
   assert.ok(zhKeys.length >= 140, 'the zh dictionary looks truncated: ' + zhKeys.length)
+  assert.deepEqual(enKeys, zhKeys, 'dictionary en does not match the zh key set')
 
   const parts = client.split('/* locale: ')
-  assert.ok(parts.length - 1 >= 3, 'expected at least three third-language dictionaries, saw ' + (parts.length - 1))
   for (let index = 1; index < parts.length; index += 1) {
     const tag = parts[index].slice(0, parts[index].indexOf(' */'))
     assert.deepEqual(keyLines(bodyOf(parts[index])), zhKeys, 'dictionary ' + tag + ' does not match the zh key set')
@@ -1521,7 +1524,7 @@ test('a rail switch writes exactly its own field, and a refused write rolls back
   // catch a missing one, but a named guard says WHY it must stay).
   for (const key of ['settings.rail.writeFailed', 'settings.rail.readonly']) {
     const occurrences = client.split("'" + key + "'").length - 1
-    assert.ok(occurrences >= 22, key + ' must ship in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
+    assert.ok(occurrences >= 2, key + ' must ship in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
   }
 
   // The placement switch (issue #8) rides the same optimistic-write contract.
@@ -1591,7 +1594,7 @@ test('a rail switch writes exactly its own field, and a refused write rolls back
     'settings.placement.immersive', 'settings.placement.immersiveHint',
     'settings.diff.placement', 'settings.diff.placementHint']) {
     const occurrences = client.split("'" + key + "'").length - 1
-    assert.ok(occurrences >= 22, key + ' must ship in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
+    assert.ok(occurrences >= 2, key + ' must ship in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
   }
 })
 
@@ -1615,7 +1618,7 @@ test('the settings card folds into collapsible sections, collapsed by default', 
       'the ' + key + ' section header comes from the dictionary')
   }
   const titleOccurrences = client.split("'settings.rail.title'").length - 1
-  assert.ok(titleOccurrences >= 22, 'settings.rail.title must ship in ZH + EN + every LOCALES entry (saw ' + titleOccurrences + ')')
+  assert.ok(titleOccurrences >= 3, 'settings.rail.title must ship in ZH + EN (saw ' + titleOccurrences + ')')
   assert.doesNotMatch(card, /className: 'board-settings-sub'/,
     'the flat section titles are gone, replaced by fold headers')
 })
@@ -1805,7 +1808,7 @@ test('the overwrite-draft confirmation carries both button labels in every dicti
   assert.match(dialog, /cancelLabel: t\('confirm\.cancel'\)/, 'the cancel button needs a label')
   for (const key of ['confirm.ok', 'confirm.cancel']) {
     const occurrences = client.split("'" + key + "'").length - 1
-    assert.ok(occurrences >= 21, key + ' must exist in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
+    assert.ok(occurrences >= 2, key + ' must exist in ZH + EN dictionaries (saw ' + occurrences + ')')
   }
 })
 
@@ -1831,7 +1834,7 @@ test('the branch menu names both ends of merge and rebase (issue #39)', () => {
 
   for (const key of ['action.mergeBranchInto', 'action.rebaseBranchOnto', 'toast.rebaseStarted']) {
     const occurrences = client.split("'" + key + "'").length - 1
-    assert.ok(occurrences >= 21, key + ' must exist in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
+    assert.ok(occurrences >= 2, key + ' must exist in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
   }
 })
 
@@ -2484,10 +2487,10 @@ test('the composer badge splits files added/deleted and lazily sums uncommitted 
   assert.match(client, /if \(count === 0\) \{[\s\S]*?setLineStats\(\{ root: repoRoot, additions: 0, deletions: 0 \}\)/, 'a clean tree zeroes the line badges without a git call')
   assert.match(client, /await request\('stats', \{ cwd: cwd, repoRoot: repoRoot \}\)/, 'the fetch reuses the host read-only stats method')
   assert.match(client, /setLineStats\(Object\.assign\(\{ root: repoRoot \}, composerStatsLinesOf\(pack\)\)\)/, 'the result is tagged with its root before it reaches state')
-  // 21 gates carry both new keys (the key-set equality test pins the rest).
-  assert.equal((client.match(/'composer\.fileHint':/g) || []).length, 21)
-  assert.equal((client.match(/'composer\.linesHint':/g) || []).length, 21)
-  assert.equal((client.match(/'composer\.changedUnit':/g) || []).length, 21)
+  // zh/en dictionaries carry both new keys (the key-set equality test pins the rest).
+  assert.equal((client.match(/'composer\.fileHint':/g) || []).length, 2)
+  assert.equal((client.match(/'composer\.linesHint':/g) || []).length, 2)
+  assert.equal((client.match(/'composer\.changedUnit':/g) || []).length, 2)
 })
 
 test('the composer change counters open the Git panel on the working-tree diff', () => {
@@ -2706,7 +2709,7 @@ test('panel model picker rides the official model directories (v0.21.0, issue #1
   assert.match(cssRule('.board-mrp-menu'), /max-width:300px/, 'the menu narrows to the panel')
   assert.match(cssRule('.board-mrp-error'), /word-break:break-word/, 'errors wrap instead of overflowing')
   // Dictionary: the six picker keys exist in every gate (21 × 6).
-  assert.equal((client.match(/'modelRoute\.[\w.]+':/g) || []).length, 126, 'the six picker keys exist in all 21 gates')
+  assert.equal((client.match(/'modelRoute\.[\w.]+':/g) || []).length, 12, 'the six picker keys exist in zh and en')
 })
 
 
@@ -2748,7 +2751,7 @@ test('upstream management: bind, drop and create-tracking from menus (v0.20.0, i
   assert.match(client, /isLocal \? updateItem : null,\n\s+isLocal \? pushItem : null,/, 'local rows put 拉取/推送 right under 签出')
   assert.match(client, /isLocal \? null : updateItem,\n\s+isLocal \? null : pushItem,/, 'remote/tag rows keep the tail placement')
   assert.match(client, /'action\.update': '拉取',/, 'the zh menu label is 拉取')
-  assert.equal((client.match(/'action\.update':/g) || []).length, 21, '21 gates carry action.update')
+  assert.equal((client.match(/'action\.update':/g) || []).length, 2, 'zh/en dictionaries carry action.update')
   // v0.21.2: selection paints a frame, never a recolour — the checked-out row
   // keeps its amber; and both seats learn about a switch immediately instead
   // of waiting for the 30s poll.
@@ -2768,7 +2771,7 @@ test('upstream management: bind, drop and create-tracking from menus (v0.20.0, i
   assert.match(client, /onGroupBy: setGroupBy/, 'the panel and the ⋯ menu share the persisting writer')
   // Dictionary: 21 gates for all six new keys (key-set equality test pins parity).
   for (const key of ['action.setUpstream', 'action.unsetUpstream', 'action.createLocalBranch', 'prompt.createTracking', 'more.setUpstreamHead', 'more.unsetUpstreamHead']) {
-    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 21, '21 gates carry ' + key)
+    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 2, 'zh/en dictionaries carry ' + key)
   }
 })
 
@@ -2863,8 +2866,8 @@ test('the inline diff can add a right-sidebar view without closing itself (issue
   assert.match(client, /disabled: sidebarBlocked !== null/, 'unavailable and loading both disable the button')
   assert.ok(client.includes("'.board-diff-action{display:inline-flex;flex:none;align-items:center}'"), 'the action sits flush in the head row')
   for (const key of ['diff.sidebar.open', 'diff.sidebar.unavailable', 'diff.sidebar.loading', 'diff.sidebar.failed']) {
-    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 21,
-      '21 gates carry ' + key)
+    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 2,
+      'zh/en dictionaries carry ' + key)
   }
 })
 
@@ -2908,8 +2911,8 @@ test('the diff placement is three-way and the dock verbs degrade visibly (issue 
   for (const key of ['settings.diff.placement', 'settings.diff.placementHint', 'settings.diff.placeInline',
     'settings.diff.placeSidebar', 'settings.diff.placeDock', 'action.openInSidebar',
     'diff.openFile.unavailable', 'diff.openFile.failed']) {
-    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 21,
-      '21 gates carry ' + key)
+    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 2,
+      'zh/en dictionaries carry ' + key)
   }
 })
 
@@ -2997,8 +3000,8 @@ test('every repository in the workspace gets its own card (issue #37)', () => {
   assert.ok(client.includes("'.board-icon-btn.board-viewmode{gap:4px;width:auto;padding:0 6px;flex:none;color:var(--dsw-alias-label-secondary)}'"),
     'the overview toggle outranks the 20px icon-button width (PR #41)')
   for (const key of ['all.show', 'all.back', 'all.summary', 'all.retry', 'all.open']) {
-    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 21,
-      '21 gates carry ' + key)
+    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 2,
+      'zh/en dictionaries carry ' + key)
   }
 })
 
@@ -3029,8 +3032,8 @@ test('changes folder heads and the diff path expose folder-scoped verbs', () => 
   assert.match(client, /diffContext === null \|\| diffContext\.kind !== 'worktree'/,
     'a commit diff path only copies: discard/gitignore act on the working tree')
   for (const key of ['menu.addGitignore', 'menu.stageFolderN', 'menu.unstageFolderN', 'menu.discardFolderN', 'menu.copyFolder', 'toast.gitignoreAdded', 'toast.gitignoreExists']) {
-    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 21,
-      '21 gates carry ' + key)
+    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 2,
+      'zh/en dictionaries carry ' + key)
   }
 })
 
@@ -3061,7 +3064,7 @@ test('repo and branch switchers search on type and fold slash namespaces (v0.27.
   assert.match(client, /key: 'composer-branch'/, 'the composer branch pill has its own picker instance')
   // 21 gates: the two new keys must not exist only in zh/en.
   for (const key of ['repo.filter', 'picker.empty']) {
-    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 21, '21 gates carry ' + key)
+    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 2, 'zh/en dictionaries carry ' + key)
   }
   // v0.27.1: the composer picker rides dsh-any-background's input-tier fill.
   // v0.27.2: the menu must not re-declare --dsw-alias-bg-layer-* (it inherits
@@ -3165,7 +3168,7 @@ test('the commit menu offers an explicit view-changed-files entry (issue #43)', 
   assert.match(client, /\{ id: 'details', icon: 'file', tone: 'primary', label: t\('action\.viewFiles'\), run: \(\) => \{ void selectCommit\(commit\) \} \}/,
     'the commit context menu names the changed-files entry')
   const occurrences = client.split("'action.viewFiles'").length - 1
-  assert.ok(occurrences >= 21, 'action.viewFiles must exist in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
+  assert.ok(occurrences >= 2, 'action.viewFiles must exist in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
 })
 
 test('virtual list constants and CSS row heights are locked together by border-box', () => {

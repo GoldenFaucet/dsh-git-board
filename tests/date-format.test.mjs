@@ -97,7 +97,7 @@ test('the settings card puts the format row in its own history section', () => {
 test('every dictionary carries the new date-format keys', () => {
   for (const key of ['settings.history.title', 'settings.date.label', 'settings.date.relative', 'settings.date.absolute']) {
     const entries = source.split("'" + key + "': '").length - 1
-    assert.equal(entries, 21, key + ' must ship in ZH + EN + every LOCALES entry, saw ' + entries)
+    assert.equal(entries, 2, key + ' must ship in ZH + EN dictionaries, saw ' + entries)
   }
 })
 

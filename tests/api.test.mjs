@@ -1384,21 +1384,25 @@ test('worktrees: prune forgets a directory deleted outside the panel', async () 
 /** Drive one commit-message call against a fake llm/sessions pair. */
 async function withServices(llm, sessions, run) {
   let route = null
-  let dispose = null
+  const disposers = []
+  let sawLlmSessions = false
   const ctx = {
     effect: (fn) => fn(),
     webServer: { register: (spec) => { route = spec; return () => {} } },
     inject: (capabilities, callback) => {
-      assert.deepEqual(capabilities, ['llm', 'sessions'])
+      if (Array.isArray(capabilities) && capabilities.length === 2 && capabilities[0] === 'llm' && capabilities[1] === 'sessions') {
+        sawLlmSessions = true
+      }
       callback({
         get: (name) => (name === 'llm' ? llm : (name === 'sessions' ? sessions : undefined)),
         /* The service handle is module state: releasing it here keeps one test's
            fake model out of the next test's host. */
-        effect: (fn) => { dispose = fn() },
+        effect: (fn) => { const d = fn(); if (typeof d === 'function') disposers.push(d) },
       })
     },
   }
   apply(ctx)
+  assert.equal(sawLlmSessions, true, 'apply must inject [llm, sessions] for commit message service')
   const call = (method, payload) => new Promise((resolve, reject) => {
     const req = new EventEmitter()
     req.method = 'POST'
@@ -1417,7 +1421,7 @@ async function withServices(llm, sessions, run) {
   try {
     return await run(call)
   } finally {
-    if (typeof dispose === 'function') dispose()
+    for (const d of disposers) d()
   }
 }
 
