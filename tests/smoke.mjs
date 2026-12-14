@@ -941,8 +941,8 @@ test('a discard is reversible through the same undo stack', () => {
   // Overwriting the working tree is a destructive action like any other: the
   // host snapshots the bytes first, and says so honestly when it cannot.
   for (const needle of [
-    'function snapshotForUndo(root, paths) {',
-    'function snapshotState(root, files) {',
+    'async function snapshotForUndo(root, paths) {',
+    'async function snapshotState(root, files) {',
     "kind: 'discard'",
     'undoBlocked: true',
     'UNDO_MAX_SNAPSHOT_BYTES',
@@ -1422,7 +1422,7 @@ test('the changes header keeps its count right after the title (v0.26.2)', () =>
   // folder groups), so the changes head opts back out of that for its own badge.
   assert.match(client, /'\.board-count\{margin-left:auto;opacity:\.6;font-weight:400\}'/,
     'the shared badge still right-aligns in the group rows')
-  assert.match(client, /'\.board-changes-head \.board-count\{margin-left:0\}'/,
+  assert.match(cssRule('.board-changes-head .board-count'), /margin-left:0/,
     'the changes header pulls its own count back beside the title')
   const head = client.slice(client.indexOf("const head = props.hideHeader === true ? null : E('div', { className: 'board-section-head board-changes-head' }"),
     client.indexOf("const head = props.hideHeader === true ? null : E('div', { className: 'board-section-head board-changes-head' }") + 700)
@@ -2591,7 +2591,9 @@ test('long pill names widen to 260px and scroll only on hover, seamlessly (v0.19
   // structure measured after paint, and ONLY :hover starts the marquee —
   // short names keep the plain ellipsis and never animate.
   assert.match(client, /max-width:260px/, 'the label cap is widened to 260px')
-  assert.equal((client.match(/ComposerMarqueeName, \{ text:/g) || []).length, 2, 'both pill labels (repo + branch) use the marquee name')
+  assert.equal((client.match(/ComposerMarqueeName, \{ key:/g) || []).length, 2, 'both pill labels (repo + branch) key the marquee by their text')
+  assert.match(client, /ComposerMarqueeName, \{ key: 'repo:' \+ repoName, text: repoName \}/, 'a repo switch remounts the label and drops stale marquee state')
+  assert.match(client, /ComposerMarqueeName, \{ key: 'branch:' \+ branchLabel, text: branchLabel \}/, 'a branch switch remounts the label and drops stale marquee state')
   assert.match(client, /function ComposerMarqueeName\(/, 'the marquee name component exists')
   // Overflow detection happens on the real DOM after paint (scrollWidth vs
   // clientWidth); a replaced/unmounted node never re-measures.
@@ -3136,4 +3138,221 @@ test('the commit menu offers an explicit view-changed-files entry (issue #43)', 
     'the commit context menu names the changed-files entry')
   const occurrences = client.split("'action.viewFiles'").length - 1
   assert.ok(occurrences >= 21, 'action.viewFiles must exist in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
+})
+
+test('virtual list constants and CSS row heights are locked together by border-box', () => {
+  const historyHeight = /const HISTORY_ROW_H = (\d+)/.exec(client)
+  const itemHeights = /const ITEM_HEIGHTS = \{ group: (\d+), folder: (\d+), row: (\d+) \}/.exec(client)
+  assert.ok(historyHeight !== null, 'HISTORY_ROW_H must stay greppable')
+  assert.ok(itemHeights !== null, 'ITEM_HEIGHTS must stay greppable')
+  const history = Number(historyHeight[1])
+  const heights = { group: Number(itemHeights[1]), folder: Number(itemHeights[2]), row: Number(itemHeights[3]) }
+  assert.equal(history, 28, 'history row height is 28px')
+  assert.deepEqual(heights, { group: 22, folder: 22, row: 24 }, 'change-list fixed heights are 22/22/24px')
+
+  const commit = cssRule('.board-commit')
+  assert.match(commit, /height:28px/, 'history rows render at HISTORY_ROW_H')
+  assert.match(commit, /box-sizing:border-box/, 'history row height includes padding')
+  const group = cssRule('.board-group-head')
+  assert.match(group, /height:22px/, 'group heads render at ITEM_HEIGHTS.group')
+  assert.match(group, /box-sizing:border-box/, 'group head height includes padding')
+  const folder = cssRule('.board-folder-head')
+  assert.match(folder, /height:22px/, 'folder heads render at ITEM_HEIGHTS.folder')
+  assert.match(folder, /box-sizing:border-box/, 'folder head height includes padding')
+  const fileRow = cssRule('.board-row-file')
+  assert.match(fileRow, /height:24px/, 'file rows render at ITEM_HEIGHTS.row')
+  assert.match(fileRow, /box-sizing:border-box/, 'file row height includes padding')
+  assert.match(cssRule('.board-row'), /box-sizing:border-box/, 'shared row box model is border-box')
+  assert.doesNotMatch(commit, /height:26px/, 'the old 26px content-box mismatch is gone')
+})
+
+test('compact commit box guards IME and exposes amend / commit-and-push entry', () => {
+  const compactStart = client.indexOf('const composer = props.compact === true')
+  const compactEnd = client.indexOf(": E('div', { className: 'board-commit-box' },", compactStart)
+  assert.ok(compactStart >= 0 && compactEnd > compactStart, 'the compact composer branch must stay sliceable')
+  const compact = client.slice(compactStart, compactEnd)
+  assert.match(compact, /event\.isComposing === true/, 'IME composition Enter must not submit')
+  assert.match(compact, /event\.metaKey \|\| event\.ctrlKey/, 'compact submit uses Ctrl/Cmd + Enter like the wide box')
+  assert.doesNotMatch(compact, /if \(event\.key === 'Enter'\) \{/, 'plain Enter no longer submits the compact box')
+  assert.match(compact, /title: t\('changes\.commitPlaceholder'\)/, 'the shortcut is stated in the tooltip')
+  assert.match(compact, /commitLabel/, 'the commit button carries the pending count label')
+  assert.match(compact, /board-commit-more-toggle/, 'compact mode has an entry for the secondary commit actions')
+  assert.match(compact, /board-commit-compact-extra/, 'the entry expands amend and commit-and-push')
+  assert.match(compact, /t\('changes\.amend'\)/, 'amend is reachable from the compact entry')
+  assert.match(compact, /t\('changes\.commitAndPush'\)/, 'commit and push is reachable from the compact entry')
+  const wideStart = compactEnd
+  const wideEnd = client.indexOf('// Folding hides the FILE LIST only.', wideStart)
+  const wide = client.slice(wideStart, wideEnd)
+  assert.match(wide, /event\.isComposing === true/, 'wide commit box also ignores IME composition Enter')
+  assert.match(wide, /commitLabel/, 'wide commit button carries the pending count too')
+})
+
+test('three-column threshold and flexible widths protect the commit graph', () => {
+  assert.match(client, /const COLUMNS_MIN_WIDTH = 880/, 'three columns require at least 880px')
+  assert.match(client, /const [\s\S]{0,500}size\.width >= COLUMNS_MIN_WIDTH/, 'columns switch reads the raised threshold')
+  assert.match(client, /const PANE_MAIN_MIN_W = 360/, 'the middle pane reserves a 360px floor')
+  assert.match(cssRule('.board-pane-tree'), /flex:0 1 auto/, 'the tree column can shrink')
+  assert.match(cssRule('.board-pane-tree'), /min-width:140px/)
+  assert.match(cssRule('.board-pane-changes'), /flex:0 1 auto/, 'the changes column can shrink')
+  assert.match(cssRule('.board-pane-changes'), /min-width:200px/)
+  assert.match(cssRule('.board-body-columns .board-pane-main'), /min-width:360px/, 'the graph keeps at least 360px in columns mode')
+  assert.match(cssRule('.board-pane-changes-stack'), /max-height:50%/, 'vertical changes pane keeps more rows visible')
+  assert.match(client, /'stack:changes': \{ ratio: 0\.50 \}/, 'stack default matches the 50% stylesheet cap')
+  assert.match(client, /'compact:changes': \{ ratio: 0\.50 \}/, 'compact default matches the 50% stylesheet cap')
+})
+
+test('rail icons are not clipped and active/view states stay distinct', () => {
+  const row = cssRule('.board-rail-row')
+  assert.match(row, /overflow:visible/, 'horizontal rail no longer clips the rightmost icon')
+  assert.doesNotMatch(row, /overflow:hidden/, 'the clipping overflow rule is gone')
+  const active = cssRule('.board-rail-btn.board-rail-btn-active')
+  assert.match(active, /color:var\(--dsw-alias-brand-primary\)/, 'active rail button draws its icon in the primary colour')
+  assert.match(active, /box-shadow:inset/, 'active rail button carries a primary indicator/border')
+  assert.match(cssRule('.board-rail-sep'), /background:var\(--dsw-alias-border-l2\)/)
+  assert.match(cssRule('.board-rail-sep-x'), /background:var\(--dsw-alias-border-l2\)/)
+  assert.match(client, /className: vertical \? 'board-rail-sep' : 'board-rail-sep-x'/, 'the rail renders a separator between button groups')
+  assert.match(client, /RAIL_VIEW_IDS\.indexOf\(action\.id\) >= 0/, 'the separator boundary follows the view-action set')
+})
+
+test('stage controls stay discoverable and group heads show hierarchy', () => {
+  const mini = cssRule('.board-mini')
+  assert.match(mini, /opacity:\.35/, 'unselected row actions stay quietly visible')
+  assert.match(mini, /width:20px/, 'mini action hit area is 20px wide')
+  assert.match(mini, /height:20px/, 'mini action hit area is 20px tall')
+  assert.match(client, /\.board-row:hover \.board-mini,\.board-row:focus-within \.board-mini,\.board-row-selected \.board-mini\{opacity:1\}/,
+    'hover, focus and selected rows reveal the actions')
+  assert.match(client, /className: 'board-group-head board-group-head-' \+ row\.group/, 'group heads carry their semantic class')
+  assert.match(client, /className: 'board-group-dot board-group-dot-' \+ row\.group/, 'group heads carry a semantic marker')
+  assert.match(cssRule('.board-group-dot-staged'), /var\(--dsw-alias-state-success-primary\)/, 'staged group marker is green')
+  assert.match(client, /const commitLabel = staged\.length > 0 \? t\('changes\.commit'\) \+ ' \(' \+ staged\.length \+ '\)' : t\('changes\.commit'\)/,
+    'commit button carries the pending staged count')
+})
+
+test('worktrees open in a non-modal drawer with a clear back control and Escape', () => {
+  assert.match(client, /const worktreesOverlay = view === 'worktrees'/, 'worktrees overlay is its own drawer')
+  assert.match(client, /className: 'board-detail-drawer board-wt-drawer'/, 'the drawer reuses the non-modal side drawer surface')
+  assert.match(client, /className: 'board-wt-back'/, 'the drawer header carries a dedicated back control')
+  assert.match(client, /'← ' \+ t\('worktrees\.back'\)/, 'the back control is labelled with a clear arrow and text')
+  assert.match(client, /document\.addEventListener\('keydown', onKeyDown\)/, 'Escape closes the worktree drawer')
+  assert.match(client, /worktreesOverlay,/, 'the worktree drawer is mounted outside the body')
+  assert.doesNotMatch(client, /else if \(view === 'worktrees'\) \{/, 'worktrees no longer replace the main workbench')
+})
+
+test('single click previews diffs while modifier clicks stay pure multi-select', () => {
+  const start = client.indexOf('const handleRowClick = useCallback((event, item, group) => {')
+  const end = client.indexOf('/* Rubber-band selection now comes from', start)
+  assert.ok(start >= 0 && end > start, 'the change-row click handler must stay sliceable')
+  const handler = client.slice(start, end)
+  assert.equal((handler.match(/stableOnDiff\(item, group\)/g) || []).length, 1, 'only the plain-click path switches the diff')
+  const shiftStart = handler.indexOf('if (event.shiftKey === true')
+  const toggleStart = handler.indexOf('if (isToggleModifier(event) === true)')
+  assert.ok(shiftStart >= 0 && toggleStart > shiftStart, 'both modifier branches exist before the plain path')
+  const shiftBranch = handler.slice(shiftStart, toggleStart)
+  assert.match(shiftBranch, /return/, 'Shift selection always returns before the plain-click path')
+  assert.doesNotMatch(shiftBranch, /stableOnDiff/, 'Shift click never opens the diff')
+  const plainStart = handler.indexOf('/* Plain click SELECTS')
+  assert.ok(plainStart > toggleStart, 'the plain-click path follows both modifier branches')
+  const toggleBranch = handler.slice(toggleStart, plainStart)
+  assert.match(toggleBranch, /return/, 'Ctrl/Cmd toggle never opens the diff')
+  assert.doesNotMatch(toggleBranch, /stableOnDiff/, 'Ctrl/Cmd toggle never opens the diff')
+  assert.match(handler, /setSelection[\s\S]*?stableOnDiff\(item, group\)/, 'the plain path selects before previewing the diff')
+})
+
+test('inline discard is spaced away and warns with the error colour on hover', () => {
+  assert.match(client, /className: 'board-mini board-mini-discard'/, 'the discard button has its own hook class')
+  assert.match(cssRule('.board-mini-discard'), /margin-left:4px/, 'discard is spaced away from stage/unstage')
+  assert.match(cssRule('.board-mini.board-mini-discard:hover'), /var\(--dsw-alias-state-error-primary\)/,
+    'discard hover warns in the error colour')
+})
+
+test('long topbar branch names stay on one truncated line', () => {
+  const branch = cssRule('.board-select-branch')
+  assert.match(branch, /white-space:nowrap/, 'branch pill never wraps')
+  assert.doesNotMatch(branch, /white-space:normal/, 'the multi-line rule is gone')
+  assert.doesNotMatch(client, /\.board-select-branch \.board-repo-name\{[^}]*white-space:normal/, 'branch names never wrap')
+  const name = cssRule('.board-select-branch .board-repo-name')
+  assert.match(name, /overflow:hidden/)
+  assert.match(name, /text-overflow:ellipsis/, 'branch names ellipsize')
+  const topbarStart = client.indexOf('const repoTopBar = E')
+  const topbar = client.slice(topbarStart, client.indexOf('const allTopBar = E', topbarStart))
+  assert.match(topbar, /title: branches\.branch/, 'the full branch name stays in the tooltip')
+  assert.match(topbar, /title: branches\.branch \}, branches\.branch\)/, 'the label also carries the full-name tooltip')
+})
+
+test('client stylesheet defines every selector exactly once', () => {
+  const start = client.indexOf('const CSS = [')
+  const end = client.indexOf('].concat(LANE_TRACE_RULES).join', start)
+  assert.ok(start >= 0 && end > start, 'the client stylesheet must stay sliceable')
+  const splitTopLevel = (selector) => {
+    const out = []
+    let depth = 0
+    let current = ''
+    for (const character of selector) {
+      if (character === '(' || character === '[') depth += 1
+      if (character === ')' || character === ']') depth -= 1
+      if (character === ',' && depth === 0) { out.push(current.trim()); current = '' } else current += character
+    }
+    if (current.trim() !== '') out.push(current.trim())
+    return out
+  }
+  const seen = new Set()
+  const duplicates = []
+  let count = 0
+  for (const line of client.slice(start, end).split('\n')) {
+    const match = /^\s*'(.*)',$/.exec(line)
+    if (match === null) continue
+    const rule = match[1]
+    const brace = rule.indexOf('{')
+    if (brace < 0 || !rule.endsWith('}')) continue
+    const selector = rule.slice(0, brace)
+    if (selector.startsWith('@')) continue
+    for (const single of splitTopLevel(selector)) {
+      count += 1
+      if (seen.has(single)) duplicates.push(single)
+      else seen.add(single)
+    }
+  }
+  assert.ok(count >= 650, 'expected the full stylesheet, saw ' + count + ' selectors')
+  assert.deepEqual(duplicates, [], 'duplicate CSS selectors must stay merged into one rule')
+})
+
+test('host filesystem work uses async fs.promises and avoids blocking Sync calls', () => {
+  const targets = ['src/host/write.js', 'src/host/undo.js', 'src/host/conflict.js', 'src/host/repos.js', 'src/host/rollback.js']
+  const blocking = /\b(?:readFileSync|writeFileSync|existsSync|mkdirSync|lstatSync|statSync|readdirSync|unlinkSync|rmSync|renameSync|realpathSync|appendFileSync|mkdtempSync|copyFileSync|openSync|closeSync|chmodSync|readlinkSync)\b/
+  for (const name of targets) {
+    const source = read(name)
+    assert.doesNotMatch(source, blocking, name + ' still blocks the host event loop with a synchronous fs call')
+    assert.match(source, /from 'node:fs\/promises'/, name + ' imports the promise-based fs API')
+  }
+})
+
+test('background polling pauses while hidden and guards against overlapping requests', () => {
+  assert.equal((client.match(/setInterval\(/g) || []).length, 4, 'the four polling timers stay accounted for')
+  assert.match(client, /const timer = setInterval\(\(\) => \{\s+if \(typeof document !== 'undefined' && document\.hidden === true\) return\s+setNow\(Date\.now\(\)\)/,
+    'the load-trace clock pauses while hidden')
+  assert.match(client, /const poll = async \(\) => \{\s+if \(typeof document !== 'undefined' && document\.hidden === true\) return\s+if \(inFlight\) return/,
+    'the diagnostics poll pauses while hidden and stays single-flight')
+  assert.match(client, /const timer = setInterval\(\(\) => \{\s+if \(typeof document !== 'undefined' && document\.hidden === true\) return\s+if \(inFlight === true\) return\s+inFlight = true/,
+    'the panel auto-refresh pauses while hidden and stays single-flight')
+  assert.match(client, /const tickPoll = \(\) => \{\s+if \(typeof document !== 'undefined' && document\.hidden === true\) return\s+if \(inFlight === true\) return\s+inFlight = true\s+void load\(\)\.finally\(\(\) => \{ inFlight = false \}\)/,
+    'the composer pill poll pauses while hidden and stays single-flight')
+})
+
+test('README keeps namespace upgrade notes in the install section and mentions npm', () => {
+  const zh = read('README.md')
+  const en = read('README_EN.md')
+  for (const [name, text, features, install, upgrade, marker] of [
+    ['README.md', zh, '## 功能', '## 安装', '### 升级说明', '0.4.0 起不再兼容'],
+    ['README_EN.md', en, '## Features', '## Install', '### Upgrade notes', 'Starting with 0.4.0'],
+  ]) {
+    const featuresAt = text.indexOf(features)
+    const installAt = text.indexOf(install)
+    const upgradeAt = text.indexOf(upgrade)
+    const markerAt = text.indexOf(marker)
+    assert.ok(installAt > featuresAt && upgradeAt > installAt, name + ': upgrade notes live inside the install section')
+    assert.ok(markerAt > upgradeAt, name + ': the 0.4.0 namespace notice moved out of the intro')
+    const installSection = text.slice(installAt, upgradeAt)
+    assert.match(installSection, /npm/, name + ': install section explains npm package installation')
+    assert.match(installSection, /dsh-git-board/, name + ': install section names the package')
+  }
 })

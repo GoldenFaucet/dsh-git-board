@@ -1,0 +1,57 @@
+name: Bug report
+description: Report a reproducible problem in dsh-git-board
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve dsh-git-board. Remove private repository names, tokens, prompts and session content from logs and screenshots.
+        For security vulnerabilities, use the private report link in SECURITY.md instead of this form.
+  - type: input
+    id: plugin-version
+    attributes:
+      label: dsh-git-board version
+      placeholder: "0.3.0"
+    validations:
+      required: true
+  - type: input
+    id: dsh-version
+    attributes:
+      label: DeepSeek Harness version and OS
+      placeholder: "DSH 0.2.x / Windows 11"
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where does it happen?
+      options:
+        - Conversation view tab
+        - Native right sidebar
+        - dsh-better-sidebar bottom workbench or dock
+        - Composer status pill
+        - Host API / tests
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs or screenshots (optional)

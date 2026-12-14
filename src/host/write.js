@@ -1,6 +1,6 @@
 /** dsh-git-board host: mutating methods. Every destructive one checks confirm. */
 
-import { appendFileSync, existsSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { access, appendFile, readFile, rm, stat } from 'node:fs/promises'
 
 import path from 'node:path'
 
@@ -70,10 +70,14 @@ async function renameTargetsOf(root, paths) {
 /* Two spellings of one path on a case-insensitive filesystem share an inode.
    Deleting the destination of a case-only rename after the source came back
    would delete the restored file itself. */
-function sameFile(left, right) {
+async function pathExists(target) {
+  try { await access(target); return true } catch { return false }
+}
+
+async function sameFile(left, right) {
   try {
-    const a = statSync(left)
-    const b = statSync(right)
+    const a = await stat(left)
+    const b = await stat(right)
     if (a.ino === 0 || b.ino === 0) return false
     return a.dev === b.dev && a.ino === b.ino
   } catch {
@@ -112,8 +116,12 @@ async function restoreTracked(root, paths) {
     const target = path.resolve(root, entry)
     const rel = path.relative(root, target)
     if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) continue
-    if (restored.some((file) => sameFile(file, target))) continue
-    rmSync(target, { force: true })
+    let same = false
+    for (const file of restored) {
+      if (await sameFile(file, target)) { same = true; break }
+    }
+    if (same) continue
+    await rm(target, { force: true })
   }
 }
 
@@ -152,10 +160,10 @@ async function gitignoreAdd(payload) {
   const pattern = '/' + target.split('/').map(gitignoreSegment).join('/') + (directory ? '/' : '')
   const file = path.join(root, '.gitignore')
   let existing = ''
-  if (existsSync(file)) {
-    try {
-      existing = readFileSync(file, 'utf8')
-    } catch (error) {
+  try {
+    existing = await readFile(file, 'utf8')
+  } catch (error) {
+    if (error === null || typeof error !== 'object' || error.code !== 'ENOENT') {
       throw new PanelError('gitignore-unreadable', 'could not read .gitignore: ' + String(error && error.message ? error.message : error), 409)
     }
   }
@@ -165,7 +173,7 @@ async function gitignoreAdd(payload) {
        end up with one LF-only line appended to it. */
     const eol = existing.includes('\r\n') ? '\r\n' : '\n'
     const prefix = existing === '' || existing.endsWith('\n') ? '' : eol
-    appendFileSync(file, prefix + pattern + eol, 'utf8')
+    await appendFile(file, prefix + pattern + eol, 'utf8')
   }
   return { path: pattern, added: present === false, directory: directory }
 }
@@ -183,14 +191,14 @@ async function discard(payload) {
   // discard the addition and leave the deletion behind.
   const targets = untracked ? paths : await renameTargetsOf(root, paths)
   // Last chance to keep the bytes: the checkout/clean below is what destroys them.
-  const files = snapshotForUndo(root, targets)
+  const files = await snapshotForUndo(root, targets)
   if (untracked) await git(root, ['clean', '-f', '-d', '--', ...paths])
   else await restoreTracked(root, targets)
   // A snapshot the host cannot reproduce faithfully means no handle at all — the
   // panel says so instead of showing an undo that would fail later.
   if (files === null) return { discarded: paths.length, untracked: untracked, undoBlocked: true }
   const label = paths.length === 1 ? paths[0] : paths.length + ' paths'
-  const undo = pushUndo(root, { kind: 'discard', label: label, files: files, after: snapshotState(root, files) })
+  const undo = pushUndo(root, { kind: 'discard', label: label, files: files, after: await snapshotState(root, files) })
   return { discarded: paths.length, untracked: untracked, undo: undo }
 }
 
@@ -262,7 +270,7 @@ async function worktreeAdd(payload) {
   const root = await repoRootOf(cwd, payload)
   const target = requireAbsolute(payload.path, 'path')
   if (sameDirectory(target, root)) throw badRequest('path must differ from the current worktree')
-  if (existsSync(target)) throw new PanelError('worktree-exists', 'path already exists: ' + target, 409)
+  if (await pathExists(target)) throw new PanelError('worktree-exists', 'path already exists: ' + target, 409)
   const branch = requireRef(payload.branch, 'branch')
   const checked = await runGit(root, ['check-ref-format', '--branch', branch])
   if (checked.code !== 0) throw badRequest('invalid branch name: ' + branch)
@@ -289,7 +297,7 @@ async function worktreeRemove(payload) {
   if (tree.current === true) throw new PanelError('protected-worktree', 'refusing to remove the worktree this panel is showing', 409)
   if (tree.primary === true) throw new PanelError('protected-worktree', 'refusing to remove the primary worktree', 409)
   if (tree.locked === true) throw new PanelError('worktree-locked', 'worktree is locked; unlock it before removing: ' + target, 409)
-  if (tree.prunable === true || existsSync(target) === false) throw new PanelError('worktree-missing', 'worktree directory is gone; prune the record instead: ' + target, 409)
+  if (tree.prunable === true || (await pathExists(target)) === false) throw new PanelError('worktree-missing', 'worktree directory is gone; prune the record instead: ' + target, 409)
   const dirty = await runGit(target, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
   if (dirty.code !== 0) throw new PanelError('worktree-unreadable', 'could not inspect the worktree: ' + target, 409)
   const hasChanges = dirty.stdout !== ''

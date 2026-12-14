@@ -2,101 +2,67 @@
 
 [简体中文](README.md) | English
 
-> A visual Git workspace for DeepSeek Harness: branches, commit history, working-tree changes and conflict resolution in one focused interface.
-
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Node.js](https://img.shields.io/badge/node-%3E%3D24.9-339933)
 ![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.1-4d6bfe)
 
-dsh-git-board is a Git panel that runs inside DeepSeek Harness. On wide surfaces it is a three-pane workspace — branch tree, commit history, changes and commit composer. On a narrow sidebar it switches to a vertical layout, and the all-repositories overview shows every checkout at a glance.
-
-> **One identifier everywhere**: the project, package, visible title, HTTP route, browser storage keys and rollback checkpoint directory all use `dsh-git-board`. Starting with 0.4.0, legacy namespaces are no longer read; a fresh install or upgrade initializes settings under the new identifiers.
+A Git panel plugin for DeepSeek Harness (DSH). No build step required; manage branches, commit history, working-tree changes, and merge conflicts directly in a session tab or sidebar.
 
 ## Features
 
-### Repository workspace
-
-- **Three panes, responsive chrome**: branch tree, history and changes on wide screens; stacked panes in a narrow sidebar. Dividers are draggable and reset on double-click.
-- **Branch tree**: local, remote and tag groups with favourites, checkout, create, rename, merge, rebase, delete, compare and context menus.
-- **Commit graph**: coloured lanes and merge edges; date, author, subject and local/remote/tag refs. Search text or hash, then narrow by scope, branch, user, date or path. Sort newest-first or oldest-first.
-- **Commit details and diffs**: inspect changed files and line-by-line diffs inline or in the right sidebar.
-- **Changes**: stage, unstage, stage/unstage all, discard, group by directory, multi-select and bulk actions, rubber-band selection and path copy.
-- **Commit composer**: commit, amend, commit and push, and optional AI-written commit messages through the model already configured in DSH.
-- **Branches and remotes**: fetch, push, pull, tags, stash and worktrees. Pull offers merge (`--no-rebase`), rebase (`--rebase`) or fast-forward only (`--ff-only`).
-
-### Three-way conflict resolver
-
-When a merge, rebase or pull stops on conflicts, open a file from the Conflicts group:
-
-1. **By hunk** shows Base, Ours and Theirs side by side.
-2. Choose ours, theirs or keep both (either order) for each region, or switch to **Manual edit** for the complete result.
-3. Saving writes the file and runs `git add`. Continue or abort the original Git operation from the operation bar once all conflicts are resolved.
-4. Binary, oversized and modify/delete conflicts are resolved by taking a whole side.
-
-During a rebase Git stores the new base in index stage 2 (ours) and the replayed commit in stage 3 (theirs); the labels follow those index stages.
-
-### All-repositories overview
-
-- Switch between the current repository and **All repositories** from the panel header.
-- Each checkout is a card with its repository name, branch, change count, file list and quick commit controls. Cards are responsive and bounded to roughly 440–500px, so a lone or trailing card never stretches across the row.
-- Clean repositories appear as compact cards of the same width and remain one click from opening.
-- Staging and committing inside a card targets that card's checkout without changing the session's bound repository.
-
-### Composer status pill
-
-- Shows the current repository, branch, ahead/behind counts and number of changed files in the conversation composer, without an opaque background and without hiding the permission level.
-- Follows the composer's measured row width: wide at ≥ 840px, medium at ≥ 700px, narrow otherwise. Medium keeps the repository name; narrow keeps only its icon.
-
-### Per-turn file rollback
-
-- Optional integration with `dsh-purge`: Rewind restores files changed during that turn before rewinding the conversation and placing the original prompt back in the composer.
-- Content-addressed baselines are recorded on `turn/start`, `tools/pre-execute` and `turn/end`. Restore refuses to overwrite a file edited after the turn and lists the conflicting paths.
-- Checkpoints live under `DSH_HOME/plugin-data/dsh-git-board/rollback`, keeping the latest 24 manifests per session. `.git`, `node_modules`, cache/build outputs, virtual environments, temporary/backup directories and single files above 8 MiB are excluded. See [Rollback notes](docs/ROLLBACK.md).
-
-## Requirements
-
-- DeepSeek Harness with `engines.dsh >= 0.2.2-rc.1`.
-- Optional: [`dsh-better-sidebar`](https://www.npmjs.com/package/dsh-better-sidebar) `>= 0.12.0` for the bottom workbench and floating dock. Without it, the plugin uses DSH's native right sidebar and conversation view tab.
-- Node.js `>= 24.9.0` to run the test suite from source.
+- Repository workbench: three-column layout (branch tree, commit graph, changes & commit) on wide screens, switching automatically to a stacked layout in narrow sidebars.
+- Changes & commits: stage, unstage, discard, directory grouping, multi-select batch actions, amend, commit & push, and optional AI commit message generation using the active DSH model.
+- Branches & remotes: checkout, create, rename, merge, rebase, delete, compare, stash, tags, a non-modal worktree drawer, and pull with selectable strategy (merge / rebase / ff-only).
+- Three-way conflict editor: side-by-side base / ours / theirs view with per-hunk resolution, manual editing, and continue/abort controls.
+- All-repositories overview: inspect all Git repositories in the workspace as cards, each supporting independent staging and commits.
+- Composer status capsule: shows the active repository, branch, ahead/behind counts, and dirty file count in the chat composer bar.
+- Per-turn file rollback: when paired with `dsh-purge`, verifies and restores workspace files modified during a turn before rewinding the conversation. See [docs/ROLLBACK.md](docs/ROLLBACK.md).
 
 ## Install
 
-Clone or download this repository. In DSH open **Plugins → Add plugin** and select the repository root, or install that local directory with your DSH plugin manager. Refresh the session afterwards:
+Requirements: DeepSeek Harness `>=0.2.2-rc.1` and `git` available on the host.
 
-- the conversation view tabs show **dsh-git-board**;
-- the native right sidebar's new-tab menu lists **dsh-git-board**;
-- with `dsh-better-sidebar` installed, its right-sidebar and bottom-workbench `+` menus expose the same panel.
+Option 1: install from npm
 
-> The repository root is the installable plugin package; there is no build step. Host changes under `src/host/` need a DSH restart. The client under `src/client.js` is loaded directly by DSH's module loader.
+```sh
+npm install dsh-git-board
+```
 
-## Development
+Option 2: install from source
+
+Clone this repository and add the repository root in DSH via **Plugins -> Add Plugin**. The root directory is ready to load without building.
+
+Refresh the page after installation. `dsh-git-board` will appear in the session view tabs, the native right sidebar menu, and `dsh-better-sidebar` menus if installed.
+
+### Upgrade notes
+
+Starting with 0.4.0, legacy namespaces are no longer supported. The package name, routes, storage keys, and rollback directory all use `dsh-git-board`, and settings will re-initialize on first upgrade.
+
+## Deployment
+
+- Operating systems: works on Windows, macOS, and Linux using the host `git` binary.
+- Local and remote hosts: HTTP routes mount under the DSH web server and inherit its same-origin / LAN trust boundary; remote deployments work through the browser with no extra ports required.
+- Runtime reload: changes under `src/host/` require restarting DSH; `src/client.js` takes effect on page reload.
+- Optional companions: [`dsh-better-sidebar`](https://www.npmjs.com/package/dsh-better-sidebar) `>=0.12.0` enables bottom dock and floating panes; `dsh-purge` enables per-turn file rollback. Both are optional.
+
+## Security & Data
+
+- All Git commands run via argument arrays without shell string interpolation.
+- No credentials, tokens, or SSH keys are stored; remote operations reuse the host Git configuration.
+- Rollback snapshots stay local under `DSH_HOME/plugin-data/dsh-git-board/rollback`. See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+## Development & Testing
+
+Running tests from source requires Node.js `>=24.9.0` with no extra dependencies:
 
 ```sh
 npm test
 ```
 
-The suite uses Node's built-in test runner and needs no dependencies or browser. `tests/smoke.mjs` holds file-level contracts and style constraints; the remaining suites cover HTTP APIs, graph rendering, repository scanning, date formatting, conflict resolution and rollback. Integration tests create temporary local bare remotes and never touch the network or a real project.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture notes and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
-Architecture and maintenance notes live in [AGENTS.md](AGENTS.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). `scripts/` contains optional interaction probes that need a running DSH instance and Playwright; read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+## License & Attribution
 
-## Safety and data
+Released under the MIT License. See [LICENSE](LICENSE).
 
-- Git is always invoked with argument arrays, never concatenated shell commands.
-- HTTP routes are served by the local DSH web server behind its loopback / same-origin trust fence.
-- Conflict writes accept only repository-relative paths that `git status` still reports as unmerged; manual saving is limited to UTF-8 text up to 1 MiB.
-- The plugin stores no account credentials, tokens or SSH keys. Push and pull use the machine's existing Git configuration.
-- Rollback checkpoints stay on the local machine. AI commit messages call the model already configured in DSH only when the user clicks the button, and use the user's quota.
-
-Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
-
-## License and acknowledgements
-
-Released under the MIT License; see [LICENSE](LICENSE).
-
-The Git panel foundation comes from [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git) 0.42.0 (MIT). Upstream copyright belongs to its author and contributors. dsh-git-board adds the repository overview and interface refresh, three-way conflict editor, selectable pull strategies, composer status pill and per-turn file rollback.
-
-Some icon geometry in the composer and panel comes from [Lucide Icons](https://github.com/lucide-icons/lucide) under ISC; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-## Contributing
-
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting; report security issues privately as described in [SECURITY.md](SECURITY.md).
+Derived from [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git) 0.42.0 (MIT), with selected icon geometry from [Lucide Icons](https://github.com/lucide-icons/lucide) (ISC). Full notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

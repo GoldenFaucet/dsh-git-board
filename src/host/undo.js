@@ -2,7 +2,7 @@
 
 import { createHash } from 'node:crypto'
 
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { access, lstat, mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises'
 
 import path from 'node:path'
 
@@ -53,6 +53,10 @@ function hashOf(data) {
   return createHash('sha1').update(data).digest('hex')
 }
 
+async function pathExists(target) {
+  try { await access(target); return true } catch { return false }
+}
+
 /** Repo-relative POSIX path of a target, or null when it escapes the repo. */
 function relInside(root, target) {
   const rel = path.relative(root, target)
@@ -65,15 +69,15 @@ function relInside(root, target) {
  * directory). Returns null when the snapshot would not be faithful, which makes
  * the caller skip the undo handle instead of offering one it cannot honour.
  */
-function snapshotForUndo(root, paths) {
+async function snapshotForUndo(root, paths) {
   const files = []
   let bytes = 0
-  const collect = (target) => {
+  const collect = async (target) => {
     const rel = relInside(root, target)
     if (rel === null) return true
     let stat
     try {
-      stat = lstatSync(target)
+      stat = await lstat(target)
     } catch (error) {
       // Already gone ('D' in the working tree) is itself a state worth undoing
       // to, so record the absence. Any other failure is not ours to guess at.
@@ -84,20 +88,20 @@ function snapshotForUndo(root, paths) {
     if (stat.isDirectory()) {
       if (path.basename(target) === '.git') return true
       let names
-      try { names = readdirSync(target) } catch { return false }
-      for (const name of names) if (!collect(path.join(target, name))) return false
+      try { names = await readdir(target) } catch { return false }
+      for (const name of names) if (!(await collect(path.join(target, name)))) return false
       return true
     }
     if (!stat.isFile()) return false
     if (files.length >= UNDO_MAX_FILES) return false
     let data
-    try { data = readFileSync(target) } catch { return false }
+    try { data = await readFile(target) } catch { return false }
     bytes += data.length
     if (bytes > UNDO_MAX_SNAPSHOT_BYTES) return false
     files.push({ rel: rel, data: data })
     return true
   }
-  for (const entry of paths) if (!collect(path.resolve(root, entry))) return null
+  for (const entry of paths) if (!(await collect(path.resolve(root, entry)))) return null
   return files
 }
 
@@ -106,14 +110,14 @@ function snapshotForUndo(root, paths) {
  * the path is absent. The undo compares against this before writing anything,
  * so content typed after the discard is never silently overwritten.
  */
-function snapshotState(root, files) {
-  return files.map((file) => {
+async function snapshotState(root, files) {
+  return Promise.all(files.map(async (file) => {
     try {
-      return { rel: file.rel, hash: hashOf(readFileSync(path.join(root, file.rel))) }
+      return { rel: file.rel, hash: hashOf(await readFile(path.join(root, file.rel))) }
     } catch {
       return { rel: file.rel, hash: null }
     }
-  })
+  }))
 }
 
 /** .git markers that mean a multi-step operation is still in progress. */
@@ -131,7 +135,7 @@ async function operationOf(root) {
     ['bisect', 'BISECT_LOG'],
   ]
   for (const marker of markers) {
-    if (existsSync(path.join(gitDir, marker[1]))) return marker[0]
+    if (await pathExists(path.join(gitDir, marker[1]))) return marker[0]
   }
   return null
 }
@@ -174,7 +178,7 @@ async function undoApply(payload) {
   } else if (entry.kind === 'discard') {
     // Refuse to trample anything typed since the discard: every target must
     // still look exactly the way the discard left it.
-    const now = snapshotState(root, entry.files)
+    const now = await snapshotState(root, entry.files)
     for (let position = 0; position < now.length; position += 1) {
       if (now[position].hash !== entry.after[position].hash) {
         throw new PanelError('undo-conflict', 'these files changed after the discard', 409)
@@ -184,11 +188,11 @@ async function undoApply(payload) {
       const target = path.join(root, file.rel)
       if (file.data === null) {
         // The file was absent before the discard: absent is what we restore.
-        try { unlinkSync(target) } catch { /* already gone */ }
+        try { await unlink(target) } catch { /* already gone */ }
         continue
       }
-      mkdirSync(path.dirname(target), { recursive: true })
-      writeFileSync(target, file.data)
+      await mkdir(path.dirname(target), { recursive: true })
+      await writeFile(target, file.data)
     }
   } else {
     throw new PanelError('undo-unsupported', 'this action cannot be undone', 500)

@@ -25,13 +25,13 @@
 6. 不自动提交、推送、打标签或发布 npm；这些动作只在维护者明确要求时执行。修改后运行 `npm test`；宿主半改动需重启 DSH 宿主才能生效。
 7. `package.json` 与 `dsh.plugin.json` 版本保持一致；用户可见变更写入 `CHANGELOG.md` 顶部，最新版本标题格式为 `## vX.Y.Z — YYYY-MM-DD`（测试会检查当前包版本）。
 8. 输入框 Git 状态宽度响应基于实际行宽（wide ≥ 840，medium ≥ 700，其余 narrow）。medium 显示仓库名；narrow 收起名称但保留仓库图标、分支与改动计数，权限等级始终保留。行识别要兼容先锁定 `nowrap` 的紧凑工具条（最近的右侧操作 flex 祖先或 `data-dct-row`）。回退桥只拦截 purge 的 `POST /dsh-purge/rewind`，无检查点或未安装 purge 时保持原行为。
-9. 面板按自身容器选择 `columns` / `stack` / `compact`，不要按窗口或宿主座位硬编码。变更列表的虚拟滚动高度固定在 `ITEM_HEIGHTS`（group 21 / folder 16 / row 24），历史行高 26px；样式调整不得改变这些高度。窄栏默认分栏为 stack 20% / 36%，compact 22% / 36%，样式与 `PANE_DEFAULTS` 必须同步；一次性布局迁移只清理旧的 stack/compact 存储。0.4.0 的完整改名不读取旧命名空间，不要添加隐式回退。
+9. 面板按自身容器选择 `columns` / `stack` / `compact`，不要按窗口或宿主座位硬编码。`columns` 需要容器宽度 ≥ 880px（或沉浸式会话座），左右栏设为可弹性收缩且中间 `.board-pane-main` 至少保留 360px。变更列表的虚拟滚动高度固定在 `ITEM_HEIGHTS`（group 22 / folder 22 / row 24），历史行高 28px；固定行统一使用 `box-sizing: border-box`，样式调整不得改变这些高度。窄栏默认分栏为 stack 20% / 50%，compact 22% / 50%，样式与 `PANE_DEFAULTS` 必须同步；一次性布局迁移只清理旧的 stack/compact 存储。0.4.0 的完整改名不读取旧命名空间，不要添加隐式回退。
 10. 总览卡片必须共用一张自动换行的网格，基准 440px、最大 500px；脏仓库与干净仓库都是同宽卡片，任何尾部单卡不得拉满整行。
 11. 发布与对外文档不得包含维护者本机绝对路径、真实 Token、私人会话或仓库截图。探针的 DSH checkout 用 `DSH_CHECKOUT` 环境变量提供，不写死个人路径。
 
 ## 发版前检查
 
 1. 更新 `package.json` 与 `dsh.plugin.json` 的版本，并在 `CHANGELOG.md` 顶部记录日期与变更。
-2. 运行 `npm test`（当前 205 项，Windows 上 1 项 POSIX shell 夹具按平台跳过）。
+2. 运行 `npm test`（当前 218 项，Windows 上 1 项 POSIX shell 夹具按平台跳过）。
 3. 如改了宿主代码，重启 DSH 后在隔离实例验证；如改了界面，至少检查宽屏工作台、全部仓库总览和窄右侧栏。修改包名或 loader row id 后，通过插件管理更新 profile，不要手写 profile 清单。
 4. 检查 `git diff`，确认没有临时调试标记、个人路径、凭据或未说明的第三方素材；确认 `LICENSE` 与 `THIRD_PARTY_NOTICES.md` 仍完整。

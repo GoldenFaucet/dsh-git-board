@@ -1,6 +1,6 @@
 /** dsh-git-board host: repository discovery for the picker, plus git --version. */
 
-import { existsSync, realpathSync, readdirSync } from 'node:fs'
+import { access, readdir, realpath } from 'node:fs/promises'
 
 import path from 'node:path'
 
@@ -24,7 +24,7 @@ const REPO_LIST_LIMIT = 60
  *  producers (git prints forward slashes; `path.join` prints backslashes on
  *  Windows). Case-insensitive on Windows so the same checkout reached two ways
  *  collapses to one row. */
-function pathIdentity(value) {
+async function pathIdentity(value) {
   const normalized = value.replace(/\\/g, '/').replace(/\/+$/, '')
   const key = process.platform === 'win32' ? normalized.toLowerCase() : normalized
   /* realpath collapses producer spellings of one checkout: git's
@@ -33,10 +33,14 @@ function pathIdentity(value) {
    * the same submodule arrived as two rows. An unresolvable path falls back
    * to the slash-normalized form. */
   try {
-    return realpathSync(key).replace(/\\/g, '/').replace(/\/+$/, '')
+    return (await realpath(key)).replace(/\\/g, '/').replace(/\/+$/, '')
   } catch {
     return key
   }
+}
+
+async function pathExists(target) {
+  try { await access(target); return true } catch { return false }
 }
 
 /** One repository row shipped to the client (`kind` drives the picker badge). */
@@ -94,7 +98,7 @@ async function collectSubmoduleRepos(root) {
     const absolute = path.resolve(root, rel)
     /* An uninitialised submodule has no `.git` yet: git still registers it, but
        there is no working tree to bind the panel to. */
-    if (!existsSync(path.join(absolute, '.git'))) continue
+    if (!(await pathExists(path.join(absolute, '.git')))) continue
     candidates.push({ absolute, rel })
   }
   const tops = await Promise.all(candidates.map((entry) => runGit(entry.absolute, ['rev-parse', '--show-toplevel'])))
@@ -160,7 +164,7 @@ async function scanReposCold(cwd) {
     const top = self.stdout.trim()
     list.push(repoRow(top === '' ? cwd : top, undefined, 'workspace'))
   }
-  for (const dir of findNestedRepos(cwd, 2)) list.push(repoRow(dir, undefined, 'nested'))
+  for (const dir of await findNestedRepos(cwd, 2)) list.push(repoRow(dir, undefined, 'nested'))
   /* Submodules of EVERY discovered checkout, not only a workspace that is one:
      a container workspace (a folder holding several checkouts — the usual
      shape of a multi-repo project) reaches its repositories through the rows
@@ -176,7 +180,7 @@ async function scanReposCold(cwd) {
     for (const entry of entries) list.push(repoRow(entry.root, entry.rel, 'nested'))
   }
   const byIdentity = new Map()
-  for (const row of list) byIdentity.set(pathIdentity(row.path), row)
+  for (const row of list) byIdentity.set(await pathIdentity(row.path), row)
   const rows = [...byIdentity.values()]
   rows.sort((a, b) => (a.kind === b.kind ? a.path.localeCompare(b.path) : a.kind === 'workspace' ? -1 : 1))
   const capped = rows.slice(0, REPO_LIST_LIMIT).map((row) => ({ ...row }))
@@ -192,20 +196,20 @@ async function scanReposCold(cwd) {
 }
 
 /** Depth-capped search for repositories nested in a workspace. */
-function findNestedRepos(root, maxDepth) {
+async function findNestedRepos(root, maxDepth) {
   const found = []
-  const walk = (dir, depth) => {
+  const walk = async (dir, depth) => {
     if (found.length >= 40 || depth > maxDepth) return
     let entries
-    try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return }
+    try { entries = await readdir(dir, { withFileTypes: true }) } catch { return }
     for (const entry of entries) {
       if (!entry.isDirectory() || entry.name.startsWith('.') || REPO_SCAN_SKIP.has(entry.name)) continue
       const child = path.join(dir, entry.name)
-      if (existsSync(path.join(child, '.git'))) { found.push(child); continue }
-      if (depth < maxDepth) walk(child, depth + 1)
+      if (await pathExists(path.join(child, '.git'))) { found.push(child); continue }
+      if (depth < maxDepth) await walk(child, depth + 1)
     }
   }
-  walk(root, 1)
+  await walk(root, 1)
   return found
 }
 
@@ -267,9 +271,10 @@ async function repos(payload) {
     try { return await resolveManualRepo(value) } catch { return null }
   }))).filter((row) => row !== null)
   const merged = rows.map((row) => ({ ...row }))
-  const seen = new Set(merged.map((row) => pathIdentity(row.path)))
+  const seen = new Set()
+  for (const row of merged) seen.add(await pathIdentity(row.path))
   for (const row of manualRows) {
-    const identity = pathIdentity(row.path)
+    const identity = await pathIdentity(row.path)
     if (seen.has(identity)) continue
     seen.add(identity)
     merged.push(row)

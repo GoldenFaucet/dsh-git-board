@@ -94,6 +94,11 @@ window.__ModuleLoader__.load({
     const MANUAL_REPO_KEY = 'dsh-git-board.manualRepos.v1'
     const MANUAL_REPO_LIMIT = 8
     const COMPACT_MAX_WIDTH = 400
+    /* Three columns need real room: tree + history + changes + gutters must
+       leave the commit graph at least PANE_MAIN_MIN_W (360px). Below this the
+       panel keeps the stacked chrome instead of squeezing the graph into a
+       sliver between two fixed side columns. */
+    const COLUMNS_MIN_WIDTH = 880
     /* Branch rows sit one step right of their SECTION header, and each namespace
        folder adds another step. Without the base step the rows started at 8px —
        left of the section title, which reads as "no indentation at all".
@@ -11787,11 +11792,11 @@ window.__ModuleLoader__.load({
          its fresh default stays compact instead of pushing history below
          the fold. Dragged sizes remain stored per bucket as before. */
       'stack:tree': { ratio: 0.20 },
-      'stack:changes': { ratio: 0.36 },
+      'stack:changes': { ratio: 0.50 },
       'compact:tree': { ratio: 0.22 },
-      'compact:changes': { ratio: 0.36 },
+      'compact:changes': { ratio: 0.50 },
     }
-    const PANE_MAIN_MIN_W = 240
+    const PANE_MAIN_MIN_W = 360
     const PANE_MAIN_MIN_H = 150
     /* The reserve above is the IDEAL the clamp aims for. When the panel is simply
        too small for every default at once, aiming for it would put a pane's
@@ -14714,7 +14719,10 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (done) return undefined
         setNow(Date.now())
-        const timer = setInterval(() => setNow(Date.now()), LOAD_TRACE_CLOCK_MS)
+        const timer = setInterval(() => {
+          if (typeof document !== 'undefined' && document.hidden === true) return
+          setNow(Date.now())
+        }, LOAD_TRACE_CLOCK_MS)
         return () => clearInterval(timer)
       }, [trace, done])
 
@@ -14735,6 +14743,7 @@ window.__ModuleLoader__.load({
         let cancelled = false
         let inFlight = false
         const poll = async () => {
+          if (typeof document !== 'undefined' && document.hidden === true) return
           if (inFlight) return
           inFlight = true
           let settled = false
@@ -14759,7 +14768,10 @@ window.__ModuleLoader__.load({
           }
         }
         void poll()
-        const timer = setInterval(() => { void poll() }, LOAD_TRACE_POLL_MS)
+        const timer = setInterval(() => {
+          if (typeof document !== 'undefined' && document.hidden === true) return
+          void poll()
+        }, LOAD_TRACE_POLL_MS)
         return () => { cancelled = true; clearInterval(timer) }
       }, [slow, props.request])
 
@@ -15503,7 +15515,7 @@ window.__ModuleLoader__.load({
         readOnly ? null : (props.group === 'staged'
           ? E('button', { type: 'button', className: 'board-mini', title: props.unstageLabel, onClick: (event) => { event.stopPropagation(); props.onUnstage(item) } }, E(Icon, { name: 'minus', size: 12 }))
           : E('button', { type: 'button', className: 'board-mini', title: props.stageLabel, onClick: (event) => { event.stopPropagation(); props.onStage(item) } }, E(Icon, { name: 'plus', size: 12 }))),
-        readOnly ? null : E('button', { type: 'button', className: 'board-mini', title: props.discardLabel, onClick: (event) => { event.stopPropagation(); props.onDiscard(item, props.group) } }, E(Icon, { name: 'undo', size: 12 })))
+        readOnly ? null : E('button', { type: 'button', className: 'board-mini board-mini-discard', title: props.discardLabel, onClick: (event) => { event.stopPropagation(); props.onDiscard(item, props.group) } }, E(Icon, { name: 'undo', size: 12 })))
     }, (prev, next) => prev.item === next.item && prev.group === next.group && prev.t === next.t && prev.stageLabel === next.stageLabel && prev.unstageLabel === next.unstageLabel && prev.discardLabel === next.discardLabel && prev.selected === next.selected && prev.depth === next.depth && prev.onRowClick === next.onRowClick && prev.onDblClick === next.onDblClick && prev.onMenu === next.onMenu && prev.onStage === next.onStage && prev.onUnstage === next.onUnstage && prev.onDiscard === next.onDiscard)
 
     function ChangesPanel(props) {
@@ -15514,6 +15526,7 @@ window.__ModuleLoader__.load({
          ModelRoutePicker for why a bare ctx property read cannot work. */
       const [message, setMessage] = useState('')
       const [amend, setAmend] = useState(false)
+      const [compactMore, setCompactMore] = useState(false)
       const [collapsed, setCollapsed] = useState(() => {
         const stored = readTreeState()
         return stored !== null && typeof stored === 'object' && stored.changesCollapsed === true
@@ -15610,8 +15623,10 @@ window.__ModuleLoader__.load({
               for (let index = low; index <= high; index += 1) next.add(ordered[index])
               return selectionSetOf(previous, next)
             })
-            return
           }
+          /* Shift is a multi-select modifier: it must never switch the diff
+             pane, even when the anchor row is no longer in the list. */
+          return
         }
         if (isToggleModifier(event) === true) {
           anchorRef.current = key
@@ -15710,6 +15725,7 @@ window.__ModuleLoader__.load({
       const stageLabel = t('action.stage')
       const unstageLabel = t('action.unstage')
       const discardLabel = t('action.discard')
+      const commitLabel = staged.length > 0 ? t('changes.commit') + ' (' + staged.length + ')' : t('changes.commit')
       const entryRow = (row) => E(ChangeRow, {
         key: row.key, item: changeProjection.files.get(row.key), group: row.group, t: t,
         stageLabel: stageLabel, unstageLabel: unstageLabel, discardLabel: discardLabel,
@@ -15748,7 +15764,8 @@ window.__ModuleLoader__.load({
       const changeOffsets = useMemo(() => changeRowOffsets(changeItems), [changeItems])
       const renderChangeItem = (row) => {
         if (row.kind === 'row') return entryRow(row)
-        if (row.kind === 'group') return E('div', { className: 'board-group-head' },
+        if (row.kind === 'group') return E('div', { className: 'board-group-head board-group-head-' + row.group, 'data-group': row.group },
+          E('span', { className: 'board-group-dot board-group-dot-' + row.group, 'aria-hidden': 'true' }),
           E('span', null, fill(t('counts.' + row.group), { n: row.count })),
           row.group === 'staged' ? E('button', { type: 'button', className: 'board-link', onClick: props.onUnstageAll }, t('changes.unstageAll')) : null,
           row.group === 'unstaged' || row.group === 'untracked' ? E('button', { type: 'button', className: 'board-link', onClick: () => props.onStageAll(changes[row.group]) }, t('changes.stageAll')) : null)
@@ -15802,9 +15819,11 @@ window.__ModuleLoader__.load({
             E('input', {
               className: 'board-input board-input-compact', value: message, spellCheck: false,
               placeholder: t('changes.commitPlaceholder'),
+              title: t('changes.commitPlaceholder'),
               onChange: (event) => setMessage(event.target.value),
               onKeyDown: (event) => {
-                if (event.key === 'Enter') { event.preventDefault(); submit() }
+                if (event.isComposing === true) return
+                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void submit(false) }
               },
             }),
             E('button', {
@@ -15817,17 +15836,37 @@ window.__ModuleLoader__.load({
             E('button', {
               type: 'button', className: 'board-btn board-btn-primary board-btn-small',
               disabled: message.trim() === '' || props.busy === true,
-              onClick: () => { submit(false) },
-            }, t('changes.commit')),
+              onClick: () => { void submit(false) },
+            }, commitLabel),
+            E('button', {
+              type: 'button', className: 'board-btn board-btn-small board-commit-more-toggle',
+              title: t('changes.amend') + ' / ' + t('changes.commitAndPush'),
+              'aria-label': t('changes.amend') + ' / ' + t('changes.commitAndPush'),
+              'aria-expanded': compactMore === true ? 'true' : 'false',
+              'data-action': 'commit-more',
+              disabled: props.busy === true,
+              onClick: () => setCompactMore((value) => !value),
+            }, E(Icon, { name: 'more', size: 14 })),
+            compactMore === true ? E('div', { className: 'board-commit-compact-extra' },
+              E('label', { className: 'board-check' },
+                E('input', { type: 'checkbox', checked: amend, onChange: (event) => setAmend(event.target.checked) }),
+                E('span', null, t('changes.amend'))),
+              E('button', {
+                type: 'button', className: 'board-btn board-btn-small',
+                disabled: message.trim() === '' || props.busy === true,
+                onClick: () => { setCompactMore(false); void submit(true) },
+              }, t('changes.commitAndPush'))) : null,
             aiNoticeRow,
             E('span', { className: 'board-commit-ai-hint board-commit-ai-hint-block' }, t('changes.aiQuota')))
         : E('div', { className: 'board-commit-box' },
             E('textarea', {
               className: 'board-textarea', value: message, spellCheck: false,
               placeholder: t('changes.commitPlaceholder'),
+              title: t('changes.commitPlaceholder'),
               onChange: (event) => setMessage(event.target.value),
               onKeyDown: (event) => {
-                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); submit() }
+                if (event.isComposing === true) return
+                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void submit(false) }
               },
             }),
             E('div', { className: 'board-commit-ai' },
@@ -15850,12 +15889,12 @@ window.__ModuleLoader__.load({
               E('button', {
                 type: 'button', className: 'board-btn board-btn-primary',
                 disabled: message.trim() === '' || props.busy === true,
-                onClick: () => { submit(false) },
-              }, t('changes.commit')),
+                onClick: () => { void submit(false) },
+              }, commitLabel),
               E('button', {
                 type: 'button', className: 'board-btn',
                 disabled: message.trim() === '' || props.busy === true,
-                onClick: () => { submit(true) },
+                onClick: () => { void submit(true) },
               }, t('changes.commitAndPush'))))
       // Folding hides the FILE LIST only. The commit box is the panel's primary
       // action and used to vanish together with the list, leaving an empty pane
@@ -15968,8 +16007,8 @@ window.__ModuleLoader__.load({
        Row heights are FIXED constants — the CSS pins each row kind to an exact
        height, so a prefix-sum index plus binary search locates the first
        visible item without measuring. */
-    const HISTORY_ROW_H = 28 /* .board-commit: height 26 + 2×1px padding */
-    const ITEM_HEIGHTS = { group: 21, folder: 16, row: 24 }
+    const HISTORY_ROW_H = 28 /* .board-commit: border-box height 28 */
+    const ITEM_HEIGHTS = { group: 22, folder: 22, row: 24 }
     const WINDOW_OVERSCAN = 6
 
     /* Tracks a scroll container's scrollTop (rAF-throttled) and clientHeight
@@ -16758,8 +16797,12 @@ window.__ModuleLoader__.load({
         return badges
       }
       const removable = (item) => item.current !== true && item.primary !== true && item.locked !== true && item.prunable !== true
-      return E('div', { className: 'board-wt' },
+      return E('div', { className: 'board-wt board-body-worktrees' },
         E('div', { className: 'board-wt-head' },
+          E('button', {
+            type: 'button', className: 'board-wt-back', title: t('worktrees.back'),
+            onClick: props.onBack,
+          }, '← ' + t('worktrees.back')),
           E('span', { className: 'board-wt-title' }, t('worktrees.title')),
           E('span', { className: 'board-wt-count' }, String(items.length)),
           E('span', { className: 'board-topbar-spacer' }),
@@ -16770,11 +16813,7 @@ window.__ModuleLoader__.load({
           E('button', {
             type: 'button', className: 'board-icon-btn', title: t('worktrees.prune'), disabled: busy || hasPrunable !== true,
             onClick: props.onPrune,
-          }, E(Icon, { name: 'trash', size: 14 })),
-          E('button', {
-            type: 'button', className: 'board-icon-btn', title: t('worktrees.back'),
-            onClick: props.onBack,
-          }, E(Icon, { name: 'chevron', size: 14 }))),
+          }, E(Icon, { name: 'trash', size: 14 }))),
         items.length === 0
           ? E('div', { className: 'board-empty' }, t('worktrees.empty'))
           : E('div', { className: 'board-wt-scroll' }, items.map((item) => {
@@ -17780,7 +17819,7 @@ window.__ModuleLoader__.load({
       })
       const compact = size.width > 0 && size.width < COMPACT_MAX_WIDTH
       const columns = (immersiveSeat === true && compact === false)
-        || (!compact && size.width >= 600 && size.width >= size.height * 1.15)
+        || (!compact && size.width >= COLUMNS_MIN_WIDTH && size.width >= size.height * 1.15)
 
       /* ---------- draggable panes (issue #5) ---------- */
 
@@ -18379,6 +18418,7 @@ window.__ModuleLoader__.load({
            tick re-checks. */
         let inFlight = false
         const timer = setInterval(() => {
+          if (typeof document !== 'undefined' && document.hidden === true) return
           if (inFlight === true) return
           inFlight = true
           void (async () => {
@@ -18724,6 +18764,26 @@ window.__ModuleLoader__.load({
         setSelectedPath(null)
         resetDiff()
       }, [resetDiff])
+
+      /* The worktree view is also a non-modal side drawer over the history /
+         change workbench: opening it no longer replaces the three-column body,
+         so the main graph and changes stay visible and interactive. */
+      const closeWorktrees = useCallback(() => {
+        resetDiff()
+        setView('history')
+      }, [resetDiff])
+
+      useEffect(() => {
+        if (view !== 'worktrees') return undefined
+        if (typeof document === 'undefined') return undefined
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape' || event.defaultPrevented === true) return
+          event.stopPropagation()
+          closeWorktrees()
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => document.removeEventListener('keydown', onKeyDown)
+      }, [view, closeWorktrees])
 
       const checkout = useCallback(async (entry) => {
         if (entry.tag === true) { void run('checkout', { branch: entry.name }); return }
@@ -19760,9 +19820,10 @@ window.__ModuleLoader__.load({
           E('button', {
             type: 'button',
             className: 'board-select board-select-btn board-select-branch',
+            title: branches.branch,
             onClick: openBranchSwitchMenu,
           },
-            E('span', { className: 'board-repo-name' }, branches.branch),
+            E('span', { className: 'board-repo-name', title: branches.branch }, branches.branch),
             E(Icon, { name: 'chevron', size: 12 }))),
         summary === null || summary.upstream === null ? null : E('span', { className: 'board-track' },
           summary.ahead > 0 ? E('span', { className: 'board-track-ahead' }, '↑' + summary.ahead) : null,
@@ -19845,6 +19906,8 @@ window.__ModuleLoader__.load({
         }, t('cx.abort')))
 
 
+      const worktrees = summary !== null && Array.isArray(summary.worktrees) ? summary.worktrees : []
+
       const historyPane = E(HistoryList, {
             t: t, commits: commits, commitsLoaded: commitsLoaded, hasMore: hasMore, busy: busy, selectedHash: selectedHash,
             /* Read per render: the row Config subscription re-renders this
@@ -19897,6 +19960,30 @@ window.__ModuleLoader__.load({
                 })
               },
               onFileMenu: detailFileMenu,
+            })))
+        : null
+
+      const worktreesOverlay = view === 'worktrees'
+        ? E('div', { className: 'board-detail-overlay' },
+            E('div', {
+              className: 'board-detail-drawer board-wt-drawer',
+              role: 'dialog',
+              'aria-label': t('worktrees.title'),
+              onKeyDown: (event) => {
+                if (event.key !== 'Escape') return
+                event.stopPropagation()
+                closeWorktrees()
+              },
+            }, E(WorktreesPane, {
+              t: t,
+              worktrees: worktrees,
+              busy: busy,
+              onBack: closeWorktrees,
+              onCreate: () => setDialog({ kind: 'worktreeAdd' }),
+              onPrune: () => setDialog({ kind: 'worktreePrune' }),
+              onOpen: pickRepo,
+              onCopy: (path) => copyValues([path]),
+              onRemove: (tree) => setDialog({ kind: 'worktreeRemove', tree: tree, force: false }),
             })))
         : null
 
@@ -20414,11 +20501,11 @@ window.__ModuleLoader__.load({
       }
       const resetRailActions = () => applyRail({ order: RAIL_IDS.slice(), hidden: [] })
 
-      const RAIL_SLOT = 26
+      const RAIL_SLOT = 28
       const railCapacityOf = (vertical) => {
         const span = vertical ? railBox.height : railBox.width
         if (span <= 0) return railVisible.length + 1
-        return Math.max(1, Math.floor((span - (vertical ? 10 : 12)) / RAIL_SLOT))
+        return Math.max(1, Math.floor((span - (vertical ? 14 : 24)) / RAIL_SLOT))
       }
 
       /* Renders the rail for one orientation: as many buttons as fit, then a more
@@ -20431,16 +20518,29 @@ window.__ModuleLoader__.load({
         const slots = overflow
           ? Math.max(1, capacity - 2)
           : Math.min(railVisible.length, Math.max(0, capacity - 1))
-        const children = railVisible.slice(0, slots).map((action) => E('button', {
-          key: action.id,
-          type: 'button',
-          className: 'board-rail-btn board-tone-' + action.tone + (action.active === true ? ' board-rail-btn-active' : '') + (action.spinning === true ? ' board-spin' : ''),
-          'data-action': action.id,
-          'aria-pressed': action.active === true ? 'true' : 'false',
-          title: action.disabled === true ? action.label + ' · ' + reason : action.label,
-          disabled: action.disabled === true,
-          onClick: action.run,
-        }, E(Icon, { name: action.icon, size: 18 })))
+        const children = []
+        let lastWasView = null
+        for (const action of railVisible.slice(0, slots)) {
+          const isView = RAIL_VIEW_IDS.indexOf(action.id) >= 0
+          if (lastWasView !== null && isView !== lastWasView) {
+            children.push(E('span', {
+              key: 'rail-sep-' + action.id,
+              className: vertical ? 'board-rail-sep' : 'board-rail-sep-x',
+              'aria-hidden': 'true',
+            }))
+          }
+          lastWasView = isView
+          children.push(E('button', {
+            key: action.id,
+            type: 'button',
+            className: 'board-rail-btn board-tone-' + action.tone + (action.active === true ? ' board-rail-btn-active' : '') + (action.spinning === true ? ' board-spin' : ''),
+            'data-action': action.id,
+            'aria-pressed': action.active === true ? 'true' : 'false',
+            title: action.disabled === true ? action.label + ' · ' + reason : action.label,
+            disabled: action.disabled === true,
+            onClick: action.run,
+          }, E(Icon, { name: action.icon, size: 18 })))
+        }
         if (overflow === true) {
           children.push(E('button', {
             key: 'more',
@@ -20472,8 +20572,6 @@ window.__ModuleLoader__.load({
       }
 
       /* ---------- body per chrome ---------- */
-
-      const worktrees = summary !== null && Array.isArray(summary.worktrees) ? summary.worktrees : []
 
       /* The history↔diff separator only exists while a diff is on screen, and it
          lives inside the middle pane — the diff is the pane below it. Only the
@@ -20564,18 +20662,6 @@ window.__ModuleLoader__.load({
       } else if (repoRoot === null) {
         body = E('div', { className: 'board-body', ref: bodyRef }, E(RepoPicker, {
           t: t, cwd: cwd === undefined ? '' : cwd, repos: repoOptions, onPick: pickRepo, onOpenRepo: openManualRepo,
-        }))
-      } else if (view === 'worktrees') {
-        body = E('div', { className: 'board-body board-body-worktrees', ref: bodyRef }, E(WorktreesPane, {
-          t: t,
-          worktrees: worktrees,
-          busy: busy,
-          onBack: () => setView('history'),
-          onCreate: () => setDialog({ kind: 'worktreeAdd' }),
-          onPrune: () => setDialog({ kind: 'worktreePrune' }),
-          onOpen: pickRepo,
-          onCopy: (path) => copyValues([path]),
-          onRemove: (tree) => setDialog({ kind: 'worktreeRemove', tree: tree, force: false }),
         }))
       } else if (compact) {
         /* v0.26.0: the changes list sits on TOP and the lower window is a tab
@@ -21045,6 +21131,7 @@ window.__ModuleLoader__.load({
           columns === true && repoRoot !== null && allMode !== true ? renderRail(true) : null,
           body),
         detailOverlay,
+        worktreesOverlay,
         gitOutput === null ? null : E(GitOutputDrawer, {
           t: t, entries: gitOutput,
           onRefresh: () => { void openGitOutput() },
@@ -21093,9 +21180,9 @@ window.__ModuleLoader__.load({
 
     const CSS = [
       '.board-root{position:relative;display:flex;flex-direction:column;height:100%;min-height:0;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,system-ui,sans-serif);font-size:13px;line-height:1.45;font-weight:400;overflow:hidden}',
-      '.board-topbar{display:flex;align-items:center;gap:6px;padding:4px 6px;flex:none;min-width:0;border-bottom:1px solid var(--dsw-alias-border-l2);overflow:hidden}',
+      '.board-topbar{display:flex;align-items:center;gap:8px;padding:7px 10px;flex:none;min-width:0;border-bottom:1px solid var(--dsw-alias-border-l2);overflow:hidden;min-height:40px;box-sizing:border-box;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
       '.board-topbar-spacer{flex:1;min-width:4px}',
-      '.board-busy{color:var(--dsw-alias-label-tertiary);flex:none;white-space:nowrap}',
+      '.board-busy{color:var(--dsw-alias-label-tertiary);flex:none;white-space:nowrap;font-size:12px;font-weight:500}',
       '.board-track{color:var(--dsw-alias-label-secondary);flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}',
       '.board-select-wrap{display:inline-flex;align-items:center;gap:4px;min-width:0;flex:0 1 auto;max-width:90%;color:var(--dsw-alias-label-secondary)}',
       '.board-select{appearance:none;-webkit-appearance:none;background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;padding:1px 6px;height:22px;max-width:min(280px,42%);min-width:0;cursor:pointer;text-overflow:ellipsis}',
@@ -21105,14 +21192,12 @@ window.__ModuleLoader__.load({
       '.board-select-btn .board-repo-name{flex:1;min-width:0;max-width:none}',
       '.board-select-repo{max-width:none}',
       '.board-select option,.board-filter-select option{background:var(--dsw-alias-bg-layer-1,#22262e);color:var(--dsw-alias-label-primary,#e6e8ee)}',
-      /* Long branch names (the topbar picker): the cap lives on the WRAP (a
-         direct topbar child, so the percentage resolves against the bar). The
-         button grows a SECOND LINE instead of ellipsising — a sidebar is
-         ~400px wide, and a 600px branch name simply cannot fit on one line,
-         but two lines hold it (the user-facing rule: show the WHOLE name).
-         The full name also rides on the wrapper's title. */
-      '.board-select-branch{max-width:none;height:auto;min-height:22px;align-items:center}',
-      '.board-select-branch .board-repo-name{white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.3}',
+      /* Long branch names (the topbar picker) stay on ONE line: the top bar is
+         a single command row, so a long branch truncates with an ellipsis. The
+         complete name remains in the wrapper/button title tooltip and in the
+         dropdown picker. */
+      '.board-select-branch{max-width:none;height:22px;min-height:22px;align-items:center;white-space:nowrap;overflow:hidden}',
+      '.board-select-branch .board-repo-name{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}',
       '.board-repo-static{display:inline-flex;align-items:center;gap:5px;min-width:0;color:var(--dsw-alias-label-secondary)}',
       '.board-repo-name{color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:none}',
       '.board-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:0;flex:none}',
@@ -21131,42 +21216,44 @@ window.__ModuleLoader__.load({
       '.board-viewmode-on{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary)}',
       '.board-viewmode-label{font-size:12px;white-space:nowrap}',
       '.board-root-narrow .board-viewmode-label{display:none}',
-      '.board-topbar-all{gap:8px}',
-      '.board-all-count{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}',
-      '.board-body-all{padding:8px;overflow:auto}',
-      '.board-all{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}',
-      '.board-all-head{display:flex;align-items:center;gap:8px;flex:none;min-height:20px}',
-      '.board-all-note{color:var(--dsw-alias-label-tertiary);font-size:12px;white-space:nowrap}',
-      '.board-all-list{display:flex;flex-direction:column;gap:8px;min-height:0}',
+      '.board-topbar-all{gap:10px;background:transparent}',
+      '.board-all-count{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;font-size:12.5px;font-weight:500}',
+      '.board-body-all{padding:14px 16px 22px;overflow:auto;scrollbar-width:thin}',
+      '.board-all{display:flex;flex-direction:column;gap:12px;min-height:0;flex:1;width:100%;max-width:1480px;margin:0 auto}',
+      '.board-all-head{display:flex;align-items:center;gap:8px;flex:none;min-height:28px}',
+      '.board-all-note{color:var(--dsw-alias-label-tertiary);font-size:12px;white-space:nowrap;font-weight:400}',
+      '.board-all-list{display:flex;flex-direction:column;gap:12px;min-height:0}',
       '.board-all-grid{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:flex-start;gap:14px}',
-      '.board-all-card{position:relative;display:flex;flex-direction:column;min-width:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1,#22262e);overflow:hidden}',
-      '.board-all-card-head{display:flex;align-items:center;gap:6px;padding:4px 6px;flex:none;min-width:0;border-bottom:1px solid var(--dsw-alias-border-l2)}',
-      '.board-all-card-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--dsw-alias-label-primary)}',
-      '.board-all-card-branch{display:inline-flex;align-items:center;gap:3px;flex:none;max-width:40%;overflow:hidden;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.board-all-card{position:relative;display:flex;flex-direction:column;min-width:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1,#22262e);overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.03),0 10px 24px -18px rgba(0,0,0,.18);transition:border-color .15s ease,box-shadow .15s ease}',
+      '.board-all-card-head{display:flex;align-items:center;gap:8px;padding:10px 12px;flex:none;min-width:0;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)) 55%,transparent)}',
+      '.board-all-card-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--dsw-alias-label-primary);font-size:13.5px;letter-spacing:.01em}',
+      '.board-all-card-branch{display:inline-flex;align-items:center;gap:4px;flex:none;max-width:42%;overflow:hidden;white-space:nowrap;font-size:11.5px;color:var(--dsw-alias-brand-primary);padding:1px 8px;border-radius:999px;corner-shape:round;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent);font-weight:500;line-height:18px}',
       '.board-all-card-branch > span{overflow:hidden;text-overflow:ellipsis}',
-      '.board-all-card-loading{padding:4px 8px;flex:none;font-size:12px;color:var(--dsw-alias-label-tertiary)}',
+      '.board-all-card-loading{padding:8px 12px;flex:none;font-size:12px;color:var(--dsw-alias-label-tertiary);font-weight:400}',
       '.board-all-card-body{display:flex;flex-direction:column;min-height:0;max-height:420px}',
-      '.board-all-card-error{display:flex;align-items:center;gap:8px;padding:4px 8px;flex:none;font-size:12px;color:var(--dsw-alias-state-error-primary)}',
+      '.board-all-card-error{display:flex;align-items:center;gap:8px;padding:6px 12px;flex:none;font-size:12px;color:var(--dsw-alias-state-error-primary)}',
       '.board-all-error-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.board-all-diff{display:flex;flex-direction:column;min-height:0;max-height:340px;border-bottom:1px solid var(--dsw-alias-border-l2)}',
-      '.board-all-diff-head{display:flex;align-items:center;gap:6px;padding:2px 6px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-all-diff{display:flex;flex-direction:column;min-height:0;max-height:340px;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)) 45%,transparent)}',
+      '.board-all-diff-head{display:flex;align-items:center;gap:6px;padding:6px 12px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       '.board-all-diff-path{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-secondary)}',
       '.board-all-diff .board-lf-body{max-height:300px}',
-      '.board-all-clean{display:flex;align-items:center;gap:6px;padding:3px 2px;min-width:0;color:var(--dsw-alias-label-secondary)}',
-      '.board-all-clean-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary)}',
-      '.board-all-clean-branch{max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-tertiary)}',
-      '.board-all-clean-note{font-size:12px;white-space:nowrap;color:var(--dsw-alias-label-tertiary)}',
+      '.board-all-clean{display:flex;align-items:center;gap:8px;padding:12px;min-width:0;color:var(--dsw-alias-label-secondary);min-height:64px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent);font-size:12.5px;transition:border-color .15s ease,background .15s ease}',
+      '.board-all-clean-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);min-width:0;font-weight:500}',
+      '.board-all-clean-branch{max-width:24%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--dsw-alias-label-secondary);flex:none;padding:1px 7px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);line-height:16px}',
+      '.board-all-clean-note{font-size:11.5px;white-space:nowrap;color:var(--dsw-alias-label-tertiary);flex:none;font-weight:400}',
 
       '.board-banner-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}',
       '.board-shell{flex:1;min-height:0;display:flex;overflow:hidden}',
-      '.board-rail{width:32px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;overflow:hidden;border-right:1px solid var(--dsw-alias-border-l2)}',
+      '.board-rail{width:38px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;overflow:visible;border-right:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 35%,transparent)}',
       '.board-rail-gap{flex:1;min-height:2px}',
       '.board-rail-gap-x{flex:1;min-width:2px}',
-      '.board-rail-row{display:flex;align-items:center;gap:2px;padding:3px 6px;flex:none;overflow:hidden;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-rail-row{display:flex;align-items:center;gap:4px;padding:4px 8px;flex:none;min-width:0;overflow:visible;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 35%,transparent)}',
       '.board-rail-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:0;flex:none}',
       '.board-rail-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.board-rail-btn:disabled{opacity:.28;cursor:default}',
-      '.board-rail-btn-active{background:color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent)}',
+      '.board-rail-btn-active{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent);color:var(--dsw-alias-brand-primary);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent),inset 0 -2px 0 var(--dsw-alias-brand-primary)}',
+      '.board-rail-sep{flex:none;width:18px;height:1px;margin:2px 0;background:var(--dsw-alias-border-l2)}',
+      '.board-rail-sep-x{flex:none;width:1px;height:18px;margin:0 2px;background:var(--dsw-alias-border-l2)}',
       '.board-rail-more,.board-rail-settings{color:var(--dsw-alias-label-tertiary)}',
       '.board-rail-more:hover,.board-rail-settings:hover{color:var(--dsw-alias-label-primary)}',
       '.board-tone-primary{color:var(--dsw-alias-label-primary)}',
@@ -21205,8 +21292,8 @@ window.__ModuleLoader__.load({
       '.board-settings-text{display:flex;flex-direction:column;gap:3px;min-width:0}',
       '.board-settings-text-label{color:var(--dsw-alias-label-secondary);font-weight:400}',
       '.board-settings-input{width:100%;box-sizing:border-box;font:inherit}',
-      '.board-commit-ai{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}',
-      '.board-commit-ai-hint{color:var(--dsw-alias-label-tertiary);font-size:11px}',
+      '.board-commit-ai{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:0;row-gap:6px}',
+      '.board-commit-ai-hint{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1.45}',
       '.board-commit-ai-hint-block{flex:1 0 100%;font-size:11px}',
       '.board-commit-ai-note{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-size:11px;margin-bottom:4px;word-break:break-word}',
       '.board-commit-ai-follow{margin-left:0;color:var(--dsw-alias-brand-primary);text-decoration:underline;white-space:nowrap}',
@@ -21250,11 +21337,12 @@ window.__ModuleLoader__.load({
       '.board-body-stack{flex-direction:column}',
       '.board-body-compact{flex-direction:column}',
       '.board-pane{display:flex;flex-direction:column;min-height:0;min-width:0}',
-      '.board-pane-tree{width:200px;flex:none;border-right:1px solid var(--dsw-alias-border-l2)}',
+      '.board-pane-tree{width:200px;flex:0 1 auto;min-width:140px;border-right:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 26%,transparent)}',
       '.board-pane-tree-stack{max-height:20%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       '.board-pane-main{flex:1;min-width:0}',
-      '.board-pane-changes{width:290px;flex:none;border-left:1px solid var(--dsw-alias-border-l2)}',
-      '.board-pane-changes-stack{max-height:36%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-body-columns .board-pane-main{flex:1 1 360px;min-width:360px}',
+      '.board-pane-changes{width:290px;flex:0 1 auto;min-width:200px;border-left:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 26%,transparent)}',
+      '.board-pane-changes-stack{max-height:50%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       /* v0.26.1: both stacked chromes show history and diff in one tabbed
          window; the strip is the window's tab bar (the compact chrome also
          hosts the changes count and the tree toggle in it). */
@@ -21360,29 +21448,29 @@ window.__ModuleLoader__.load({
          scroll container is offset by the search field — same rule as
          .board-history above). */
       '.board-tree{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}',
-      '.board-tree-scroll{flex:1;overflow:auto;padding-bottom:6px}',
+      '.board-tree-scroll{flex:1;overflow:auto;padding:6px 4px 10px;scrollbar-width:thin}',
       '.board-section{display:flex;flex-direction:column}',
       // Section headers can be buttons or divs; include padding in their 100% width.
-      '.board-section-head{display:flex;align-items:center;gap:4px;box-sizing:border-box;width:100%;padding:3px 8px;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-weight:600;cursor:pointer;text-align:left}',
+      '.board-section-head{display:flex;align-items:center;gap:4px;box-sizing:border-box;width:100%;padding:5px 8px;border:none;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-weight:600;cursor:pointer;text-align:left;border-radius:var(--dsw-radius-sm,8px);font-size:11px;letter-spacing:.03em}',
       '.board-section-head-static{cursor:default;padding-left:20px}',
       '.board-section-head:hover{color:var(--dsw-alias-label-primary)}',
-      '.board-changes-head{cursor:default;gap:2px}',
+      '.board-changes-head{cursor:default;gap:4px;height:auto;min-height:38px;padding:6px 10px;box-sizing:border-box;font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary);border-bottom:1px solid var(--dsw-alias-border-l2)}',
       '.board-section-toggle{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:0;border:none;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer;text-align:left}',
       '.board-folder{display:flex;flex-direction:column}',
       '.board-branch-folder{display:flex;flex-direction:column}',
       '.board-row-picked{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary);box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary)}',
-      '.board-folder-head{display:flex;align-items:center;gap:6px;width:100%;padding:1px 8px 1px 4px;height:14px;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer;text-align:left}',
-      '.board-folder-head:hover{color:var(--dsw-alias-label-primary)}',
+      '.board-folder-head{display:flex;align-items:center;gap:6px;box-sizing:border-box;width:100%;padding:0 8px 0 6px;height:22px;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;cursor:pointer;text-align:left;margin:0 4px;border-radius:var(--dsw-radius-sm,8px)}',
+      '.board-folder-head:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}',
       '.board-folder-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.board-count{margin-left:auto;opacity:.6;font-weight:400}',
       /* v0.26.2: the changes head is the one count that belongs to the WORD, not
          to the right edge — .board-count pushes itself to the far right (fine for the
          branch groups), so the changes header opts back in to sitting right after
          its title (user report: the number floated in the middle of the row). */
-      '.board-changes-head .board-count{margin-left:0}',
+      '.board-changes-head .board-count{margin-left:0;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 6px;border-radius:999px;corner-shape:round;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 11%,transparent);color:var(--dsw-alias-brand-primary);font-size:11px;font-weight:600;line-height:1;opacity:1;font-variant-numeric:tabular-nums}',
       '.board-chevron{display:inline-flex;transform:rotate(-90deg);transition:transform .12s ease}',
       '.board-chevron-open{transform:rotate(0deg)}',
-      '.board-row{display:flex;align-items:center;gap:5px;padding:2px 8px;cursor:pointer;white-space:nowrap;overflow:hidden}',
+      '.board-row{display:flex;align-items:center;gap:5px;box-sizing:border-box;padding:2px 8px;cursor:pointer;white-space:nowrap;overflow:hidden}',
       '.board-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
       /* v0.19.3: the HEAD section row behaves like a branch row (click
          selects, double-click browses, right-click menus) — same hover cue. */
@@ -21413,12 +21501,12 @@ window.__ModuleLoader__.load({
       '.board-row-tag .board-row-label{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-weight:500}',
       '.board-row-head .board-row-label{font-weight:600}',
       '.board-row-icon{display:inline-flex;flex:none;opacity:.9}',
-      '.board-row-label{overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;font-weight:600}',
+      '.board-row-label{overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;font-weight:500}',
       // Inline tracking target (issue #18): flex:none so it never starves the
       // label, capped and ellipsised so a long origin/… cannot push the badges.
-      '.board-row-sub{color:var(--dsw-alias-label-tertiary);font-size:11px;flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}',
-      '.board-row-dir{margin-left:auto;opacity:.75}',
-      '.board-badge{font-size:10px;padding:0 5px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);flex:none}',
+      '.board-row-sub{color:var(--dsw-alias-label-tertiary);font-size:11px;flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}',
+      '.board-row-dir{margin-left:auto;opacity:1;font-size:11px;color:var(--dsw-alias-label-tertiary)}',
+      '.board-badge{font-size:10px;padding:0 6px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);flex:none;font-weight:500;line-height:16px}',
       /* Ahead/behind colours + size (user request): pending pushes read green,
          pending pulls read blue — the same semantics in the tree rows and the
          top bar. 12px/600 keeps the counts legible at a glance. */
@@ -21431,11 +21519,12 @@ window.__ModuleLoader__.load({
          against this wrapper — the scroll container below is offset by the
          filter bar, and painting from the wrong rect was the v0.19.2 drift. */
       '.board-history{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}',
-      '.board-history-scroll{flex:1;overflow:auto}',
+      '.board-history-scroll{flex:1;overflow:auto;scrollbar-width:thin}',
       // The row's left edge follows the bars above it (filter row / compact
       // switch: 4px 6px padding), so the time column and the graph start on the
       // same inset as the input box instead of flush against the pane edge.
-      '.board-commit{display:flex;align-items:center;gap:6px;padding:1px 8px 1px 6px;cursor:pointer;height:26px;overflow:hidden}',
+      // border-box pins the rendered height to HISTORY_ROW_H (28px) exactly.
+      '.board-commit{display:flex;align-items:center;gap:8px;box-sizing:border-box;padding:0 10px;cursor:pointer;height:28px;overflow:hidden}',
       '.board-commit:hover{background:var(--dsw-alias-interactive-bg-hover)}',
       /* Same theme-aware gray mix as .board-row-selected (see it). */
       '.board-commit-selected{background:color-mix(in srgb,var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover)) 58%,var(--dsw-static-neutral-bluish-75,var(--dsw-alias-bg-layer-3)) 42%);color:var(--dsw-alias-label-primary);box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary)}',
@@ -21449,30 +21538,29 @@ window.__ModuleLoader__.load({
       /* Nested rows indent inline (26px base + 12px per tree depth) — the CSS
          class only marks them for tests/probes. */
       '.board-graph{flex:none}',
-      '.board-commit-date{color:var(--dsw-alias-label-tertiary);flex:none;width:54px;font-variant-numeric:tabular-nums;font-weight:500}',
+      '.board-commit-date{color:var(--dsw-alias-label-tertiary);flex:none;width:54px;font-variant-numeric:tabular-nums;font-weight:400;font-size:12px}',
       /* Absolute mode (#26): `YYYY/MM/DD HH:mm` is the widest shape, and a fixed
          width keeps every row's author/graph columns aligned. */
       '.board-commit-date[data-format="absolute"]{width:116px}',
-      '.board-commit-author{color:var(--dsw-alias-label-secondary);flex:none;width:96px;overflow:hidden;text-overflow:ellipsis;font-weight:500}',
-      '.board-commit-subject{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}',
+      '.board-commit-author{color:var(--dsw-alias-label-secondary);flex:none;width:88px;overflow:hidden;text-overflow:ellipsis;font-weight:500;font-size:12px}',
+      '.board-commit-subject{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;letter-spacing:.01em;color:var(--dsw-alias-label-primary)}',
       '.board-commit-fill{flex:1 1 0;min-width:0}',
-      '.board-ref{font-size:10px;padding:0 5px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);flex:none;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}',
-      '.board-ref-head{color:var(--dsw-alias-state-success-primary)}',
-      '.board-ref-local{color:var(--dsw-alias-brand-primary)}',
-      '.board-ref-remote{color:#b083f0}',
-      '.board-ref-tag{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
-      '.board-ref-more{color:var(--dsw-alias-label-tertiary);cursor:pointer}',
-      '.board-filters{display:flex;align-items:center;gap:4px;padding:4px 6px;flex:none;min-width:0;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--dsw-alias-border-l2)}',
-      '.board-filter-text{flex:1 1 90px;min-width:80px;width:auto}',
-      '.board-filter-select{flex:none;max-width:118px;appearance:none;-webkit-appearance:none;background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);font:inherit;font-weight:500;height:22px;padding:0 4px;cursor:pointer;text-overflow:ellipsis}',
-      '.board-filter-select:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.board-filter-select{display:inline-flex;align-items:center;gap:3px}',
+      '.board-ref{font-size:10px;padding:0 6px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);flex:none;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;line-height:16px;letter-spacing:.01em}',
+      '.board-ref-head{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 15%,transparent)}',
+      '.board-ref-local{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 13%,transparent)}',
+      '.board-ref-remote{color:#b083f0;background:color-mix(in srgb,#b083f0 15%,transparent)}',
+      '.board-ref-tag{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 16%,transparent)}',
+      '.board-ref-more{color:var(--dsw-alias-label-tertiary);cursor:pointer;background:transparent}',
+      '.board-filters{display:flex;align-items:center;gap:4px;padding:7px 10px;flex:none;min-width:0;border-bottom:1px solid var(--dsw-alias-border-l2);overflow:visible}',
+      '.board-filter-text{flex:1 1 auto;min-width:0;width:auto}',
+      '.board-filter-select{flex:none;max-width:118px;appearance:none;-webkit-appearance:none;background:var(--dsw-alias-interactive-bg-hover);border:1px solid transparent;border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);font:inherit;font-weight:500;height:26px;padding:0 8px;cursor:pointer;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:3px;font-size:12px;transition:background .12s ease,color .12s ease}',
+      '.board-filter-select:hover{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary);border-color:transparent}',
       '.board-filter-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:96px}',
-      '.board-filter-on{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}',
+      '.board-filter-on{color:var(--dsw-alias-brand-primary);border-color:transparent;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}',
       '.board-filter-path{flex:0 1 112px;min-width:70px;display:flex}',
-      '.board-load-more{margin:6px auto;display:block;padding:3px 12px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}',
+      '.board-load-more{margin:6px auto;display:block;padding:4px 14px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;corner-shape:round;font-size:12px;font-weight:500;transition:background .12s ease,color .12s ease}',
       '.board-load-more:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.board-empty{padding:14px;text-align:center;color:var(--dsw-alias-label-tertiary);font-weight:500}',
+      '.board-empty{padding:24px 16px;text-align:center;color:var(--dsw-alias-label-tertiary);font-weight:400;font-size:12.5px}',
       /* Slow-load diagnostics: only the first load of a cold repository is
          traced, and the strip itself waits LOAD_TRACE_SLOW_MS, so a normal
          sub-second open never sees it. Segments are the progress bar. */
@@ -21491,7 +21579,7 @@ window.__ModuleLoader__.load({
       '@keyframes board-load-pulse{0%,100%{opacity:.45}50%{opacity:1}}',
       '.board-changes{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}',
       '.board-changes-body{display:flex;flex-direction:column;min-height:0;flex:1}',
-      '.board-changes-list{flex:1;overflow:auto;min-height:0}',
+      '.board-changes-list{flex:1;overflow:auto;min-height:0;scrollbar-width:thin}',
       /* Multi-select chrome (issue #13). The marquee box is anchored to the
          VIEWPORT-space .board-changes (invariant 13: position:fixed would be
          captured by the workbench's contain:layout and flung off-panel). */
@@ -21527,33 +21615,46 @@ window.__ModuleLoader__.load({
          indicator, so the container ring is suppressed. */
       '.board-changes-list:focus-visible,.board-tree:focus-visible,.board-history-scroll:focus-visible{outline:none}',
       '.board-group{display:flex;flex-direction:column}',
-      '.board-group-head{display:flex;align-items:center;gap:8px;padding:2px 8px;height:17px;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600}',
+      '.board-group-head{display:flex;align-items:center;gap:8px;box-sizing:border-box;padding:0 10px;height:22px;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600;letter-spacing:.02em}',
+      '.board-group-head-staged{color:var(--dsw-alias-label-primary)}',
+      '.board-group-head-staged .board-count{color:var(--dsw-alias-state-success-primary);opacity:1}',
+      '.board-group-dot{flex:none;width:6px;height:6px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-label-tertiary)}',
+      '.board-group-dot-staged{background:var(--dsw-alias-state-success-primary)}',
+      '.board-group-dot-unstaged{background:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
+      '.board-group-dot-untracked{background:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary))}',
+      '.board-group-dot-conflicted{background:var(--dsw-alias-state-error-primary)}',
+      '.board-group-dot-ignored{background:var(--dsw-alias-label-tertiary)}',
       '.board-link{margin-left:auto;border:none;background:transparent;color:var(--dsw-alias-brand-primary);font:inherit;cursor:pointer;padding:0;flex:none}',
       '.board-link:hover{text-decoration:underline}',
-      '.board-row-file{gap:6px;height:20px}',
+      '.board-row-file{gap:6px;height:24px;box-sizing:border-box}',
       '.board-file-status{flex:none;width:14px;text-align:center;font-weight:700;font-size:10px;color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-label-secondary))}',
       '.board-file-status-A{color:var(--dsw-alias-state-success-primary)}',
       '.board-file-status-D{color:var(--dsw-alias-state-error-primary)}',
       '.board-file-status-R{color:var(--dsw-alias-brand-primary)}',
       '.board-file-status-U{color:var(--dsw-alias-label-tertiary)}',
       '.board-file-status-I{color:var(--dsw-alias-label-tertiary)}',
-      '.board-stat-add{color:var(--dsw-alias-state-success-primary);flex:none;font-variant-numeric:tabular-nums}',
-      '.board-stat-del{color:var(--dsw-alias-state-error-primary);flex:none;font-variant-numeric:tabular-nums}',
-      '.board-mini{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:none;border-radius:var(--dsw-radius-xs,4px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;opacity:0;flex:none;padding:0}',
-      '.board-row:hover .board-mini{opacity:1}',
+      '.board-stat-add{color:var(--dsw-alias-state-success-primary);flex:none;font-variant-numeric:tabular-nums;font-size:11.5px;font-weight:500}',
+      '.board-stat-del{color:var(--dsw-alias-state-error-primary);flex:none;font-variant-numeric:tabular-nums;font-size:11.5px;font-weight:500}',
+      '.board-mini{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:none;border-radius:var(--dsw-radius-xs,4px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;opacity:.35;flex:none;padding:0;transition:opacity .12s ease,background .12s ease,color .12s ease}',
+      '.board-row:hover .board-mini,.board-row:focus-within .board-mini,.board-row-selected .board-mini{opacity:1}',
       '.board-mini:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.board-commit-box{flex:none;padding:6px;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--dsw-alias-border-l2)}',
-      '.board-commit-box-compact{flex-direction:row;align-items:center;gap:6px;padding:4px 6px;flex-wrap:wrap}',
-      '.board-textarea{width:100%;box-sizing:border-box;min-height:50px;resize:vertical;padding:5px 6px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;outline:none}',
+      '.board-mini-discard{margin-left:4px}',
+      '.board-mini.board-mini-discard:hover{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);color:var(--dsw-alias-state-error-primary)}',
+      '.board-commit-box{flex:none;padding:10px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 40%,transparent)}',
+      '.board-commit-box-compact{position:relative;flex-direction:row;align-items:center;gap:6px;padding:4px 6px;flex-wrap:wrap}',
+      '.board-commit-compact-extra{flex:1 0 100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.board-commit-more-toggle{width:24px;padding:0;justify-content:center}',
+      '.board-commit-more-toggle[aria-expanded="true"]{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.board-textarea{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;padding:8px 10px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;outline:none;font-size:12.5px;line-height:1.5;transition:border-color .12s ease,box-shadow .12s ease}',
       '.board-textarea::placeholder{color:var(--dsw-alias-label-tertiary)}',
-      '.board-textarea:focus{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary))}',
-      '.board-commit-actions{display:flex;align-items:center;gap:8px}',
-      '.board-check{display:inline-flex;align-items:center;gap:4px;color:var(--dsw-alias-label-secondary);cursor:pointer}',
-      '.board-btn{padding:3px 10px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;cursor:pointer;flex:none}',
+      '.board-textarea:focus{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 13%,transparent)}',
+      '.board-commit-actions{display:flex;align-items:center;gap:6px}',
+      '.board-check{display:inline-flex;align-items:center;gap:4px;color:var(--dsw-alias-label-secondary);cursor:pointer;font-size:12px;line-height:1.4}',
+      '.board-btn{padding:0 12px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;cursor:pointer;flex:none;height:28px;font-size:12.5px;transition:background .12s ease,border-color .12s ease,opacity .12s ease}',
       '.board-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
       '.board-btn:disabled{opacity:.45;cursor:default}',
-      '.board-btn-small{padding:2px 8px;font-size:11px}',
-      '.board-btn-primary{margin-left:auto;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));border-color:transparent;color:var(--dsw-alias-label-primary-inverted,#fff)}',
+      '.board-btn-small{padding:0 9px;font-size:11.5px;height:24px}',
+      '.board-btn-primary{margin-left:auto;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));border-color:transparent;color:var(--dsw-alias-label-primary-inverted,#fff);font-weight:600}',
       '.board-btn-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary))}',
       '.board-btn-danger{background:var(--dsw-alias-state-error-primary);border-color:transparent;color:var(--dsw-alias-label-primary-inverted,#fff)}',
       /* Issue #43: the commit detail is a non-modal side drawer over the
@@ -21561,6 +21662,7 @@ window.__ModuleLoader__.load({
          keeps its own clicks, scroll and filters; only the drawer takes input. */
       '.board-detail-overlay{position:absolute;inset:0;z-index:50;display:flex;justify-content:flex-end;pointer-events:none}',
       '.board-detail-drawer{pointer-events:auto;box-sizing:border-box;width:min(480px,94%);height:100%;display:flex;flex-direction:column;min-height:0;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));border-left:1px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-elevation-prominent,-12px 0 28px rgba(0,0,0,.3));outline:none}',
+      '.board-detail-drawer.board-wt-drawer{width:min(540px,96%);padding:0}',
       '.board-detail-drawer .board-detail{flex:1;min-height:0}',
       '.board-detail{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto;padding:6px 8px;gap:6px}',
       '.board-detail-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
@@ -21569,7 +21671,7 @@ window.__ModuleLoader__.load({
       '.board-detail-body{margin:0;white-space:pre-wrap;color:var(--dsw-alias-label-secondary);font:inherit}',
       '.board-detail-files-head{font-weight:600;margin-top:4px}',
       '.board-detail-files{display:flex;flex-direction:column}',
-      '.board-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}',
+      '.board-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}',
       '.board-diff-pane{flex:none;max-height:55%;display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--dsw-alias-border-l2)}',
       '.board-diff-pane-fill{flex:1;max-height:none;border-top:none}',
       '.board-diff-head{display:flex;align-items:center;gap:8px;padding:3px 8px;color:var(--dsw-alias-label-tertiary);flex:none;min-width:0}',
@@ -21682,8 +21784,8 @@ window.__ModuleLoader__.load({
       '.board-preview-boundary{display:flex;align-items:center;justify-content:center;margin:0;padding:24px 16px;font-size:13px;color:var(--dsw-alias-label-secondary);text-align:center}',
       '.board-lf-body{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:auto;padding:8px 0 16px;font:var(--dsw-font-markdown-code-block)}',
       '.board-lf-columns{display:grid;flex:1 1 auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:0}',
-      '.board-lf-column,.board-lf-body[data-review-view=unified]:not([data-review-wrap]){display:grid;grid-template-columns:minmax(max-content,100%);align-content:start}',
-      '.board-lf-column{min-width:0;overflow-x:scroll;overscroll-behavior:none}',
+      '.board-lf-column{display:grid;grid-template-columns:minmax(max-content,100%);align-content:start;min-width:0;overflow-x:scroll;overscroll-behavior:none}',
+      '.board-lf-body[data-review-view=unified]:not([data-review-wrap]){display:grid;grid-template-columns:minmax(max-content,100%);align-content:start}',
       '.board-lf-column + .board-lf-column{border-left:0.5px solid var(--dsw-alias-border-l3)}',
       '.board-lf-sideLine{display:grid;grid-template-columns:3.5em max-content;box-sizing:border-box;min-width:100%;width:max-content;min-height:22px;line-height:22px;white-space:pre}',
       '.board-lf-note{margin:0;padding:4px 16px 8px;font:var(--dsw-font-xs-13,var(--dsw-font-markdown-code-block));color:var(--dsw-alias-label-tertiary)}',
@@ -21714,8 +21816,8 @@ window.__ModuleLoader__.load({
       '.board-lf-selectorButton svg{display:block;flex:none}',
       '.board-lf-item{display:flex;gap:12px;align-items:center;justify-content:space-between;min-width:0}',
       '.board-lf-itemPath{min-width:0;overflow:hidden;line-height:20px;text-overflow:ellipsis;white-space:nowrap}',
-      '.board-lf-itemCounts,.board-lf-counts{display:inline-flex;flex:none;gap:6px;align-items:center;font-family:var(--ds-font-family-code);font-size:calc(12px + var(--dsh-code-font-delta, 0px));line-height:20px;color:var(--dsw-alias-label-tertiary)}',
-      '.board-lf-counts{min-width:0;margin-right:auto}',
+      '.board-lf-itemCounts{display:inline-flex;flex:none;gap:6px;align-items:center;font-family:var(--ds-font-family-code);font-size:calc(12px + var(--dsh-code-font-delta, 0px));line-height:20px;color:var(--dsw-alias-label-tertiary)}',
+      '.board-lf-counts{display:inline-flex;flex:none;gap:6px;align-items:center;font-family:var(--ds-font-family-code);font-size:calc(12px + var(--dsh-code-font-delta, 0px));line-height:20px;color:var(--dsw-alias-label-tertiary);min-width:0;margin-right:auto}',
       '.board-lf-added{color:var(--dsw-alias-state-success-primary)}',
       '.board-lf-deleted{color:var(--dsw-alias-state-error-primary)}',
       '.board-lf-label{color:var(--dsw-alias-label-tertiary)}',
@@ -21827,6 +21929,8 @@ window.__ModuleLoader__.load({
       '.board-wt-title{font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.board-wt-count{flex:none;min-width:16px;padding:0 5px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:10px;line-height:16px;text-align:center;font-variant-numeric:tabular-nums}',
       '.board-wt-head .board-icon-btn{flex:none}',
+      '.board-wt-back{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;flex:none;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .12s ease,color .12s ease}',
+      '.board-wt-back:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.board-wt-scroll{flex:1;min-height:0;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:4px}',
       '.board-wt-row{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;padding:7px 8px;min-width:0;border:1px solid transparent;border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1)}',
       '.board-wt-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
@@ -21898,51 +22002,35 @@ window.__ModuleLoader__.load({
       '.dsp-cx-status{flex:1 1 140px;min-width:0;font-size:11px;line-height:1.45;color:var(--dsw-alias-label-secondary);font-weight:400}',
       '.dsp-cx-foot-actions{display:flex;align-items:center;gap:6px;margin-left:auto}',
       /* ---- layout refresh: calmer typography, grouped toolbar, softer surfaces ---- */
-      /* Only the existing --dsw-alias-* tokens are used, so transparent themes
-         and background plugins keep showing through. The older rules above
-         stay as the compatibility baseline; everything here is the chrome the
-         workbench and overview actually paint. */
+      /* Every selector that already existed above was merged into its original
+         rule (one definition per selector, no override stack). Only selectors
+         introduced by the refresh remain in this block. */
       '.board-root button,.board-root input,.board-root textarea{font-family:inherit}',
-      '.board-mono{font-variant-numeric:tabular-nums}',
       /* Header: the mode switch, repository swatch and branch pill read as
          one command bar; at narrow widths the mode label folds to its icon. */
-      '.board-topbar{gap:8px;padding:7px 10px;min-height:40px;box-sizing:border-box;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
       '.board-root-narrow .board-topbar{gap:4px;padding:6px 8px}',
       '.board-topbar .board-select-wrap{gap:5px}',
       '.board-topbar .board-select{height:26px;padding:2px 8px;border-color:transparent;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-interactive-bg-hover);font-weight:500;transition:background .12s ease}',
       '.board-topbar .board-select:hover{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}',
       '.board-topbar .board-select-repo{padding:2px 9px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent);color:var(--dsw-alias-label-primary);font-weight:600}',
       '.board-topbar .board-select-repo:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 15%,transparent)}',
-      '.board-topbar .board-select-branch{height:auto;min-height:26px}',
+      '.board-topbar .board-select-branch{height:26px;min-height:26px;max-width:100%;white-space:nowrap;overflow:hidden}',
       '.board-topbar .board-viewmode{gap:5px;width:auto;height:26px;padding:0 8px;border:1px solid transparent;border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:500;transition:background .12s ease,color .12s ease}',
       '.board-topbar .board-viewmode:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.board-topbar .board-viewmode-on{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);color:var(--dsw-alias-label-primary)}',
-      '.board-topbar-all{gap:10px;background:transparent}',
       '.board-topbar-all .board-viewmode{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}',
-      '.board-all-count{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
-      '.board-busy{font-size:12px;font-weight:500}',
       /* Action rail: one quiet neutral glyph colour; the brand tint marks the
          active choice instead of a rainbow of tool colours. */
-      '.board-rail{width:38px;gap:2px;padding:6px 0;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 35%,transparent)}',
-      '.board-rail-row{gap:2px;padding:5px 8px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 35%,transparent)}',
       '.board-rail .board-rail-btn,.board-rail-row .board-rail-btn{color:var(--dsw-alias-label-tertiary);transition:background .12s ease,color .12s ease}',
       '.board-rail .board-rail-btn:hover:not(:disabled),.board-rail-row .board-rail-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.board-rail-btn.board-rail-btn-active{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 13%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.board-rail-btn.board-rail-btn-active{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent);color:var(--dsw-alias-brand-primary);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent),inset 0 -2px 0 var(--dsw-alias-brand-primary)}',
       '.board-rail .board-rail-settings,.board-rail-row .board-rail-settings{color:var(--dsw-alias-label-tertiary)}',
       /* Side panes carry only a whisper of surface so the graph stays dominant. */
-      '.board-pane-tree,.board-pane-changes{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 26%,transparent)}',
-      '.board-tree-scroll{padding:6px 4px 10px;scrollbar-width:thin}',
-      '.board-section-head{padding:5px 8px;border-radius:var(--dsw-radius-sm,8px);font-size:11px;font-weight:600;letter-spacing:.03em;color:var(--dsw-alias-label-tertiary)}',
       '.board-section-head:not(.board-changes-head):not(.board-section-head-static):hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.board-tree-scroll .board-row{margin:0 2px;padding:3px 6px;border-radius:var(--dsw-radius-sm,8px);font-size:12.5px}',
-      '.board-row-label{font-weight:500}',
-      '.board-row-head .board-row-label{font-weight:600}',
-      '.board-row-sub{font-size:11px;letter-spacing:.01em}',
-      '.board-badge{padding:0 6px;border-radius:999px;corner-shape:round;font-weight:500;line-height:16px}',
       /* History toolbar, desktop-client style: one row with search, sort and
          the funnel at rest. The advanced filters expand in flow underneath;
          no horizontal scroll and no floating popover covering commit rows. */
-      '.board-filters{align-items:center;gap:4px;padding:7px 10px;overflow:visible;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       '.board-filters .board-input{height:28px;padding:0 9px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 65%,transparent);font-size:12px;transition:border-color .12s ease,background .12s ease}',
       '.board-filters .board-input:hover{border-color:color-mix(in srgb,var(--dsw-alias-label-tertiary) 40%,var(--dsw-alias-border-l2))}',
       '.board-filters .board-input:focus{background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary))}',
@@ -21951,7 +22039,6 @@ window.__ModuleLoader__.load({
       '.board-filters .board-filter-toggle:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.board-filters .board-filter-toggle-open{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 32%,transparent);color:var(--dsw-alias-brand-primary)}',
       '.board-filter-badge{position:absolute;top:-5px;right:-5px;display:inline-flex;align-items:center;justify-content:center;min-width:14px;height:14px;padding:0 3px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted,#fff);font-size:9px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}',
-      '.board-filter-text{flex:1 1 auto;min-width:0;width:auto}',
       '.board-filter-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;padding:10px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
       '.board-filter-panel .board-filter-select{width:100%;height:30px;justify-content:space-between;padding:0 10px;font-size:12px}',
       '.board-filter-panel .board-filter-select.board-filter-on{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary)}',
@@ -21959,57 +22046,20 @@ window.__ModuleLoader__.load({
       '.board-filter-panel .board-input{height:30px;padding:0 10px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-interactive-bg-hover);font-size:12px}',
       '.board-filter-panel .board-filter-path{display:flex;width:100%;min-width:0;max-width:none}',
       '.board-root-narrow .board-filter-panel{grid-template-columns:1fr}',
-      '.board-filter-select{height:26px;padding:0 8px;border:1px solid transparent;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:500;transition:background .12s ease,color .12s ease}',
-      '.board-filter-select:hover{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary);border-color:transparent}',
-      '.board-filter-on{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary);border-color:transparent}',
       '.board-filter-on:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);color:var(--dsw-alias-brand-primary)}',
-      '.board-filter-label{max-width:96px}',
-      '.board-history-scroll,.board-changes-list,.board-body-all{scrollbar-width:thin}',
       /* History rows: lighter author/date columns leave the subject as the
          strongest text; reference pills carry a soft kind-coloured tint. */
-      '.board-commit{gap:8px;padding:0 10px}',
-      '.board-commit-date{font-size:12px;font-weight:400;color:var(--dsw-alias-label-tertiary)}',
-      '.board-commit-author{width:88px;font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
-      '.board-commit-subject{font-weight:500;letter-spacing:.01em;color:var(--dsw-alias-label-primary)}',
-      '.board-ref{font-size:10px;line-height:16px;padding:0 6px;border-radius:999px;corner-shape:round;font-weight:600;letter-spacing:.01em}',
-      '.board-ref-head{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 15%,transparent);color:var(--dsw-alias-state-success-primary)}',
-      '.board-ref-local{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 13%,transparent);color:var(--dsw-alias-brand-primary)}',
-      '.board-ref-remote{background:color-mix(in srgb,#b083f0 15%,transparent);color:#b083f0}',
-      '.board-ref-tag{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 16%,transparent);color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
-      '.board-ref-more{background:transparent;color:var(--dsw-alias-label-tertiary)}',
-      '.board-load-more{padding:4px 14px;border-radius:999px;corner-shape:round;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:500;cursor:pointer;transition:background .12s ease,color .12s ease}',
-      '.board-load-more:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.board-empty{padding:24px 16px;font-size:12.5px;font-weight:400;color:var(--dsw-alias-label-tertiary)}',
       /* Changes: a proper pane title with a count pill, quieter group labels,
          lighter file rows and a composer that reads as a distinct footer.
          Heights stay on the virtual list's fixed pins (group 21, folder 16,
          row 24 in the base rules / ITEM_HEIGHTS); only colour, type and
          horizontal padding change here. */
-      '.board-changes-head{height:auto;min-height:38px;padding:6px 10px;box-sizing:border-box;gap:4px;font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary);border-bottom:1px solid var(--dsw-alias-border-l2)}',
       '.board-changes-head:hover{color:var(--dsw-alias-label-primary)}',
       '.board-changes-head .board-section-toggle{gap:6px}',
-      '.board-changes-head .board-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;margin-left:2px;padding:0 6px;border-radius:999px;corner-shape:round;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 11%,transparent);color:var(--dsw-alias-brand-primary);font-size:11px;font-weight:600;line-height:1;opacity:1;font-variant-numeric:tabular-nums}',
       '.board-changes-head .board-icon-btn{width:26px;height:26px}',
-      '.board-group-head{gap:8px;padding:2px 10px;font-size:11px;font-weight:600;letter-spacing:.03em;color:var(--dsw-alias-label-tertiary)}',
       '.board-group-head .board-link{font-size:11px;font-weight:500;letter-spacing:0}',
       '.board-changes-list .board-row{margin:0 4px;padding:0 6px;gap:6px;border-radius:var(--dsw-radius-sm,8px);font-size:12.5px;transition:background .1s ease}',
       '.board-changes-list .board-row-label{font-weight:500}',
-      '.board-folder-head{margin:0 4px;padding:0 8px 0 6px;border-radius:var(--dsw-radius-sm,8px);font-size:11.5px}',
-      '.board-folder-head:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.board-row-dir{opacity:1;font-size:11px;color:var(--dsw-alias-label-tertiary)}',
-      '.board-stat-add,.board-stat-del{font-size:11.5px;font-weight:500}',
-      '.board-row:hover .board-mini,.board-row:focus-within .board-mini{opacity:1}',
-      '.board-commit-box{gap:8px;padding:10px;border-top:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 40%,transparent)}',
-      '.board-textarea{min-height:64px;padding:8px 10px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);font-size:12.5px;line-height:1.5;resize:vertical;transition:border-color .12s ease,box-shadow .12s ease}',
-      '.board-textarea:focus{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 13%,transparent)}',
-      '.board-commit-ai{gap:6px;row-gap:6px;margin-bottom:0}',
-      '.board-commit-ai-hint{font-size:11px;line-height:1.45}',
-      '.board-commit-actions{gap:6px}',
-      '.board-check{font-size:12px;line-height:1.4}',
-      '.board-btn{height:28px;padding:0 12px;border-radius:var(--dsw-radius-sm,8px);font-size:12.5px;font-weight:500;transition:background .12s ease,border-color .12s ease,opacity .12s ease}',
-      '.board-btn-small{height:24px;padding:0 9px;font-size:11.5px}',
-      '.board-btn-primary{border-color:transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-inverted,#fff);font-weight:600}',
-      '.board-btn-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary))}',
       '.board-btn-ai{border-color:transparent;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent);color:var(--dsw-alias-brand-primary);font-weight:500}',
       '.board-btn-ai:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 15%,transparent)}',
       '.board-btn-ai:disabled{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary)}',
@@ -22019,21 +22069,12 @@ window.__ModuleLoader__.load({
          width (484px each), while a lone or trailing card stays a card
          instead of stretching across the row. A narrow seat still fills its
          own width because the flex item is allowed to shrink under 440px. */
-      '.board-body-all{padding:14px 16px 22px;overflow:auto}',
-      '.board-all{width:100%;max-width:1480px;margin:0 auto;gap:12px}',
-      '.board-all-head{gap:8px;min-height:28px}',
       '.board-all-title{font-size:15px;font-weight:600;letter-spacing:.01em;color:var(--dsw-alias-label-primary);white-space:nowrap}',
-      '.board-all-note{font-size:12px;font-weight:400;color:var(--dsw-alias-label-tertiary)}',
       '.board-all-head .board-icon-btn{width:28px;height:28px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);transition:background .12s ease,color .12s ease}',
       '.board-all-head .board-icon-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.board-all-list{gap:12px}',
-      '.board-all-card{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1,#22262e);box-shadow:0 1px 2px rgba(0,0,0,.03),0 10px 24px -18px rgba(0,0,0,.18);transition:border-color .15s ease,box-shadow .15s ease}',
       '.board-all-grid > .board-all-card,.board-all-grid > .board-all-clean{box-sizing:border-box;flex:1 1 440px;width:auto;min-width:0;max-width:500px}',
       '.board-all-card:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,var(--dsw-alias-border-l2));box-shadow:0 1px 2px rgba(0,0,0,.03),0 14px 28px -18px rgba(0,0,0,.22)}',
-      '.board-all-card-head{gap:8px;padding:10px 12px;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)) 55%,transparent)}',
       '.board-all-card-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:none;border-radius:var(--dsw-radius-sm,8px);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);color:var(--dsw-alias-brand-primary)}',
-      '.board-all-card-name{font-size:13.5px;font-weight:600;letter-spacing:.01em}',
-      '.board-all-card-branch{display:inline-flex;align-items:center;gap:4px;max-width:42%;padding:1px 8px;border-radius:999px;corner-shape:round;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent);color:var(--dsw-alias-brand-primary);font-size:11.5px;font-weight:500;line-height:18px}',
       '.board-all-card-head .board-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;margin-left:0;padding:0 7px;border-radius:999px;corner-shape:round;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 14%,transparent);color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-size:11px;font-weight:600;line-height:1;opacity:1;font-variant-numeric:tabular-nums}',
       '.board-all-card-head .board-icon-btn{width:26px;height:26px}',
       '.board-all-open{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:26px;padding:0 10px;flex:none;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .12s ease,border-color .12s ease}',
@@ -22043,21 +22084,13 @@ window.__ModuleLoader__.load({
       '.board-root-narrow .board-body-all{padding:10px 8px 16px}',
       '.board-root-narrow .board-all-card-head{flex-wrap:wrap;padding:8px 10px;gap:6px}',
       '.board-root-narrow .board-all-card-branch{max-width:56%}',
-      '.board-all-card-loading{padding:8px 12px;font-weight:400}',
       '.board-all-card .board-textarea{min-height:48px}',
       '.board-all-card .board-commit-box{padding:10px 12px 12px;gap:7px}',
       '.board-all-card .board-commit-ai{gap:6px}',
       '.board-all-card .board-commit-ai-hint{font-size:11px;opacity:.85}',
-      '.board-all-diff{background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)) 45%,transparent)}',
-      '.board-all-diff-head{padding:6px 12px}',
       '.board-all-diff-head .board-all-diff-path{font-weight:500}',
-      '.board-all-card-error{padding:6px 12px}',
-      '.board-all-clean{display:flex;align-items:center;gap:8px;min-height:64px;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent);font-size:12.5px;color:var(--dsw-alias-label-secondary);transition:border-color .15s ease,background .15s ease}',
       '.board-all-clean:hover{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 26%,var(--dsw-alias-border-l2))}',
       '.board-all-clean > svg{flex:none;box-sizing:content-box;padding:4px;border-radius:50%;background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 13%,transparent);color:var(--dsw-alias-state-success-primary)}',
-      '.board-all-clean-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--dsw-alias-label-primary)}',
-      '.board-all-clean-branch{flex:none;max-width:24%;padding:1px 7px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}',
-      '.board-all-clean-note{flex:none;font-size:11.5px;font-weight:400;color:var(--dsw-alias-label-tertiary)}',
       '.board-all-clean .board-link{flex:none;margin-left:auto;font-size:12px;font-weight:500}',
       '.board-root-narrow .board-all-clean-branch{max-width:34%}',
       '.board-root-narrow .board-all-clean-note{display:none}',
@@ -22773,7 +22806,14 @@ window.__ModuleLoader__.load({
         const seed = readPaintPage(repoRoot)
         if (seed !== undefined && seed.summary !== undefined && seed.summary !== null) setSummary(seed.summary)
         void load()
-        const timer = setInterval(() => { void load() }, COMPOSER_POLL_MS)
+        let inFlight = false
+        const tickPoll = () => {
+          if (typeof document !== 'undefined' && document.hidden === true) return
+          if (inFlight === true) return
+          inFlight = true
+          void load().finally(() => { inFlight = false })
+        }
+        const timer = setInterval(tickPoll, COMPOSER_POLL_MS)
         return () => { cancelled = true; clearInterval(timer) }
       }, [cwd, repoRoot, enabled, tick])
 
@@ -22947,7 +22987,11 @@ window.__ModuleLoader__.load({
             onClick: singleRepo === true ? undefined : () => { setMenu(menu === 'repo' ? null : 'repo') },
           },
             E(Icon, { name: 'repo', size: 16 }),
-            E('span', { className: 'board-cs-repo-name' }, E(ComposerMarqueeName, { text: repoName })),
+            /* Key the label by its text: the marquee flag and duration belong
+               to one name. Reusing the instance would leave the doubled-chunk
+               layout active after switching from a long repo to a short one,
+               and measuring that doubled layout would keep the marquee alive. */
+            E('span', { className: 'board-cs-repo-name' }, E(ComposerMarqueeName, { key: 'repo:' + repoName, text: repoName })),
             singleRepo === true ? null : E('span', { className: 'board-cs-chevron' }, E(Icon, { name: 'chevron', size: 10 }))),
           branchName !== null ? E(Fragment, null,
             E('span', { className: 'board-cs-divider', 'aria-hidden': 'true' }),
@@ -22960,7 +23004,7 @@ window.__ModuleLoader__.load({
               onClick: () => { if (menu !== 'branch') void openBranchMenu(); else setMenu(null) },
             },
               E(Icon, { name: 'branch', size: 16 }),
-              E('span', { className: 'board-cs-branch-name' }, E(ComposerMarqueeName, { text: branchLabel })),
+              E('span', { className: 'board-cs-branch-name' }, E(ComposerMarqueeName, { key: 'branch:' + branchLabel, text: branchLabel })),
               behind > 0 ? E('span', { className: 'board-cs-badge board-cs-behind', title: t('composer.behindHint') }, '↓' + String(behind)) : null,
               ahead > 0 ? E('span', { className: 'board-cs-badge board-cs-ahead', title: t('composer.aheadHint') }, '↑' + String(ahead)) : null,
               E(Icon, { name: 'chevron', size: 10 }))) : null,
