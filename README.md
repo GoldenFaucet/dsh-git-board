@@ -83,7 +83,7 @@ npm install dsh-git-board
 
 ### 升级说明
 
-0.4.0 起不再兼容旧命名空间，包名、路由、存储键与回退目录均统一为 `dsh-git-board`。首次升级后会按新标识初始化设置。
+0.1.0 起不再兼容旧命名空间，包名、路由、存储键与回退目录均统一为 `dsh-git-board`。首次升级后会按新标识初始化设置。
 
 ## 部署环境
 
@@ -113,3 +113,7 @@ npm test
 以 MIT 许可发布，详见 [LICENSE](LICENSE)。
 
 感谢 [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git)（0.42.0，MIT）为本项目提供了坚实的功能与架构基础，感谢 [`dsh-better-sidebar`](https://www.npmjs.com/package/dsh-better-sidebar) 提供的统一 UI 审美与侧栏交互规范。部分图标来自 [Lucide Icons](https://github.com/lucide-icons/lucide)（ISC），完整声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+贡献者：GoldenFaucet、Gemini、DeepSeek。
+
+> 本项目为个人业余维护，Issue 与 PR 回复可能不及时，欢迎直接 Fork 按需修改。

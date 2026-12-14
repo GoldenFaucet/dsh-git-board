@@ -24,7 +24,7 @@ DSH web client ──► src/client.js ──POST /dsh-git-board/api/<method>─
 | `locale/`, `icon.svg` | Display metadata for the plugin catalog. Runtime strings live in the language dictionaries inside `src/client.js`. |
 | `scripts/`, `tests/` | Maintainer probes and automated tests. Neither is shipped in the npm tarball. |
 
-The npm package, plugin id, host route, browser storage prefix, CSS namespace and rollback directory all use `dsh-git-board`; the visible runtime title in the sidebar and top bar is the Chinese display name `Git 面板`. Internal DOM/style identifiers use the `board-` prefix and probe environment variables use `BOARD_`. Version 0.4.0 intentionally starts fresh under these identifiers; no legacy namespace is read.
+The npm package, plugin id, host route, browser storage prefix, CSS namespace and rollback directory all use `dsh-git-board`; the visible runtime title in the sidebar and top bar is the Chinese display name `Git 面板`. Internal DOM/style identifiers use the `board-` prefix and probe environment variables use `BOARD_`. Version 0.1.0 intentionally starts fresh under these identifiers; no legacy namespace is read.
 
 ## Host half
 

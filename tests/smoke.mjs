@@ -3358,8 +3358,8 @@ test('README keeps namespace upgrade notes in the install section and mentions n
   const zh = read('README.md')
   const en = read('README_EN.md')
   for (const [name, text, features, install, upgrade, marker] of [
-    ['README.md', zh, '## 功能', '## 安装', '### 升级说明', '0.4.0 起不再兼容'],
-    ['README_EN.md', en, '## Features', '## Install', '### Upgrade notes', 'Starting with 0.4.0'],
+    ['README.md', zh, '## 功能', '## 安装', '### 升级说明', '0.1.0 起不再兼容'],
+    ['README_EN.md', en, '## Features', '## Install', '### Upgrade notes', 'Starting with 0.1.0'],
   ]) {
     const featuresAt = text.indexOf(features)
     const installAt = text.indexOf(install)

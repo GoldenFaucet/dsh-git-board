@@ -83,7 +83,7 @@ Refresh the page after installation. The panel appears as `Git 面板` in the se
 
 ### Upgrade notes
 
-Starting with 0.4.0, legacy namespaces are no longer supported. The package name, routes, storage keys, and rollback directory all use `dsh-git-board`, and settings will re-initialize on first upgrade.
+Starting with 0.1.0, legacy namespaces are no longer supported. The package name, routes, storage keys, and rollback directory all use `dsh-git-board`, and settings will re-initialize on first upgrade.
 
 ## Deployment
 
@@ -113,3 +113,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture notes and [CON
 Released under the MIT License. See [LICENSE](LICENSE).
 
 Thanks to [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git) (0.42.0, MIT) for providing the solid architectural and functional foundation, and to [`dsh-better-sidebar`](https://www.npmjs.com/package/dsh-better-sidebar) for the unified UI design language. Selected icon geometry is from [Lucide Icons](https://github.com/lucide-icons/lucide) (ISC). Full notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Contributors: GoldenFaucet, Gemini, DeepSeek.
+
+> Maintained on a personal best-effort basis; responses to issues and PRs may be slow. Feel free to fork and customize.

@@ -1,6 +1,6 @@
 {
   "name": "dsh-git-board",
-  "version": "0.4.0",
+  "version": "0.1.0",
   "description": "dsh-git-board: a visual Git workspace for DeepSeek Harness with repository overview, commit graph, staging, three-way conflict resolution and undo-to-point conversation rollback.",
   "type": "module",
   "publishConfig": {
@@ -71,8 +71,21 @@
     "three-way-merge",
     "conflict-resolution"
   ],
-  "author": "dsh-git-board contributors",
+  "author": "GoldenFaucet",
+  "contributors": [
+    "GoldenFaucet",
+    "Gemini",
+    "DeepSeek"
+  ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GoldenFaucet/dsh-git-board.git"
+  },
+  "homepage": "https://github.com/GoldenFaucet/dsh-git-board#readme",
+  "bugs": {
+    "url": "https://github.com/GoldenFaucet/dsh-git-board/issues"
+  },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
     "@deepseek-ai/dsh": ">=0.2.2-rc.1",
