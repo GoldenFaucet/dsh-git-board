@@ -44,6 +44,9 @@ function railConfigSchema(schema) {
      conversation.view seat at all" — the sidebar and dock seats are not
      affected; a missing field means the default (shown). */
   shape.conversationTab = schema.boolean().default(true).volatile()
+  /* Left navigation sidebar entry (sidebar.panellist + main): on by default so
+     users can open Git Panel from the main left rail alongside Plugins / Code Review. */
+  shape.sidebarEntry = schema.boolean().default(true).volatile()
   /* Immersive conversation seat (issue #8 round 3): on by default. false means
      the seat falls back to the pin-to-scrollport layout with a visible
      composer; a missing field means the default (on). NOTE: the field MUST be

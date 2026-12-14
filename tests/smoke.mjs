@@ -790,7 +790,7 @@ test('client half has three doors: better-sidebar, native right sidebar, convers
   assert.doesNotMatch(client, /NATIVE_PREVIEW_ID,\n\s*kind: NATIVE_PREVIEW_KIND,\n\s*title: \(\) => t\('preview\.title'\),\n\s*keepMounted: true,\n\s*guide:/,
     'the preview tab carries no guide entry (it is not a start-page destination)')
   const slotSeats = client.match(/slots\.register\(/g) || []
-  assert.equal(slotSeats.length, 6, 'six keyed-slot seats: native pane, preview pane, native chip title, preview chip title, settings card, conversation view')
+  assert.equal(slotSeats.length, 8, 'eight keyed-slot seats: native pane, preview pane, native chip title, preview chip title, settings card, conversation view, sidebar nav icon, sidebar nav main')
 })
 
 test('host half is an ESM cordis plugin with argv-only git calls', () => {

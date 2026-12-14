@@ -339,6 +339,11 @@ window.__ModuleLoader__.load({
       'settings.card.desc': '面板放置、动作条按钮、日期格式与 AI 提交信息',
       'settings.placement.title': '面板放置',
       'settings.history.title': '历史列表',
+      'changes.stageRequired': '请先暂存要提交的文件',
+      'settings.placement.sidebar': '在左侧导航栏显示 Git 入口',
+      'settings.placement.sidebarHint': '开启后在 DSH 左侧导航栏（插件/代码评审旁）显示「Git 面板」独立入口。',
+      'settings.tab.general': '常规与入口',
+      'settings.tab.rail': '动作条排序',
       'settings.placement.tab': '在主对话区显示 Git 标签页',
       'settings.composer.title': '输入框 Git 状态',
       'settings.composer.hint': '在输入框工具条显示仓库与分支(可点击切换,与 Git 面板联动);关闭后输入框不再显示。',
@@ -860,6 +865,11 @@ window.__ModuleLoader__.load({
       'settings.card.desc': 'Placement, action rail buttons, date format and AI commit message',
       'settings.placement.title': 'Placement',
       'settings.history.title': 'History list',
+      'changes.stageRequired': 'Stage files before committing',
+      'settings.placement.sidebar': 'Show Git entry in left sidebar',
+      'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+      'settings.tab.general': 'General',
+      'settings.tab.rail': 'Action Bar',
       'settings.placement.tab': 'Show the Git tab in the conversation area',
       'settings.composer.title': 'Git status in the input bar',
       'settings.composer.hint': 'Show repository and branch beside the composer tool row — click to switch, synced with the Git panel. Off, the input bar stays clean.',
@@ -1464,6 +1474,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': '面板放置、動作列按鈕、日期格式與 AI 提交訊息',
         'settings.placement.title': '面板放置',
         'settings.history.title': '歷史列表',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': '喺主對話區顯示 Git 分頁',
       'settings.composer.title': '輸入框 Git 狀態',
       'settings.composer.hint': '喺輸入框工具列顯示儲存庫同分支(可以點擊切換,同 Git 面板聯動);關閉之後輸入框就唔會再顯示。',
@@ -1985,6 +2000,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': '面板放置、動作列按鈕、日期格式與 AI 提交訊息',
         'settings.placement.title': '面板放置',
         'settings.history.title': '歷史列表',
+        'changes.stageRequired': '请先暂存要提交的文件',
+        'settings.placement.sidebar': '在左侧导航栏显示 Git 入口',
+        'settings.placement.sidebarHint': '开启后在 DSH 左侧导航栏（插件/代码评审旁）显示「Git 面板」独立入口。',
+        'settings.tab.general': '常规与入口',
+        'settings.tab.rail': '动作条排序',
         'settings.placement.tab': '在主對話區顯示 Git 分頁',
       'settings.composer.title': '輸入框 Git 狀態',
       'settings.composer.hint': '在輸入框工具列顯示儲存庫與分支(可點擊切換,並與 Git 面板連動);關閉後輸入框不再顯示。',
@@ -2506,6 +2526,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': '面板放置、動作列按鈕、日期格式與 AI 提交訊息',
         'settings.placement.title': '面板放置',
         'settings.history.title': '歷史列表',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': '喺主對話區顯示 Git 分頁',
       'settings.composer.title': '輸入框 Git 狀態',
       'settings.composer.hint': '喺輸入框工具列顯示儲存庫同分支(可以點擊切換,同 Git 面板聯動);關閉之後輸入框就唔會再顯示。',
@@ -3027,6 +3052,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'パネル配置、アクションレールのボタン、日付形式、AI コミットメッセージ',
         'settings.placement.title': 'パネル配置',
         'settings.history.title': '履歴リスト',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': '会話エリアに Git タブを表示',
       'settings.composer.title': '入力欄の Git ステータス',
       'settings.composer.hint': '入力欄ツールバーにリポジトリとブランチを表示します(クリックで切り替え、Git パネルと連動)。オフにすると入力欄には表示されません。',
@@ -3548,6 +3578,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': '패널 배치, 액션 레일 버튼, 날짜 형식 및 AI 커밋 메시지',
         'settings.placement.title': '패널 배치',
         'settings.history.title': '기록 목록',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': '대화 영역에 Git 탭 표시',
       'settings.composer.title': '입력창 Git 상태',
       'settings.composer.hint': '입력창 도구 모음에 저장소와 브랜치를 표시합니다(클릭하여 전환, Git 패널과 연동). 끄면 입력창에 표시되지 않습니다.',
@@ -4069,6 +4104,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'Panel-Platzierung, Aktionsleisten-Schaltflächen, Datumsformat und KI-Commit-Nachricht',
         'settings.placement.title': 'Panel-Platzierung',
         'settings.history.title': 'Verlaufsliste',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'Git-Tab im Gesprächsbereich anzeigen',
       'settings.composer.title': 'Git-Status in der Eingabeleiste',
       'settings.composer.hint': 'Repository und Zweig neben der Eingabeleiste zeigen — anklickbar zum Wechseln, mit dem Git-Panel synchron. Aus schaltet die Anzeige ab.',
@@ -4590,6 +4630,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'Placement du panneau, boutons de la barre d’actions, format de date et message de commit par IA',
         'settings.placement.title': 'Placement du panneau',
         'settings.history.title': 'Liste d’historique',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'Afficher l’onglet Git dans la zone de conversation',
       'settings.composer.title': 'Statut Git dans la barre de saisie',
       'settings.composer.hint': 'Affiche le dépôt et la branche à côté de la barre de saisie — cliquables pour basculer, synchronisés avec le panneau Git. Désactivé, la barre reste épurée.',
@@ -5111,6 +5156,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'Размещение панели, кнопки панели действий, формат даты и сообщение коммита от ИИ',
         'settings.placement.title': 'Размещение панели',
         'settings.history.title': 'Список истории',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'Показывать вкладку Git в области диалога',
       'settings.composer.title': 'Статус Git в строке ввода',
       'settings.composer.hint': 'Показывает репозиторий и ветку рядом с панелью ввода — клик переключает, синхронно с панелью Git. Выключено — строка ввода остаётся чистой.',
@@ -5632,6 +5682,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'Posição do painel, botões da barra de ações, formato de data e mensagem de commit por IA',
         'settings.placement.title': 'Posição do painel',
         'settings.history.title': 'Lista de histórico',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'Mostrar a aba Git na área de conversa',
       'settings.composer.title': 'Status do Git na barra de entrada',
       'settings.composer.hint': 'Mostra repositório e branch ao lado da barra de entrada — clique para alternar, em sincronia com o painel Git. Desligado, a barra fica limpa.',
@@ -6153,6 +6208,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'Posizione del pannello, pulsanti della barra azioni, formato data e messaggio di commit con IA',
         'settings.placement.title': 'Posizione del pannello',
         'settings.history.title': 'Elenco cronologia',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'Mostra la scheda Git nell’area conversazione',
       'settings.composer.title': 'Stato Git nella barra di inserimento',
       'settings.composer.hint': 'Mostra repository e ramo accanto alla barra di inserimento — cliccabili per cambiare, sincronizzati con il pannello Git. Disattivato, la barra resta pulita.',
@@ -6674,6 +6734,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'Paneelplaatsing, knoppen van de actiebalk, datumnotatie en AI-commitbericht',
         'settings.placement.title': 'Paneelplaatsing',
         'settings.history.title': 'Geschiedenislist',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'Git-tabblad in het gespreksgebied tonen',
       'settings.composer.title': 'Git-status in de invoerbalk',
       'settings.composer.hint': 'Toont repository en branch naast de invoerbalk — klikbaar om te wisselen, gesynchroniseerd met het Git-paneel. Uit houdt de balk schoon.',
@@ -7195,6 +7260,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'Rozmieszczenie panelu, przyciski paska akcji, format daty i wiadomość commita od AI',
         'settings.placement.title': 'Rozmieszczenie panelu',
         'settings.history.title': 'Lista historii',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'Pokazuj kartę Git w obszarze rozmowy',
       'settings.composer.title': 'Status Git w pasku wprowadzania',
       'settings.composer.hint': 'Pokazuje repozytorium i gałąź obok paska wprowadzania — kliknij, aby przełączyć; synchronizacja z panelem Git. Wyłączone — pasek pozostaje czysty.',
@@ -7716,6 +7786,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'Panelplacering, knappar i åtgärdsfältet, datumformat och AI-commitmeddelande',
         'settings.placement.title': 'Panelplacering',
         'settings.history.title': 'Historiklista',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'Visa Git-fliken i konversationsytan',
       'settings.composer.title': 'Git-status i inmatningsfältet',
       'settings.composer.hint': 'Visar repo och gren bredvid inmatningsfältet — klicka för att växla, synkat med Git-panelen. Av stänger av visningen.',
@@ -8237,6 +8312,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'Panel yerleşimi, eylem çubuğu düğmeleri, tarih biçimi ve AI commit mesajı',
         'settings.placement.title': 'Panel yerleşimi',
         'settings.history.title': 'Geçmiş listesi',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'Konuşma alanında Git sekmesini göster',
       'settings.composer.title': 'Giriş çubuğunda Git durumu',
       'settings.composer.hint': 'Giriş çubuğu yanında depo ve dal gösterir — geçiş için tıklayın, Git paneliyle eşitlenir. Kapalıyken giriş çubuğu temiz kalır.',
@@ -8758,6 +8838,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'Penempatan panel, tombol bilah aksi, format tanggal, dan pesan commit AI',
         'settings.placement.title': 'Penempatan panel',
         'settings.history.title': 'Daftar riwayat',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'Tampilkan tab Git di area percakapan',
       'settings.composer.title': 'Status Git di bilah masukan',
       'settings.composer.hint': 'Menampilkan repositori dan cabang di samping bilah masukan — klik untuk beralih, tersinkron dengan panel Git. Matikan untuk menyembunyikannya.',
@@ -9279,6 +9364,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'Vị trí bảng, nút thanh tác vụ, định dạng ngày và thông điệp commit do AI viết',
         'settings.placement.title': 'Vị trí bảng',
         'settings.history.title': 'Danh sách lịch sử',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'Hiện thẻ Git trong vùng hội thoại',
       'settings.composer.title': 'Trạng thái Git trên thanh nhập',
       'settings.composer.hint': 'Hiện kho và nhánh bên cạnh thanh nhập — bấm để chuyển đổi, đồng bộ với bảng Git. Tắt để ẩn đi.',
@@ -9800,6 +9890,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'موضع اللوحة، أزرار شريط الإجراءات، تنسيق التاريخ ورسالة إيداع بالذكاء الاصطناعي',
         'settings.placement.title': 'موضع اللوحة',
         'settings.history.title': 'قائمة السجل',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'إظهار تبويب Git في منطقة المحادثة',
       'settings.composer.title': 'حالة Git في شريط الإدخال',
       'settings.composer.hint': 'يعرض المستودع والفرز بجانب شريط الإدخال — انقر للتبديل، ومتزامن مع لوحة Git. عند الإيقاف يبقى الشريط نظيفًا.',
@@ -10321,6 +10416,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'पैनल प्लेसमेंट, एक्शन रेल बटन, दिनांक प्रारूप और AI कमिट संदेश',
         'settings.placement.title': 'पैनल प्लेसमेंट',
         'settings.history.title': 'इतिहास सूची',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'संवाद क्षेत्र में Git टैब दिखाएँ',
       'settings.composer.title': 'इनपुट बार में Git स्थिति',
       'settings.composer.hint': 'इनपुट बार के बगल में रिपॉज़िटरी और शाखा दिखाता है — बदलने के लिए क्लिक करें, Git पैनल के साथ सिंक। बंद करने पर इनपुट बार साफ़ रहती है।',
@@ -10842,6 +10942,11 @@ window.__ModuleLoader__.load({
         'settings.card.desc': 'ตำแหน่งแผง, ปุ่มแถบการทำงาน, รูปแบบวันที่และข้อความคอมมิตโดย AI',
         'settings.placement.title': 'ตำแหน่งแผง',
         'settings.history.title': 'รายการประวัติ',
+        'changes.stageRequired': 'Stage files before committing',
+        'settings.placement.sidebar': 'Show Git entry in left sidebar',
+        'settings.placement.sidebarHint': 'Adds a standalone Git Panel entry to the DSH left navigation rail.',
+        'settings.tab.general': 'General',
+        'settings.tab.rail': 'Action Bar',
         'settings.placement.tab': 'แสดงแท็บ Git ในพื้นที่บทสนทนา',
       'settings.composer.title': 'สถานะ Git ในแถบป้อนข้อความ',
       'settings.composer.hint': 'แสดงที่เก็บและแบรนช์ข้างแถบป้อนข้อความ — คลิกเพื่อสลับ และซิงก์กับแผง Git ปิดแล้วแถบจะสะอาด',
@@ -14203,12 +14308,13 @@ window.__ModuleLoader__.load({
          thing: the header row always renders, the body only while open, and all
          sections ship collapsed. State lives with the other hooks, above every
          early return, so a status flip cannot reorder them. */
+      const embedded = props.embedded === true
       const [folds, setFolds] = useState({})
       const toggleFold = (key) => {
-        setFolds((previous) => Object.assign({}, previous, { [key]: !(previous[key] === true) }))
+        setFolds((previous) => Object.assign({}, previous, { [key]: embedded === true ? (previous[key] === false) : !(previous[key] === true) }))
       }
       const fold = (titleKey, ...body) => {
-        const open = folds[titleKey] === true
+        const open = embedded === true ? folds[titleKey] !== false : folds[titleKey] === true
         return E('div', { className: 'board-fold' },
           E('button', {
             type: 'button',
@@ -14279,8 +14385,10 @@ window.__ModuleLoader__.load({
       const cardHead = E('span', { className: 'board-card-head-text' },
         E('span', { className: 'board-card-name' }, t('settings.card.title')),
         E('span', { className: 'board-card-desc' }, t('settings.card.desc')))
-      const wrapCard = (body) => E('div', { className: 'board-card board-card-page' },
-        E('div', { className: 'board-card-header board-card-header-flat' }, cardHead), body)
+      const wrapCard = (body) => embedded === true
+        ? E('div', { className: 'board-settings-embedded' }, body)
+        : E('div', { className: 'board-card board-card-page' },
+            E('div', { className: 'board-card-header board-card-header-flat' }, cardHead), body)
       let snapshot = null
       try { snapshot = scope === null || scope === undefined ? null : scope.getSnapshot() } catch (error) { void error }
       const status = snapshot === null || snapshot === undefined || typeof snapshot.status !== 'string' ? 'absent' : snapshot.status
@@ -14385,7 +14493,7 @@ window.__ModuleLoader__.load({
            rows are what a collapsed card shows. The readonly/error notes stay
            OUTSIDE them: they are status, not settings, and must stay visible.
            Section 1 carries its own hint (it describes exactly this list). */
-        fold('settings.rail.title',
+        embedded === true ? null : fold('settings.rail.title',
         E('div', { className: 'board-settings-hint' }, t('settings.rail.hint')),
         E('div', { className: 'board-settings-list' }, RAIL_SPECS.map((spec) => {
           const inputId = 'board-rail-' + spec.id
@@ -14439,6 +14547,39 @@ window.__ModuleLoader__.load({
            contract the rail rows keep. The conversation tab registers/unregisters
            live (see door 3 in apply), so the flip is visible without a reload. */
         fold('settings.placement.title',
+        (() => {
+          const field = 'sidebarEntry'
+          const inputId = 'board-placement-' + field
+          const shown = placementShown(field)
+          const toggle = (event) => {
+            if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
+            const fromControl = event !== undefined && event !== null && event.target !== null
+              && event.target !== undefined && typeof event.target.checked === 'boolean'
+              ? event.target.checked
+              : null
+            const wanted = placementTarget(field, fromControl)
+            intent.current[field] = wanted
+            dirty.current.set(field, wanted)
+            setPending((now) => Object.assign({}, now, { [field]: wanted }))
+            setNote('')
+            bump()
+            scheduleFlush()
+          }
+          return E('div', { key: field },
+            E('div', { className: 'board-settings-row', 'data-placement-row': field },
+              E('input', {
+                id: inputId,
+                type: 'checkbox',
+                className: 'board-settings-check',
+                'aria-labelledby': inputId + '-label',
+                checked: shown,
+                disabled: readOnly === true,
+                onChange: toggle,
+              }),
+              E('span', { className: 'board-settings-glyph' }, E(Icon, { name: 'branch', size: 13 })),
+              E('span', { id: inputId + '-label', className: 'board-settings-label', onClick: toggle }, t('settings.placement.sidebar'))),
+            E('div', { className: 'board-settings-subnote' }, t('settings.placement.sidebarHint')))
+        })(),
         (() => {
           const field = 'conversationTab'
           const inputId = 'board-placement-' + field
@@ -14636,50 +14777,67 @@ window.__ModuleLoader__.load({
     function RailSettings(props) {
       const t = props.t
       const [dragId, setDragId] = useState(null)
+      const [tab, setTab] = useState('general')
       return E('div', {
         className: 'board-overlay',
         onMouseDown: (event) => { if (event.target === event.currentTarget) props.onClose() },
       },
-        E('div', { className: 'board-dialog board-dialog-wide' },
-          E('div', { className: 'board-dialog-title' }, t('rail.settings')),
-          E('div', { className: 'board-dialog-text' }, t('rail.settingsHint')),
-          E('div', { className: 'board-rail-list' },
-            props.items.map((item, index) => E('div', {
-              key: item.id,
-              className: 'board-rail-item'
-                + (item.hidden === true ? ' board-rail-item-off' : '')
-                + (dragId === item.id ? ' board-rail-item-drag' : ''),
-              draggable: true,
-              onDragStart: (event) => {
-                setDragId(item.id)
-                if (event.dataTransfer !== undefined && event.dataTransfer !== null) {
-                  event.dataTransfer.effectAllowed = 'move'
-                  try { event.dataTransfer.setData('text/plain', item.id) } catch (error) { void error }
-                }
-              },
-              onDragEnd: () => setDragId(null),
-              onDragOver: (event) => { event.preventDefault() },
-              onDrop: (event) => { event.preventDefault(); props.onDrop(dragId, item.id); setDragId(null) },
-            },
-              E('span', { className: 'board-rail-grip' }, E(Icon, { name: 'grip', size: 12 })),
-              E('span', { className: 'board-rail-item-icon board-tone-' + item.tone }, E(Icon, { name: item.icon, size: 13 })),
-              E('span', { className: 'board-rail-item-label' }, item.label),
+        E('div', { className: 'board-dialog board-dialog-wide board-settings-dialog' },
+          E('div', { className: 'board-settings-dialog-head' },
+            E('div', { className: 'board-dialog-title' }, t('settings.card.title')),
+            E('div', { className: 'board-settings-tabs', role: 'tablist' },
               E('button', {
-                type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('rail.up'),
-                disabled: index === 0, onClick: () => props.onMove(item.id, -1),
-              }, E(Icon, { name: 'up', size: 12 })),
+                type: 'button', role: 'tab', 'aria-selected': tab === 'general' ? 'true' : 'false',
+                className: 'board-settings-tab' + (tab === 'general' ? ' board-settings-tab-active' : ''),
+                onClick: () => setTab('general'),
+              }, t('settings.tab.general')),
               E('button', {
-                type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('rail.down'),
-                disabled: index === props.items.length - 1, onClick: () => props.onMove(item.id, 1),
-              }, E(Icon, { name: 'down', size: 12 })),
-              E('button', {
-                type: 'button',
-                className: 'board-icon-btn board-icon-btn-small' + (item.hidden === true ? '' : ' board-icon-btn-active'),
-                title: item.hidden === true ? t('rail.show') : t('rail.hide'),
-                onClick: () => props.onToggle(item.id),
-              }, E(Icon, { name: item.hidden === true ? 'eyeOff' : 'eye', size: 13 }))))),
+                type: 'button', role: 'tab', 'aria-selected': tab === 'rail' ? 'true' : 'false',
+                className: 'board-settings-tab' + (tab === 'rail' ? ' board-settings-tab-active' : ''),
+                onClick: () => setTab('rail'),
+              }, t('settings.tab.rail')))),
+          E('div', { className: 'board-settings-dialog-body' },
+            tab === 'general'
+              ? E(RailSettingsCard, { t: t, embedded: true })
+              : E(Fragment, null,
+                  E('div', { className: 'board-dialog-text' }, t('rail.settingsHint')),
+                  E('div', { className: 'board-rail-list' },
+                    props.items.map((item, index) => E('div', {
+                      key: item.id,
+                      className: 'board-rail-item'
+                        + (item.hidden === true ? ' board-rail-item-off' : '')
+                        + (dragId === item.id ? ' board-rail-item-drag' : ''),
+                      draggable: true,
+                      onDragStart: (event) => {
+                        setDragId(item.id)
+                        if (event.dataTransfer !== undefined && event.dataTransfer !== null) {
+                          event.dataTransfer.effectAllowed = 'move'
+                          try { event.dataTransfer.setData('text/plain', item.id) } catch (error) { void error }
+                        }
+                      },
+                      onDragEnd: () => setDragId(null),
+                      onDragOver: (event) => { event.preventDefault() },
+                      onDrop: (event) => { event.preventDefault(); props.onDrop(dragId, item.id); setDragId(null) },
+                    },
+                      E('span', { className: 'board-rail-grip' }, E(Icon, { name: 'grip', size: 12 })),
+                      E('span', { className: 'board-rail-item-icon board-tone-' + item.tone }, E(Icon, { name: item.icon, size: 13 })),
+                      E('span', { className: 'board-rail-item-label' }, item.label),
+                      E('button', {
+                        type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('rail.up'),
+                        disabled: index === 0, onClick: () => props.onMove(item.id, -1),
+                      }, E(Icon, { name: 'up', size: 12 })),
+                      E('button', {
+                        type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('rail.down'),
+                        disabled: index === props.items.length - 1, onClick: () => props.onMove(item.id, 1),
+                      }, E(Icon, { name: 'down', size: 12 })),
+                      E('button', {
+                        type: 'button',
+                        className: 'board-icon-btn board-icon-btn-small' + (item.hidden === true ? '' : ' board-icon-btn-active'),
+                        title: item.hidden === true ? t('rail.show') : t('rail.hide'),
+                        onClick: () => props.onToggle(item.id),
+                      }, E(Icon, { name: item.hidden === true ? 'eyeOff' : 'eye', size: 13 }))))))),
           E('div', { className: 'board-dialog-actions' },
-            E('button', { type: 'button', className: 'board-btn', onClick: props.onReset }, t('rail.reset')),
+            tab === 'rail' ? E('button', { type: 'button', className: 'board-btn', onClick: props.onReset }, t('rail.reset')) : null,
             E('button', { type: 'button', className: 'board-btn board-btn-primary', onClick: props.onClose }, t('confirm.ok')))))
     }
 
@@ -16128,8 +16286,11 @@ window.__ModuleLoader__.load({
           if (accepted !== true) setAiNote(t('settings.rail.writeFailed'))
         })
       }
+      const nothingStaged = staged.length === 0 && amend !== true
+      const commitDisabled = message.trim() === '' || props.busy === true || nothingStaged
+      const commitHint = nothingStaged ? t('changes.stageRequired') : undefined
       const submit = async (push) => {
-        if (message.trim() === '' || props.busy === true) return false
+        if (message.trim() === '' || props.busy === true || (typeof staged !== 'undefined' && staged.length === 0 && amend !== true)) return false
         const draft = message
         const amendDraft = amend
         const data = await props.onCommit(draft, amendDraft, push === true)
@@ -16259,7 +16420,8 @@ window.__ModuleLoader__.load({
             E(ModelRoutePicker, { sessionId: props.sessionId, t: t, ctx: props.ctx }),
             E('button', {
               type: 'button', className: 'board-btn board-btn-primary board-btn-small',
-              disabled: message.trim() === '' || props.busy === true,
+              disabled: commitDisabled,
+              title: commitHint,
               onClick: () => { void submit(false) },
             }, commitLabel),
             E('button', {
@@ -16277,7 +16439,8 @@ window.__ModuleLoader__.load({
                 E('span', null, t('changes.amend'))),
               E('button', {
                 type: 'button', className: 'board-btn board-btn-small',
-                disabled: message.trim() === '' || props.busy === true,
+                disabled: commitDisabled,
+                title: commitHint,
                 onClick: () => { setCompactMore(false); void submit(true) },
               }, t('changes.commitAndPush'))) : null,
             aiNoticeRow)
@@ -16322,12 +16485,14 @@ window.__ModuleLoader__.load({
               }, t('changes.stageAll')),
               E('button', {
                 type: 'button', className: 'board-btn board-btn-primary',
-                disabled: message.trim() === '' || props.busy === true,
+                disabled: commitDisabled,
+                title: commitHint,
                 onClick: () => { void submit(false) },
               }, commitLabel),
               E('button', {
                 type: 'button', className: 'board-btn',
-                disabled: message.trim() === '' || props.busy === true,
+                disabled: commitDisabled,
+                title: commitHint,
                 onClick: () => { void submit(true) },
               }, t('changes.commitAndPush'))))
       // Folding hides the FILE LIST only. The commit box is the panel's primary
@@ -21181,7 +21346,7 @@ window.__ModuleLoader__.load({
           type: 'button',
           className: 'board-rail-btn board-rail-settings',
           'data-action': 'settings',
-          title: t('rail.settings'),
+          title: t('settings.card.title'),
           onClick: () => setRailSettings(true),
         }, E(Icon, { name: 'settings', size: 18 })))
         return E('div', { className: vertical ? 'board-rail' : 'board-rail-row', ref: railHostRef }, children)
@@ -22373,6 +22538,15 @@ window.__ModuleLoader__.load({
       '.board-gitlog-argv{font-weight:600;word-break:break-all}',
       '.board-gitlog-pre{margin:4px 0 0;padding:6px 8px;border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2));overflow:auto;max-height:160px;white-space:pre-wrap;word-break:break-all;font-size:calc(11px + var(--dsh-code-font-delta, 0px))}',
       '.board-dialog-wide{min-width:min(360px,92%)}',
+      '.board-settings-dialog{width:min(540px,94%);max-height:min(84vh,640px);display:flex;flex-direction:column}',
+      '.board-settings-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}',
+      '.board-settings-dialog-head .board-dialog-title{margin-bottom:0}',
+      '.board-settings-tabs{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-settings-tab{border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;padding:4px 10px;border-radius:var(--dsw-radius-sm,8px);cursor:pointer;transition:background-color .14s ease,color .14s ease}',
+      '.board-settings-tab:hover{color:var(--dsw-alias-label-primary)}',
+      '.board-settings-tab-active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 1px 2px rgba(0,0,0,.08)}',
+      '.board-settings-dialog-body{flex:1;min-height:0;overflow:auto;padding-right:2px}',
+      '.board-settings-embedded .board-card-body{padding:0}',
       '.board-dialog-title{font-weight:600}',
       '.board-dialog-text{color:var(--dsw-alias-label-secondary);white-space:pre-wrap}',
       '.board-dialog-actions{display:flex;justify-content:flex-end;gap:8px}',
@@ -24629,6 +24803,73 @@ window.__ModuleLoader__.load({
             }
           }
         }, 'dsh-git-board: conversation view tab')
+      })
+
+      /* ---- door 5: left navigation sidebar entry (sidebar.panellist + main) ---- */
+      const SIDEBAR_NAV_ID = 'dsh-git-board'
+      const sidebarEntryEnabled = () => {
+        const ready = railFormReady()
+        if (ready === null) return true
+        const value = ready.value !== null && typeof ready.value === 'object' ? ready.value.sidebarEntry : undefined
+        return value !== false
+      }
+      ctx.inject(['slots'], (navCtx) => {
+        const slots = navCtx.get('slots')
+        if (slots === undefined || slots === null || typeof slots.inject !== 'function') return
+        navCtx.effect(() => {
+          let offNav = null
+          const SidebarPage = () => {
+            const scope = useMemo(() => ({ cwd: undefined, sessionId: 'sidebar-nav' }), [])
+            return E('div', { style: { display: 'flex', flexDirection: 'column', height: '100%', width: '100%', minWidth: 0, minHeight: 0 } },
+              E(LocaleLive, { ctx: ctx, scope: scope, t: t, visible: true }))
+          }
+          const SidebarIcon = (iconProps) => E(Icon, {
+            name: 'commit',
+            size: iconProps !== undefined && iconProps !== null && typeof iconProps.size === 'number' ? iconProps.size : 20,
+          })
+          const sync = () => {
+            const enabled = sidebarEntryEnabled()
+            if (enabled === true && offNav === null) {
+              try {
+                offNav = slots.inject('main', () => slots.inject('sidebar.panellist', () => {
+                  const stopMain = slots.register({ name: 'main', key: SIDEBAR_NAV_ID }, SidebarPage)
+                  let stopIcon = null
+                  try {
+                    stopIcon = slots.register({
+                      name: 'sidebar.panellist',
+                      id: SIDEBAR_NAV_ID,
+                      order: 42,
+                      locale: LOCALE_NS,
+                      label: () => t('title'),
+                    }, SidebarIcon)
+                  } catch (error) {
+                    if (typeof stopIcon === 'function') stopIcon()
+                    stopMain()
+                    throw error
+                  }
+                  return () => {
+                    if (typeof stopIcon === 'function') { try { stopIcon() } catch (e) { void e } }
+                    try { stopMain() } catch (e) { void e }
+                  }
+                }))
+              } catch (error) {
+                console.warn('[dsh-git-board] sidebar nav registration failed: ' + String(error && error.message ? error.message : error))
+              }
+            } else if (enabled !== true && offNav !== null) {
+              try { offNav() } catch (error) { void error }
+              offNav = null
+            }
+          }
+          sync()
+          const unsubscribe = subscribeRailConfig(sync)
+          return () => {
+            unsubscribe()
+            if (offNav !== null) {
+              try { offNav() } catch (error) { void error }
+              offNav = null
+            }
+          }
+        }, 'dsh-git-board: sidebar nav entry')
       })
 
       /* ---- door 4: the composer status pill (issue: status in the input bar) ---- */
