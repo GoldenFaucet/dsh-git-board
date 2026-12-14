@@ -24,7 +24,7 @@ import { repos, openRepo, version } from './repos.js'
 import { diagnostics } from './git.js'
 
 import { commitMessage, commitModels, commitEfforts } from './commit-message.js'
-import { conflictGet, conflictSave, conflictTake, conflictContinue, conflictAbort } from './conflict.js'
+import { conflictGet, conflictSave, conflictTake, conflictContinue, conflictAbort, conflictResolveAi } from './conflict.js'
 import { rollbackStatus, rollbackToPoint, rollbackRestore } from './rollback.js'
 
 
@@ -95,6 +95,7 @@ const METHODS = {
   conflictTake,
   conflictContinue,
   conflictAbort,
+  conflictResolveAi,
   rollbackStatus,
   rollbackToPoint,
   rollbackRestore,

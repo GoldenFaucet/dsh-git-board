@@ -817,7 +817,7 @@ test('host half keeps the destructive-confirm guards', () => {
 })
 
 test('host half exposes the method table the client calls', () => {
-  const methods = ['summary', 'changes', 'stats', 'branches', 'log', 'me', 'merge-point', 'commitDetail', 'diff', 'compare', 'repos', 'openRepo', 'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream', 'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull', 'push', 'stashList', 'stashPush', 'stashApply', 'stashDrop', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'gitLogs', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'rebaseAbort', 'stashClear', 'undoList', 'undoApply', 'version', 'diagnostics', 'conflictGet', 'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort', 'rollbackStatus', 'rollbackToPoint', 'rollbackRestore']
+  const methods = ['summary', 'changes', 'stats', 'branches', 'log', 'me', 'merge-point', 'commitDetail', 'diff', 'compare', 'repos', 'openRepo', 'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream', 'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull', 'push', 'stashList', 'stashPush', 'stashApply', 'stashDrop', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'gitLogs', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'rebaseAbort', 'stashClear', 'undoList', 'undoApply', 'version', 'diagnostics', 'conflictGet', 'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort', 'conflictResolveAi', 'rollbackStatus', 'rollbackToPoint', 'rollbackRestore']
   for (const method of methods) {
     if (method === 'merge-point') { assert.match(host, /^  'merge-point': mergePoint,$/m, 'host method missing: merge-point'); continue }
     if (method === 'branch-upstream') { assert.match(host, /^  'branch-upstream': branchUpstream,$/m, 'host method missing: branch-upstream'); continue }
@@ -1403,7 +1403,7 @@ test('the pane dividers are draggable, touch-safe and keyboard reachable', () =>
   assert.match(gutter, /touch-action:none/, 'a touch drag must resize the pane, not scroll the panel')
   assert.match(cssRule('.board-gutter-v'), /width:8px/, 'the hit area is wider than the hairline it paints')
   assert.match(cssRule('.board-gutter-h'), /height:8px/)
-  assert.match(cssRule('.board-gutter::after'), /var\(--dsw-alias-hairline,/, 'the hairline keeps the theme token')
+  assert.match(cssRule('.board-gutter::after'), /var\(--dsw-alias-border-l2\)/, 'the divider line uses border-l2 for clear section separation')
   assert.match(client, /setPointerCapture/, 'the drag must survive leaving the hit area')
   assert.match(client, /\.board-pane-dragging,\.board-pane-dragging \*\{user-select:none\}/, 'no text selection while dragging')
   assert.match(client, /onLostPointerCapture/, 'a dropped capture must still finish the gesture')
@@ -2782,8 +2782,8 @@ test('clicking a changed file shows its diff in every chrome (v0.25.1)', () => {
     'the row keeps a stable diff handler while calling the latest parent closure')
   assert.match(client, /'board-diff-pane' \+ \(fill === true \? ' board-diff-pane-fill' : ''\)/,
     'the compact chrome can render a filling diff pane')
-  assert.match(client, /const diffActive = view !== 'worktrees' && splitTab === 'diff' && fillDiff !== null/,
-    'the diff is a tab beside the history window and yields to the worktree tab (v0.26.0)')
+  assert.match(client, /const diffActive = splitTab === 'diff' && fillDiff !== null/,
+    'the diff is a tab beside the history window (v0.26.0)')
   // v0.26.3: switching tabs must not unmount the history list — it used to lose
   // its scroll position and the commit detail its expanded state.
   assert.match(client, /const tabPane = \(active, node\) => node === null \? null : E\('div', \{ className: 'board-tab-pane' \+ \(active === true \? '' : ' board-tab-pane-hidden'\) \}, node\)/,
@@ -2805,8 +2805,8 @@ test('clicking a changed file shows its diff in every chrome (v0.25.1)', () => {
     'the stacked chrome hands its divider to the changes list as well')
   assert.match(client, /board-body-stack[\s\S]{0,1400}splitTabs\(false, false\)/,
     'the stacked chrome renders the shared tab strip above the history window')
-  assert.match(client, /tabPane\(worktreeActive === false, E\(Fragment, null, historyPane, diffGutter, diffPane\)\)/,
-    'the three-column chrome keeps its history + diff split mounted behind the worktree tab')
+  assert.match(client, /E\('div', \{ className: 'board-pane board-pane-main' \},\s*historyPane, diffGutter, diffPane\)/,
+    'the three-column chrome keeps its history + diff split directly in the main pane')
   assert.match(client, /const diffPaneOf = \(fill\) => [^\n]*style: fill === true \? null : paneStyle\('diff'\)/,
     'the split pane still consumes the stored size')
   assert.match(client, /setSelectedPath\(seed\.path === undefined \? null : seed\.path\)/,
@@ -3262,41 +3262,15 @@ test('stage controls stay discoverable and group heads show hierarchy', () => {
     'commit button carries the pending staged count')
 })
 
-test('worktrees live inside the normal layouts as a main-pane tab, not a drawer', () => {
-  // Stack and compact (the narrow right sidebar and the bottom workbench when
-  // stacked) already share one tabbed window for history and diff. Worktrees
-  // join that strip and keep the changes list, commit box and branch tree in
-  // place; there is no back button or Escape handler because it is no longer a
-  // dialog layered over the panel.
-  const stripStart = client.indexOf('const splitTabs = (')
-  const stripEnd = client.indexOf('const tabPane = (', stripStart)
-  const strip = client.slice(stripStart, stripEnd)
-  assert.match(strip, /'data-action': 'worktrees-tab'/, 'the shared main-pane strip carries a worktree tab')
-  assert.match(strip, /'data-active': worktreeActive \? 'true' : 'false'/, 'the tab reflects the active main-pane view')
-  assert.match(strip, /onClick: \(\) => setView\('worktrees'\)/, 'choosing it updates the same view state as the rail')
-  assert.match(strip, /t\('worktrees\.title'\)/, 'the tab reuses the translated worktree label')
-  assert.match(strip, /withDiff === false \? null : E\('button'/, 'columns hides the diff tab because it already splits the diff under history')
-
+test('worktrees live inside the normal layouts as a toggleable pane like branch tree, not a drawer', () => {
   const compactBody = client.slice(client.indexOf("} else if (compact) {"), client.indexOf("} else if (columns) {"))
   const columnsBody = client.slice(client.indexOf("} else if (columns) {"), client.indexOf("} else {\n        body = E('div', { className: 'board-body board-body-stack'"))
   const stackBody = client.slice(client.indexOf("body = E('div', { className: 'board-body board-body-stack'"), client.indexOf('/* ---------- overlays ---------- */'))
   for (const [name, section] of [['compact', compactBody], ['columns', columnsBody], ['stack', stackBody]]) {
-    assert.match(section, /tabPane\(worktreeActive, worktreesPane\)|tabPane\(true, worktreesPane\)/, name + ' mounts the worktree list inside its main pane')
-    assert.match(section, /splitTabs\(/, name + ' keeps the main-pane strip')
+    assert.match(section, /worktreeActive \? E\('div', \{ className: '[^']*', 'data-pane': 'worktrees' \}, worktreesPane\) : null/, name + ' toggles worktrees as its own pane beside branch tree')
   }
-  assert.match(columnsBody, /splitTabs\(false, false, false\)/, 'columns offers only the history/worktree switch; diff stays beside history')
-  assert.match(columnsBody, /tabPane\(worktreeActive === false, E\(Fragment, null, historyPane, diffGutter, diffPane\)\)/,
-    'columns hides rather than unmounts the familiar history+diff split while worktrees are active')
-  assert.match(columnsBody, /tabPane\(worktreeActive, worktreesPane\)/, 'columns swaps the middle pane through the same hidden-tab helper')
-  assert.doesNotMatch(columnsBody, /worktreeActive\s*\n?\s*\?\s*tabPane/,
-    'no ternary unmounts history, diff or worktrees when the columns tab changes')
-  assert.match(stackBody, /tabPane\(historyActive, historyPane\)[\s\S]*fillDiff === null \? null : tabPane\(diffActive, fillDiff\)[\s\S]*tabPane\(worktreeActive, worktreesPane\)/,
-    'stack keeps history and diff mounted beside the new worktree tab')
-
   assert.match(client, /const worktreesPane = E\(WorktreesPane, \{/, 'one worktree element feeds every layout')
   assert.doesNotMatch(client, /worktreesOverlay|board-wt-drawer|board-wt-back|closeWorktrees/, 'the floating drawer, its back button and Escape hook are gone')
-  assert.match(client, /setSelectedPath\(seed\.path === undefined \? null : seed\.path\)[\s\S]{0,900}setView\(\(current\) => current === 'worktrees' \? 'history' : current\)/,
-    'opening an inline diff leaves the worktree tab so the diff is actually visible')
   assert.match(client, /setView\('history'\)\s*setSplitTab\('history'\)/, 'picking a worktree repository returns every chrome to history')
 })
 

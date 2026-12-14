@@ -13,8 +13,12 @@ import path from 'node:path'
 import { PanelError, badRequest, cwdOf } from './core.js'
 import { git, runGit, repoRootOf, parsePorcelain } from './git.js'
 import { operationOf } from './undo.js'
+import { callSessionLlm } from './commit-message.js'
 
 const MAX_CONFLICT_TEXT_BYTES = 1024 * 1024
+const MAX_AI_CONFLICT_BYTES = 48 * 1024
+const AI_CONTEXT_LINES = 20
+const CONFLICT_MARKER_LINE = /^(?:<{7}|>{7}|\|{7}|={7})(?:\s|$)/m
 const MAX_SAVED_TEXT_BYTES = 2 * 1024 * 1024
 const MARKER_SIZE = 16
 const MARKER_OURS = '<'.repeat(MARKER_SIZE) + ' OURS'
@@ -290,8 +294,137 @@ async function conflictAbort(payload) {
   return { operation, output: (result.stdout + '\n' + result.stderr).trim() || 'aborted ' + operation }
 }
 
+function stripCodeFence(text) {
+  const raw = String(text === undefined || text === null ? '' : text)
+  const trimmed = raw.trim()
+  const match = /^```[^\r\n]*\r?\n([\s\S]*?)\r?\n```$/.exec(trimmed)
+  if (match !== null) return match[1]
+  const emptyMatch = /^```[^\r\n]*\r?\n```$/.exec(trimmed)
+  if (emptyMatch !== null) return ''
+  return raw
+}
+
+function tailLines(text, maxLines) {
+  if (!text) return ''
+  const lines = text.split('\n')
+  return lines.slice(Math.max(0, lines.length - maxLines)).join('\n')
+}
+
+function headLines(text, maxLines) {
+  if (!text) return ''
+  const lines = text.split('\n')
+  return lines.slice(0, maxLines).join('\n')
+}
+
+function formatDiff3ForAi(segments) {
+  let out = ''
+  for (const seg of segments) {
+    if (seg.type === 'text') {
+      out += seg.text
+    } else {
+      out += '<<<<<<< OURS\n' + seg.ours
+      if (seg.ours !== '' && !seg.ours.endsWith('\n')) out += '\n'
+      out += '||||||| BASE\n' + seg.base
+      if (seg.base !== '' && !seg.base.endsWith('\n')) out += '\n'
+      out += '=======\n' + seg.theirs
+      if (seg.theirs !== '' && !seg.theirs.endsWith('\n')) out += '\n'
+      out += '>>>>>>> THEIRS\n'
+    }
+  }
+  return out
+}
+
+let aiConflictBusy = false
+
+/** Ask the session's LLM to suggest a merged result for one hunk or the whole file.
+    Read-only: never writes to disk; the browser previews the suggestion for review. */
+async function conflictResolveAi(payload) {
+  if (aiConflictBusy) throw new PanelError('busy', 'an AI conflict suggestion is already being generated', 409)
+  aiConflictBusy = true
+  try {
+    const view = await conflictGet(payload)
+    if (view.mode !== 'text') {
+      throw new PanelError('not-editable', 'this conflict cannot be resolved as text (' + (view.reason || view.mode) + ')', 409)
+    }
+    const hasHunk = payload.hunkIndex !== undefined && payload.hunkIndex !== null
+    let system = ''
+    let user = ''
+    let scope = 'file'
+    let hunkIndex = null
+
+    if (hasHunk) {
+      if (!Number.isInteger(payload.hunkIndex) || payload.hunkIndex < 0 || payload.hunkIndex >= view.conflicts) {
+        throw badRequest('hunkIndex out of range')
+      }
+      scope = 'hunk'
+      hunkIndex = payload.hunkIndex
+      let ordinal = 0
+      let segIndex = -1
+      for (let i = 0; i < view.segments.length; i += 1) {
+        if (view.segments[i].type !== 'conflict') continue
+        if (ordinal === hunkIndex) { segIndex = i; break }
+        ordinal += 1
+      }
+      const target = view.segments[segIndex]
+      const before = segIndex > 0 && view.segments[segIndex - 1].type === 'text' ? tailLines(view.segments[segIndex - 1].text, AI_CONTEXT_LINES) : ''
+      const after = segIndex + 1 < view.segments.length && view.segments[segIndex + 1].type === 'text' ? headLines(view.segments[segIndex + 1].text, AI_CONTEXT_LINES) : ''
+      system = [
+        'You resolve a single Git three-way merge conflict region.',
+        'Output ONLY the exact replacement text for the conflict region itself.',
+        'Do NOT include surrounding context, conflict markers (<<<<<<<, |||||||, =======, >>>>>>>), markdown code fences, or any explanation.',
+        'Preserve indentation, style, and line endings of the file.',
+      ].join('\n')
+      user = [
+        'File: ' + view.path,
+        'Operation: ' + (view.operation || 'merge'),
+        before !== '' ? '\n--- CONTEXT BEFORE (do not repeat) ---\n' + before : '',
+        '\n--- BASE (common ancestor) ---\n' + target.base,
+        '\n--- OURS (current branch) ---\n' + target.ours,
+        '\n--- THEIRS (incoming branch) ---\n' + target.theirs,
+        after !== '' ? '\n--- CONTEXT AFTER (do not repeat) ---\n' + after : '',
+      ].filter(Boolean).join('\n')
+      if (Buffer.byteLength(user, 'utf8') > MAX_AI_CONFLICT_BYTES) {
+        throw new PanelError('too-large', 'conflict hunk is too large for AI resolution', 413)
+      }
+    } else {
+      const diff3Text = formatDiff3ForAi(view.segments)
+      if (Buffer.byteLength(diff3Text, 'utf8') > MAX_AI_CONFLICT_BYTES) {
+        throw new PanelError('too-large', 'file is too large for whole-file AI resolution; resolve individual hunks instead', 413)
+      }
+      system = [
+        'You resolve all Git three-way merge conflicts in a file.',
+        'Output ONLY the complete resolved file content.',
+        'Do NOT include conflict markers (<<<<<<<, |||||||, =======, >>>>>>>), markdown code fences, or any explanation.',
+        'Preserve unchanged lines verbatim and keep original formatting.',
+      ].join('\n')
+      user = 'File: ' + view.path + '\nOperation: ' + (view.operation || 'merge') + '\n\n' + diff3Text
+    }
+
+    const result = await callSessionLlm(payload, { system, user, temperature: 0.1 })
+    const content = stripCodeFence(result.text)
+    if (content.trim() === '' && scope === 'file') {
+      throw new PanelError('empty-output', 'the model returned empty conflict resolution', 502)
+    }
+    if (CONFLICT_MARKER_LINE.test(content)) {
+      throw new PanelError('unresolved-markers', 'the model output still contains Git conflict markers', 502)
+    }
+    return {
+      path: view.path,
+      scope,
+      hunkIndex,
+      content,
+      provider: result.provider,
+      model: result.model,
+      routeSource: result.routeSource,
+      elapsedMs: result.elapsedMs,
+    }
+  } finally {
+    aiConflictBusy = false
+  }
+}
+
 export {
   MAX_CONFLICT_TEXT_BYTES,
-  conflictGet, conflictSave, conflictTake, conflictContinue, conflictAbort,
+  conflictGet, conflictSave, conflictTake, conflictContinue, conflictAbort, conflictResolveAi,
   parseConflictOutput,
 }

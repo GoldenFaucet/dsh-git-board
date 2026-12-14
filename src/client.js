@@ -540,6 +540,13 @@ window.__ModuleLoader__.load({
       'cx.choice.theirs': '已采用传入',
       'cx.choice.both-ot': '已保留双方（当前在前）',
       'cx.choice.both-to': '已保留双方（传入在前）',
+      'cx.choice.ai': '已采用 AI 建议',
+      'cx.aiResolveFile': 'AI 建议合并',
+      'cx.aiResolveHunk': 'AI 建议',
+      'cx.aiResolving': 'AI 正在生成合并建议…',
+      'cx.aiPreview': 'AI 建议结果',
+      'cx.sendToChat': '交给对话解决',
+      'cx.chatPrompt': '请帮我解决当前仓库（{operation}）中的合并冲突文件 {path}（共 {n} 处冲突），先查看冲突上下文并给出合理的合并修改。',
       'cx.takeOurs': '整份采用当前',
       'cx.takeTheirs': '整份采用传入',
       'cx.takeOursDeleted': '采用当前一侧（删除文件）',
@@ -1050,6 +1057,13 @@ window.__ModuleLoader__.load({
       'cx.choice.theirs': 'Using theirs',
       'cx.choice.both-ot': 'Keeping both (ours first)',
       'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
       'cx.takeOurs': 'Take entire ours',
       'cx.takeTheirs': 'Take entire theirs',
       'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -1169,6 +1183,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -1679,6 +1700,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -2189,6 +2217,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -2699,6 +2734,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -3209,6 +3251,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -3719,6 +3768,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -4229,6 +4285,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -4739,6 +4802,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -5249,6 +5319,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -5759,6 +5836,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -6269,6 +6353,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -6779,6 +6870,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -7289,6 +7387,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -7799,6 +7904,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -8309,6 +8421,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -8819,6 +8938,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -9329,6 +9455,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -9839,6 +9972,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -10349,6 +10489,13 @@ window.__ModuleLoader__.load({
         'cx.choice.theirs': 'Using theirs',
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.choice.ai': 'Using AI suggestion',
+      'cx.aiResolveFile': 'AI resolve',
+      'cx.aiResolveHunk': 'AI suggest',
+      'cx.aiResolving': 'Generating AI merge suggestion…',
+      'cx.aiPreview': 'AI suggestion',
+      'cx.sendToChat': 'Send to chat',
+      'cx.chatPrompt': 'Please help resolve the {operation} conflict in {path} ({n} conflict block(s)). Inspect the surrounding context and apply a clean merge.',
         'cx.takeOurs': 'Take entire ours',
         'cx.takeTheirs': 'Take entire theirs',
         'cx.takeOursDeleted': 'Take ours (delete file)',
@@ -17465,11 +17612,12 @@ window.__ModuleLoader__.load({
       return first + (/\n$/.test(first) ? '' : '\n') + second
     }
 
-    function cxChoiceText(segment, choice) {
+    function cxChoiceText(segment, choice, aiText) {
       if (choice === 'ours') return segment.ours
       if (choice === 'theirs') return segment.theirs
       if (choice === 'both-ot') return cxJoinParts(segment.ours, segment.theirs)
       if (choice === 'both-to') return cxJoinParts(segment.theirs, segment.ours)
+      if (choice === 'ai' && typeof aiText === 'string') return aiText
       return null
     }
 
@@ -17478,12 +17626,13 @@ window.__ModuleLoader__.load({
     }
 
     /** Materialize the result. Unchosen blocks keep standard editable markers. */
-    function cxBuildResult(segments, choices) {
+    function cxBuildResult(segments, choices, aiTexts) {
       let out = ''
       let ordinal = 0
+      const resolvedAi = aiTexts || {}
       for (const segment of segments) {
         if (segment.type === 'text') { out += segment.text; continue }
-        const chosen = cxChoiceText(segment, choices[ordinal])
+        const chosen = cxChoiceText(segment, choices[ordinal], resolvedAi[ordinal])
         out += chosen === null ? cxConflictMarkers(segment) : chosen
         ordinal += 1
       }
@@ -17501,6 +17650,8 @@ window.__ModuleLoader__.load({
       const [loading, setLoading] = useState(true)
       const [loadError, setLoadError] = useState(null)
       const [choices, setChoices] = useState({})
+      const [aiTexts, setAiTexts] = useState({})
+      const [aiBusy, setAiBusy] = useState(null)
       const [mode, setMode] = useState('hunks')
       const [manualText, setManualText] = useState('')
       const [busy, setBusy] = useState(false)
@@ -17516,6 +17667,8 @@ window.__ModuleLoader__.load({
         setError(null)
         setData(null)
         setChoices({})
+        setAiTexts({})
+        setAiBusy(null)
         setMode('hunks')
         setManualText('')
         manualSigRef.current = null
@@ -17543,9 +17696,9 @@ window.__ModuleLoader__.load({
 
       const enterManual = () => {
         if (!textMode) return
-        const signature = JSON.stringify(choices)
+        const signature = JSON.stringify({ choices: choices, aiTexts: aiTexts })
         if (manualSigRef.current !== signature) {
-          setManualText(cxBuildResult(data.segments, choices))
+          setManualText(cxBuildResult(data.segments, choices, aiTexts))
           manualSigRef.current = signature
         }
         setMode('manual')
@@ -17560,6 +17713,41 @@ window.__ModuleLoader__.load({
       const choose = (ordinal, choice) => {
         setChoices((previous) => Object.assign({}, previous, { [ordinal]: choice }))
         setError(null)
+      }
+
+      const resolveHunkAi = async (ordinal) => {
+        if (!textMode || busy || aiBusy !== null) return
+        setAiBusy(ordinal)
+        setError(null)
+        try {
+          const result = await props.request('conflictResolveAi', Object.assign({}, base, {
+            path: path, hunkIndex: ordinal, sessionId: props.sessionId,
+          }))
+          setAiTexts((previous) => Object.assign({}, previous, { [ordinal]: result.content }))
+          setChoices((previous) => Object.assign({}, previous, { [ordinal]: 'ai' }))
+        } catch (caught) {
+          setError(caught instanceof Error ? caught.message : String(caught))
+        } finally {
+          setAiBusy(null)
+        }
+      }
+
+      const resolveFileAi = async () => {
+        if (!textMode || busy || aiBusy !== null) return
+        setAiBusy('file')
+        setError(null)
+        try {
+          const result = await props.request('conflictResolveAi', Object.assign({}, base, {
+            path: path, sessionId: props.sessionId,
+          }))
+          setManualText(result.content)
+          manualSigRef.current = '__ai__'
+          setMode('manual')
+        } catch (caught) {
+          setError(caught instanceof Error ? caught.message : String(caught))
+        } finally {
+          setAiBusy(null)
+        }
       }
 
       const finishAndClose = async () => {
@@ -17588,7 +17776,7 @@ window.__ModuleLoader__.load({
           return
         }
         if (missing > 0) { setError(fill(t('cx.pendingCount'), { n: missing })); return }
-        void commitText(cxBuildResult(data.segments, choices))
+        void commitText(cxBuildResult(data.segments, choices, aiTexts))
       }
 
       const takeWhole = async (side) => {
@@ -17629,12 +17817,20 @@ window.__ModuleLoader__.load({
               onClick: enterManual,
             }, t('cx.mode.manual'))) : null,
           E('div', { className: 'dsp-cx-whole' },
+            textMode ? E('button', {
+              type: 'button', className: 'board-btn board-btn-small dsp-cx-ai-btn', disabled: busy || aiBusy !== null,
+              onClick: () => { void resolveFileAi() },
+            }, aiBusy === 'file' ? t('cx.aiResolving') : t('cx.aiResolveFile')) : null,
+            typeof props.onSendToChat === 'function' ? E('button', {
+              type: 'button', className: 'board-btn board-btn-small dsp-cx-chat-btn', disabled: busy,
+              onClick: () => { props.onSendToChat(path, operation, conflictCount) },
+            }, E(Icon, { name: 'send', size: 12 }), E('span', null, t('cx.sendToChat'))) : null,
             E('button', {
-              type: 'button', className: 'board-btn board-btn-small', disabled: busy,
+              type: 'button', className: 'board-btn board-btn-small', disabled: busy || aiBusy !== null,
               onClick: () => { void takeWhole('ours') },
             }, versions.ours === false ? t('cx.takeOursDeleted') : t('cx.takeOurs')),
             E('button', {
-              type: 'button', className: 'board-btn board-btn-small', disabled: busy,
+              type: 'button', className: 'board-btn board-btn-small', disabled: busy || aiBusy !== null,
               onClick: () => { void takeWhole('theirs') },
             }, versions.theirs === false ? t('cx.takeTheirsDeleted') : t('cx.takeTheirs'))))
       }
@@ -17696,8 +17892,17 @@ window.__ModuleLoader__.load({
               key: option[0], type: 'button', 'data-cx-option': option[0],
               className: 'board-btn board-btn-small' + (choice === option[0] ? ' board-btn-primary' : ''),
               'aria-pressed': choice === option[0] ? 'true' : 'false',
-              disabled: busy, onClick: () => choose(cid, option[0]),
-            }, option[1])))))
+              disabled: busy || aiBusy !== null, onClick: () => choose(cid, option[0]),
+            }, option[1])),
+              E('button', {
+                key: 'ai', type: 'button', 'data-cx-option': 'ai',
+                className: 'board-btn board-btn-small dsp-cx-ai-btn' + (choice === 'ai' ? ' board-btn-primary' : ''),
+                'aria-pressed': choice === 'ai' ? 'true' : 'false',
+                disabled: busy || aiBusy !== null, onClick: () => { void resolveHunkAi(cid) },
+              }, aiBusy === cid ? t('cx.aiResolving') : t('cx.aiResolveHunk'))),
+            choice === 'ai' && typeof aiTexts[cid] === 'string' ? E('div', { className: 'dsp-cx-ai-preview' },
+              E('div', { className: 'dsp-cx-ai-preview-label' }, t('cx.aiPreview')),
+              E('pre', null, aiTexts[cid] === '' ? t('cx.empty') : aiTexts[cid])) : null))
         }
         body = E('div', { className: 'dsp-cx-regions' }, rendered)
       }
@@ -20522,8 +20727,6 @@ window.__ModuleLoader__.load({
         else if (spec.id === 'tree') { entry.active = treeOpen; entry.run = () => foldTree(!treeOpen) }
         else if (spec.id === 'worktrees') {
           entry.active = view === 'worktrees'
-          /* Same toggle as the in-pane tab: returning puts the main pane back
-             on whichever of history / diff was open before the worktree list. */
           entry.run = () => setView(view === 'worktrees' ? 'history' : 'worktrees')
         }
         else if (spec.id === 'float') {
@@ -20693,34 +20896,26 @@ window.__ModuleLoader__.load({
       const noDiff = patch === '' && patchLoading === false
       const fillDiff = diffPaneOf(true)
       const worktreeActive = view === 'worktrees'
-      const diffActive = view !== 'worktrees' && splitTab === 'diff' && fillDiff !== null
-      const historyActive = view !== 'worktrees' && diffActive === false
-      const splitTabs = (withCount, withTree, withDiff = true) => E('div', { className: 'board-split-tabs' },
+      const diffActive = splitTab === 'diff' && fillDiff !== null
+      const historyActive = diffActive === false
+      const splitTabs = (withCount, withTree) => E('div', { className: 'board-split-tabs' },
         withCount === true ? E('span', { className: 'board-compact-count' }, fill(t('seg.changes'), { n: dirty })) : null,
         E('button', {
           type: 'button',
           className: 'board-tab',
           'data-active': historyActive ? 'true' : 'false',
           'data-action': 'history-tab',
-          onClick: () => { setView('history'); setSplitTab('history') },
+          onClick: () => setSplitTab('history'),
         }, t('seg.history')),
-        withDiff === false ? null : E('button', {
+        E('button', {
           type: 'button',
           className: 'board-tab',
           'data-active': diffActive ? 'true' : 'false',
           'data-action': 'diff-tab',
           disabled: noDiff,
           title: noDiff ? t('diff.empty') : t('diff.codeLabel'),
-          onClick: () => { setView('history'); setSplitTab('diff') },
+          onClick: () => setSplitTab('diff'),
         }, t('diff.codeLabel')),
-        E('button', {
-          type: 'button',
-          className: 'board-tab',
-          'data-active': worktreeActive ? 'true' : 'false',
-          'data-action': 'worktrees-tab',
-          title: t('worktrees.title'),
-          onClick: () => setView('worktrees'),
-        }, t('worktrees.title')),
         E('span', { className: 'board-topbar-spacer' }),
         withTree === true ? E('button', {
           type: 'button',
@@ -20780,48 +20975,39 @@ window.__ModuleLoader__.load({
           t: t, cwd: cwd === undefined ? '' : cwd, repos: repoOptions, onPick: pickRepo, onOpenRepo: openManualRepo,
         }))
       } else if (compact) {
-        /* v0.26.0: the changes list sits on TOP and the lower window is a tab
-           set (history | diff | worktrees) instead of a split — opening a file
-           no longer takes the history list away, and the changes list never
-           disappears. The diff tab only enables while there is a patch to show. */
         body = E('div', { className: 'board-body board-body-compact', ref: bodyRef },
           treeOpen ? E('div', { className: 'board-compact-tree', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
           treeOpen ? gutter('tree', 'prev') : null,
+          worktreeActive ? E('div', { className: 'board-pane board-compact-tree', 'data-pane': 'worktrees' }, worktreesPane) : null,
+          worktreeActive ? E('div', { className: 'board-gutter board-gutter-h', 'aria-hidden': 'true' }) : null,
           E('div', { className: 'board-pane board-pane-changes-stack', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane),
           gutter('changes', 'prev'),
           E('div', { className: 'board-pane board-pane-main' },
             splitTabs(true, true),
             tabPane(historyActive, historyPane),
-            fillDiff === null ? null : tabPane(diffActive, fillDiff),
-            tabPane(worktreeActive, worktreesPane)))
+            fillDiff === null ? null : tabPane(diffActive, fillDiff)))
       } else if (columns) {
         body = E('div', { className: 'board-body board-body-columns', ref: bodyRef },
           treeOpen ? E('div', { className: 'board-pane board-pane-tree', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
           treeOpen ? gutter('tree', 'prev') : null,
+          worktreeActive ? E('div', { className: 'board-pane board-pane-tree', 'data-pane': 'worktrees' }, worktreesPane) : null,
+          worktreeActive ? E('div', { className: 'board-gutter board-gutter-v', 'aria-hidden': 'true' }) : null,
           E('div', { className: 'board-pane board-pane-main' },
-            splitTabs(false, false, false),
-            /* Keep the history + diff split mounted while worktrees are shown,
-               exactly like the stacked chromes: filters, scroll offsets and the
-               active file inside a multi-file diff survive a trip to worktrees
-               and back. Only the wrapper is hidden, never unmounted. */
-            tabPane(worktreeActive === false, E(Fragment, null, historyPane, diffGutter, diffPane)),
-            tabPane(worktreeActive, worktreesPane)),
+            historyPane, diffGutter, diffPane),
           gutter('changes', 'next'),
           E('div', { className: 'board-pane board-pane-changes', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane))
       } else {
         body = E('div', { className: 'board-body board-body-stack', ref: bodyRef },
           treeOpen ? E('div', { className: 'board-pane board-pane-tree-stack', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
           treeOpen ? gutter('tree', 'prev') : null,
+          worktreeActive ? E('div', { className: 'board-pane board-pane-tree-stack', 'data-pane': 'worktrees' }, worktreesPane) : null,
+          worktreeActive ? E('div', { className: 'board-gutter board-gutter-h', 'aria-hidden': 'true' }) : null,
           E('div', { className: 'board-pane board-pane-changes-stack', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane),
           gutter('changes', 'prev'),
-          /* v0.26.1: below the commit box history, diff and worktrees share
-             one tabbed window — a click on a changed file flips to the diff tab
-             and leaves the list (and its scroll position) alone. */
           E('div', { className: 'board-pane board-pane-main' },
             splitTabs(false, false),
             tabPane(historyActive, historyPane),
-            fillDiff === null ? null : tabPane(diffActive, fillDiff),
-            tabPane(worktreeActive, worktreesPane)))
+            fillDiff === null ? null : tabPane(diffActive, fillDiff)))
       }
 
       /* ---------- overlays ---------- */
@@ -21264,6 +21450,11 @@ window.__ModuleLoader__.load({
         overlays,
         conflictPath === null ? null : E(ConflictEditor, {
           key: repoRoot + ':' + conflictPath, t: t, base: base, path: conflictPath, request: request, operation: activeOp,
+          sessionId: sessionId,
+          onSendToChat: (cPath, cOp, cCount) => {
+            const prompt = fill(t('cx.chatPrompt'), { operation: cxOpName(t, cOp), path: cPath, n: cCount })
+            sendToComposer({ text: prompt, fallback: prompt })
+          },
           onResolved: async () => {
             await refresh()
             if (repoRoot !== null) notifyBranchSwitched(sessionId, repoRoot, 'panel')
@@ -21460,7 +21651,7 @@ window.__ModuleLoader__.load({
       '.board-body-columns{flex-direction:row}',
       '.board-body-stack{flex-direction:column}',
       '.board-body-compact{flex-direction:column}',
-      '.board-pane{display:flex;flex-direction:column;min-height:0;min-width:0}',
+      '.board-pane{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}',
       '.board-pane-tree{width:200px;flex:0 1 auto;min-width:140px;border-right:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 26%,transparent)}',
       '.board-pane-tree-stack{max-height:20%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       '.board-pane-main{flex:1;min-width:0}',
@@ -21486,14 +21677,19 @@ window.__ModuleLoader__.load({
       // A divider: an 8px hit area (a fingertip needs it) painted as a 1px hairline
       // that lights up on hover, focus or while dragging. touch-action:none is what
       // makes a touch drag resize the pane instead of scrolling the panel.
-      '.board-gutter{flex:none;align-self:stretch;position:relative;z-index:1;touch-action:none;background:transparent;border:0;padding:0;cursor:col-resize}',
+      '.board-gutter{flex:none;align-self:stretch;position:relative;z-index:2;touch-action:none;background:color-mix(in srgb,var(--dsw-alias-label-primary) 4%,transparent);border:0;padding:0;cursor:col-resize;transition:background .12s ease}',
+      '.board-gutter:hover,.board-gutter-active{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}',
       '.board-gutter-v{width:8px}',
       '.board-gutter-h{height:8px;cursor:row-resize}',
-      '.board-gutter::after{content:"";position:absolute;background:var(--dsw-alias-hairline,var(--dsw-alias-border-l1));transition:background .12s ease}',
+      '.board-gutter::before{content:"";position:absolute;z-index:1;border-radius:999px;corner-shape:round;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 32%,transparent);opacity:1;transition:background .12s ease,opacity .12s ease}',
+      '.board-gutter-v::before{top:50%;left:50%;width:4px;height:32px;transform:translate(-50%,-50%)}',
+      '.board-gutter-h::before{left:50%;top:50%;width:44px;height:4px;transform:translate(-50%,-50%)}',
+      '.board-gutter::after{content:"";position:absolute;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 28%,var(--dsw-alias-border-l2));transition:background .12s ease}',
       '.board-gutter-v::after{top:0;bottom:0;left:50%;width:1px;margin-left:-.5px}',
       '.board-gutter-h::after{left:0;right:0;top:50%;height:1px;margin-top:-.5px}',
+      '.board-gutter:hover::before,.board-gutter:focus-visible::before,.board-gutter-active::before{background:var(--dsw-alias-brand-primary);opacity:1}',
       '.board-gutter:hover::after,.board-gutter:focus-visible::after,.board-gutter-active::after{background:var(--dsw-alias-brand-primary)}',
-      '.board-gutter:focus-visible{outline:1px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}',
+      '.board-gutter:focus-visible{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 7%,transparent);outline:1px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}',
       '.board-pane-dragging,.board-pane-dragging *{user-select:none}',
       '.board-pane-dragging-v{cursor:col-resize}',
       '.board-pane-dragging-h{cursor:row-resize}',
@@ -22088,38 +22284,48 @@ window.__ModuleLoader__.load({
       /* ---- dsh-git-board: operation bar, pull dialog, conflict editor ---- */
       '.dsp-opbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 8px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 10%,transparent)}',
       '.dsp-opbar-text{flex:1 1 160px;min-width:0;color:var(--dsw-alias-label-primary);font-weight:500;line-height:1.45}',
-      '.dsp-cx-overlay{position:absolute;inset:0;z-index:65;display:flex;box-sizing:border-box;padding:6px;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.42))}',
-      '.dsp-cx-modal{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1,#22262e);color:var(--dsw-alias-label-primary)}',
-      '.dsp-cx-head{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.dsp-cx-overlay{position:absolute;inset:0;z-index:65;display:flex;box-sizing:border-box;padding:8px;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.36));backdrop-filter:blur(2px)}',
+      '.dsp-cx-modal{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 8px 28px rgba(0,0,0,.18)}',
+      '.dsp-cx-head{display:flex;align-items:center;gap:8px;padding:8px 12px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
       '.dsp-cx-headtext{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-weight:400}',
-      '.dsp-cx-path{font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}',
+      '.dsp-cx-headtext strong{font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary)}',
+      '.dsp-cx-path{font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}',
       '.dsp-cx-sub{font-size:11px;color:var(--dsw-alias-label-tertiary)}',
-      '.dsp-cx-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 10px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
-      '.dsp-cx-whole{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-left:auto}',
-      '.dsp-cx-regions{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:8px 10px;font-weight:400}',
-      '.dsp-cx-auto{margin:0;padding:4px 8px;max-height:120px;overflow:auto;border-left:2px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
-      '.dsp-cx-block{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}',
-      '.dsp-cx-block[data-cx-choice="ours"],.dsp-cx-block[data-cx-choice="theirs"],.dsp-cx-block[data-cx-choice="both-ot"],.dsp-cx-block[data-cx-choice="both-to"]{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,var(--dsw-alias-border-l2))}',
+      '.dsp-cx-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 12px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)) 45%,transparent)}',
+      '.dsp-cx-whole{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-left:auto}',
+      '.dsp-cx-ai-btn{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 38%,var(--dsw-alias-border-l2));background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.dsp-cx-ai-btn:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent)}',
+      '.dsp-cx-ai-btn.board-btn-primary{color:#fff;background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}',
+      '.dsp-cx-chat-btn{display:inline-flex;align-items:center;gap:4px}',
+      '.dsp-cx-regions{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px 12px;font-weight:400}',
+      '.dsp-cx-auto{margin:0;padding:4px 8px;max-height:110px;overflow:auto;border-left:2px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
+      '.dsp-cx-block{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);padding:8px 10px;display:flex;flex-direction:column;gap:7px;min-width:0;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)) 38%,transparent)}',
+      '.dsp-cx-block[data-cx-choice="ours"],.dsp-cx-block[data-cx-choice="theirs"],.dsp-cx-block[data-cx-choice="both-ot"],.dsp-cx-block[data-cx-choice="both-to"],.dsp-cx-block[data-cx-choice="ai"]{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,var(--dsw-alias-border-l2))}',
       '.dsp-cx-block-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}',
-      '.dsp-cx-choice-status{color:var(--dsw-alias-brand-primary);font-weight:500}',
+      '.dsp-cx-block-head strong{font-weight:500;color:var(--dsw-alias-label-primary)}',
+      '.dsp-cx-choice-status{padding:1px 7px;border-radius:999px;corner-shape:round;font-size:11px;font-weight:500;color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
       '.dsp-cx-panes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0}',
-      '.dsp-cx-pane{display:flex;flex-direction:column;min-width:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xs,4px);overflow:hidden;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1))}',
+      '.board-root-narrow .dsp-cx-panes{grid-template-columns:minmax(0,1fr)}',
+      '.dsp-cx-pane{display:flex;flex-direction:column;min-width:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xs,6px);overflow:hidden;background:var(--dsw-alias-bg-layer-1)}',
       '.dsp-cx-pane[data-side="ours"]{border-top:2px solid var(--dsw-alias-state-success-primary)}',
       '.dsp-cx-pane[data-side="theirs"]{border-top:2px solid var(--dsw-alias-brand-primary)}',
       '.dsp-cx-pane[data-side="base"]{border-top:2px solid var(--dsw-alias-label-tertiary)}',
-      '.dsp-cx-pane-label{display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding:3px 6px;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:11px;font-weight:600}',
+      '.dsp-cx-pane-label{display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding:4px 7px;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:11px;font-weight:500;color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)) 55%,transparent)}',
       '.dsp-cx-pane-label small{font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:10px;font-weight:400;color:var(--dsw-alias-label-tertiary)}',
-      '.dsp-cx-pane pre{margin:0;padding:6px;max-height:180px;overflow:auto;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
-      '.dsp-cx-choices{display:flex;align-items:center;flex-wrap:wrap;gap:4px}',
-      '.dsp-cx-manualwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:8px 10px}',
-      '.dsp-cx-manual{flex:1;min-height:160px;width:100%;box-sizing:border-box;resize:none;padding:8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;line-height:1.5;font-weight:400;outline:none}',
+      '.dsp-cx-pane pre{margin:0;padding:6px 7px;max-height:180px;overflow:auto;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
+      '.dsp-cx-choices{display:flex;align-items:center;flex-wrap:wrap;gap:5px}',
+      '.dsp-cx-ai-preview{border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-xs,6px);overflow:hidden;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 5%,var(--dsw-alias-bg-layer-1))}',
+      '.dsp-cx-ai-preview-label{padding:3px 7px;border-bottom:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,var(--dsw-alias-border-l2));font-size:11px;font-weight:500;color:var(--dsw-alias-brand-primary)}',
+      '.dsp-cx-ai-preview pre{margin:0;padding:6px 7px;max-height:160px;overflow:auto;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
+      '.dsp-cx-manualwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:10px 12px}',
+      '.dsp-cx-manual{flex:1;min-height:160px;width:100%;box-sizing:border-box;resize:none;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;line-height:1.5;font-weight:400;outline:none}',
       '.dsp-cx-manual:focus{border-color:var(--dsw-alias-brand-primary)}',
       '.dsp-cx-manual-hint{font-size:11px;color:var(--dsw-alias-label-tertiary);line-height:1.45}',
       '.dsp-cx-warn{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
       '.dsp-cx-center{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;color:var(--dsw-alias-label-secondary);text-align:center;font-weight:400}',
-      '.dsp-cx-notice{padding:10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6}',
-      '.dsp-cx-error{margin:6px 10px 0;padding:6px 8px;flex:none;border-radius:var(--dsw-radius-sm,8px);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 14%,transparent);color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
-      '.dsp-cx-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;flex:none;border-top:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1))}',
+      '.dsp-cx-notice{padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6}',
+      '.dsp-cx-error{margin:6px 12px 0;padding:6px 10px;flex:none;border-radius:var(--dsw-radius-sm,8px);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
+      '.dsp-cx-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;flex:none;border-top:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
       '.dsp-cx-status{flex:1 1 140px;min-width:0;font-size:11px;line-height:1.45;color:var(--dsw-alias-label-secondary);font-weight:400}',
       '.dsp-cx-foot-actions{display:flex;align-items:center;gap:6px;margin-left:auto}',
       /* ---- layout refresh: calmer typography, grouped toolbar, softer surfaces ---- */
@@ -22133,8 +22339,8 @@ window.__ModuleLoader__.load({
       '.board-topbar .board-select-wrap{gap:5px}',
       '.board-topbar .board-select{height:26px;padding:2px 8px;border-color:transparent;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-interactive-bg-hover);font-weight:500;transition:background .12s ease}',
       '.board-topbar .board-select:hover{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}',
-      '.board-topbar .board-select-repo{padding:2px 9px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent);color:var(--dsw-alias-label-primary);font-weight:600}',
-      '.board-topbar .board-select-repo:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 15%,transparent)}',
+      '.board-topbar .board-select-repo{padding:2px 9px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-weight:600}',
+      '.board-topbar .board-select-repo:hover{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}',
       '.board-topbar .board-select-branch{height:26px;min-height:26px;max-width:100%;white-space:nowrap;overflow:hidden}',
       '.board-topbar .board-viewmode{gap:5px;width:auto;height:26px;padding:0 8px;border:1px solid transparent;border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:500;transition:background .12s ease,color .12s ease}',
       '.board-topbar .board-viewmode:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
@@ -22144,7 +22350,7 @@ window.__ModuleLoader__.load({
          active choice instead of a rainbow of tool colours. */
       '.board-rail .board-rail-btn,.board-rail-row .board-rail-btn{color:var(--dsw-alias-label-tertiary);transition:background .12s ease,color .12s ease}',
       '.board-rail .board-rail-btn:hover:not(:disabled),.board-rail-row .board-rail-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.board-rail-btn.board-rail-btn-active{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent);color:var(--dsw-alias-brand-primary);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent),inset 0 -2px 0 var(--dsw-alias-brand-primary)}',
+      '.board-rail-btn.board-rail-btn-active{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-brand-primary);box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--dsw-alias-brand-primary) 65%,transparent)}',
       '.board-rail .board-rail-settings,.board-rail-row .board-rail-settings{color:var(--dsw-alias-label-tertiary)}',
       /* Side panes carry only a whisper of surface so the graph stays dominant. */
       '.board-section-head:not(.board-changes-head):not(.board-section-head-static):hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
@@ -22181,8 +22387,8 @@ window.__ModuleLoader__.load({
       '.board-group-head .board-link{font-size:11px;font-weight:500;letter-spacing:0}',
       '.board-changes-list .board-row{margin:0 4px;padding:0 6px;gap:6px;border-radius:var(--dsw-radius-sm,8px);font-size:12.5px;transition:background .1s ease}',
       '.board-changes-list .board-row-label{font-weight:500}',
-      '.board-btn-ai{border-color:transparent;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent);color:var(--dsw-alias-brand-primary);font-weight:500}',
-      '.board-btn-ai:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 15%,transparent)}',
+      '.board-btn-ai{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-weight:500}',
+      '.board-btn-ai:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}',
       '.board-btn-ai:disabled{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary)}',
       /* Repository overview: a real page heading and a bounded card grid.
          Dirty and clean repositories share one wrapping row. Each card asks

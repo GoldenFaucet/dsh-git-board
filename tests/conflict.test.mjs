@@ -9,8 +9,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
-  conflictGet, conflictSave, conflictTake, conflictContinue, conflictAbort, parseConflictOutput,
+  conflictGet, conflictSave, conflictTake, conflictContinue, conflictAbort, conflictResolveAi, parseConflictOutput,
 } from '../src/host/conflict.js'
+import { setCommitServices } from '../src/host/commit-message.js'
 
 function raw(cwd, args, allowFail = false) {
   const result = spawnSync('git', args, {
@@ -186,5 +187,54 @@ test('binary conflict reports unsupported for text editing but accepts a whole s
     assert.deepEqual(readFileSync(path.join(local, 'asset.bin')), peerBytes)
   } finally {
     rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('conflictResolveAi suggests hunk and whole-file merges without writing disk', async () => {
+  const fx = makeConflictFixture()
+  try {
+    assert.notEqual(raw(fx.local, ['pull', '--no-rebase', 'origin', 'main'], true).status, 0)
+    const beforeDisk = readFileSync(path.join(fx.local, fx.name), 'utf8')
+
+    setCommitServices(null)
+    await assert.rejects(
+      conflictResolveAi({ ...fx.payload, path: fx.name, sessionId: 's1' }),
+      (err) => err && err.code === 'no-host-service',
+    )
+
+    let nextReply = '```txt\nresolved hunk\n```'
+    setCommitServices({
+      sessions: {
+        list: () => [{ id: 's1', requestHeader: () => ({ config: { provider: 'mock', model: 'mock-1' } }) }],
+      },
+      llm: {
+        listProviders: () => [{ id: 'mock' }],
+        listModels: async () => [{ id: 'mock-1' }],
+        stream: async function* () {
+          yield { type: 'text-delta', text: nextReply }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      },
+    })
+
+    const hunkRes = await conflictResolveAi({ ...fx.payload, path: fx.name, hunkIndex: 0, sessionId: 's1' })
+    assert.equal(hunkRes.scope, 'hunk')
+    assert.equal(hunkRes.hunkIndex, 0)
+    assert.equal(hunkRes.content, 'resolved hunk')
+    assert.equal(readFileSync(path.join(fx.local, fx.name), 'utf8'), beforeDisk)
+
+    nextReply = 'header\nmerged line\nfooter\n'
+    const fileRes = await conflictResolveAi({ ...fx.payload, path: fx.name, sessionId: 's1' })
+    assert.equal(fileRes.scope, 'file')
+    assert.equal(fileRes.content, 'header\nmerged line\nfooter\n')
+
+    nextReply = '<<<<<<< HEAD\na\n=======\nb\n>>>>>>> branch\n'
+    await assert.rejects(
+      conflictResolveAi({ ...fx.payload, path: fx.name, sessionId: 's1' }),
+      (err) => err && err.code === 'unresolved-markers',
+    )
+  } finally {
+    setCommitServices(null)
+    rmSync(fx.base, { recursive: true, force: true })
   }
 })

@@ -362,10 +362,50 @@ async function commitMessage(payload) {
   }
 }
 
+async function callSessionLlm(payload, request) {
+  if (commitServices === null) {
+    throw new PanelError('no-host-service', 'this host does not serve llm + sessions, so AI resolution is unavailable here', 501)
+  }
+  const route = await commitRouteOf(payload)
+  const reasoning = typeof payload.reasoningEffort === 'string' ? payload.reasoningEffort.trim() : ''
+  const options = {
+    provider: route.provider,
+    model: route.model,
+    system: request.system,
+    messages: [{ role: 'user', content: [{ type: 'text', text: request.user }] }],
+    temperature: typeof request.temperature === 'number' ? request.temperature : 0.1,
+  }
+  const effectiveReasoning = reasoning !== '' ? reasoning : await quietOffEffortOf(route)
+  if (effectiveReasoning !== '') options.reasoningEffort = effectiveReasoning
+  if (typeof payload.sessionId === 'string' && payload.sessionId !== '') options.sessionId = payload.sessionId
+  const started = Date.now()
+  const collected = await collectCommitStream(commitServices.llm.stream(options))
+  const finish = collected.finish
+  if (finish === null || finish === undefined) {
+    throw routeError(route, 'llm-no-finish', 'the model stream ended without a finish reason; treat the result as unknown, not as success')
+  }
+  if (finish.kind === 'error') throw routeError(route, 'llm-error', failureTextOf(finish.failure))
+  if (finish.kind === 'aborted') throw routeError(route, 'llm-aborted', 'the call was aborted: ' + failureTextOf(finish.failure))
+  if (finish.kind !== 'stop') {
+    if (finish.kind === 'max-tokens' && collected.text.trim() === '' && collected.sawReasoning === true) {
+      throw routeError(route, 'llm-unfinished', 'the model stopped with "max-tokens" before writing a result: its reasoning spent the whole output budget; lower the reasoning effort in the plugin settings or pick a lighter model')
+    }
+    throw routeError(route, 'llm-unfinished', 'the model stopped with "' + String(finish.kind) + '"; the result may be incomplete')
+  }
+  return {
+    text: collected.text,
+    provider: route.provider,
+    model: route.model,
+    routeSource: route.source,
+    reasoningEffort: effectiveReasoning === '' ? null : effectiveReasoning,
+    elapsedMs: Date.now() - started,
+  }
+}
+
 export function setCommitServices(services) {
 
   commitServices = services
 
 }
 
-export { commitMessage, commitModels, commitEfforts }
+export { commitMessage, commitModels, commitEfforts, callSessionLlm }
