@@ -6,7 +6,7 @@
 ![Node.js](https://img.shields.io/badge/node-%3E%3D24.9-339933)
 ![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.1-4d6bfe)
 
-A Git panel plugin for DeepSeek Harness (DSH). No build step required; manage branches, commit history, working-tree changes, and merge conflicts directly in a session tab or sidebar.
+A Git panel plugin for DeepSeek Harness (DSH), built on top of [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git). No build step required; manage branches, commit history, working-tree changes, and merge conflicts directly in a session tab or sidebar.
 
 ![Three-column repository workbench](docs/screenshots/workbench.png)
 
@@ -14,7 +14,7 @@ A Git panel plugin for DeepSeek Harness (DSH). No build step required; manage br
 
 - Repository workbench: three-column layout (branch tree, commit graph, changes & commit) on wide screens, switching automatically to a stacked layout in narrow sidebars.
 - Changes & commits: stage, unstage, discard, directory grouping, multi-select batch actions, amend, commit & push, and optional AI commit message generation using the active DSH model.
-- Branches & remotes: checkout, create, rename, merge, rebase, delete, compare, stash, tags, a non-modal worktree drawer, and pull with selectable strategy (merge / rebase / ff-only).
+- Branches & remotes: checkout, create, rename, merge, rebase, delete, compare, stash, tags, worktree management as a native main-pane tab, and pull with selectable strategy (merge / rebase / ff-only).
 - Three-way conflict editor: side-by-side base / ours / theirs view with per-hunk resolution, manual editing, and continue/abort controls.
 - All-repositories overview: inspect all Git repositories in the workspace as cards, each supporting independent staging and commits.
 - Composer status capsule: shows the active repository, branch, ahead/behind counts, and dirty file count in the chat composer bar.
@@ -43,7 +43,7 @@ Option 2: install from source
 
 Clone this repository and add the repository root in DSH via **Plugins -> Add Plugin**. The root directory is ready to load without building.
 
-Refresh the page after installation. `dsh-git-board` will appear in the session view tabs, the native right sidebar menu, and `dsh-better-sidebar` menus if installed.
+Refresh the page after installation. The panel appears as `Git 面板` in the session view tabs, the native right sidebar menu, and `dsh-better-sidebar` menus if installed.
 
 ### Upgrade notes
 
@@ -76,4 +76,4 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture notes and [CON
 
 Released under the MIT License. See [LICENSE](LICENSE).
 
-Derived from [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git) 0.42.0 (MIT), with selected icon geometry from [Lucide Icons](https://github.com/lucide-icons/lucide) (ISC). Full notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Thanks to [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git) (0.42.0, MIT) for providing the solid architectural and functional foundation, and to [`dsh-better-sidebar`](https://www.npmjs.com/package/dsh-better-sidebar) for the unified UI design language. Selected icon geometry is from [Lucide Icons](https://github.com/lucide-icons/lucide) (ISC). Full notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

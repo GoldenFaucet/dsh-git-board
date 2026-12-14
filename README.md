@@ -6,7 +6,7 @@
 ![Node.js](https://img.shields.io/badge/node-%3E%3D24.9-339933)
 ![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.1-4d6bfe)
 
-DeepSeek Harness（DSH）的内置 Git 面板插件。无需构建步骤，安装后即可在会话页签或侧栏中管理分支、提交历史、工作区变更与合并冲突。
+DeepSeek Harness（DSH）的内置 Git 面板插件，基于现有开源项目 [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git) 构建。无需构建步骤，安装后即可在会话页签或侧栏中管理分支、提交历史、工作区变更与合并冲突。
 
 ![三栏仓库工作台](docs/screenshots/workbench.png)
 
@@ -14,7 +14,7 @@ DeepSeek Harness（DSH）的内置 Git 面板插件。无需构建步骤，安�
 
 - 仓库工作台：宽屏三栏（分支树、提交图谱、变更与提交），窄侧栏自动切换为纵向布局。
 - 变更与提交：支持暂存、取消暂存、丢弃更改、目录分组、多选批量操作、Amend 与提交并推送；支持调用 DSH 当前模型生成提交信息（可在设置中关闭）。
-- 分支与远端：支持签出、新建、重命名、合并、变基、删除、比较、Stash、标签、Worktree 抽屉，以及可选策略的 Pull（合并 / 变基 / 仅快进）。
+- 分支与远端：支持签出、新建、重命名、合并、变基、删除、比较、Stash、标签、嵌入主内容区标签页的工作树管理，以及可选策略的 Pull（合并 / 变基 / 仅快进）。
 - 三方冲突解决：并排对比 base / ours / theirs，支持逐块采纳、手动编辑保存并继续或中止当前 Git 操作。
 - 全部仓库总览：一屏查看工作区内所有 Git 仓库的状态，每张卡片可独立暂存和提交。
 - 输入框状态胶囊：在对话输入框底栏显示当前仓库、分支、领先/落后与改动数量。
@@ -43,7 +43,7 @@ npm install dsh-git-board
 
 克隆仓库后，在 DSH 中选择「插件 -> 添加插件」并指向仓库根目录（根目录即完整插件包，无需编译）。
 
-安装后刷新页面，可在会话顶部视图页签、原生右侧栏「新标签页」菜单，以及 `dsh-better-sidebar` 菜单中打开 `dsh-git-board`。
+安装后刷新页面，可在会话顶部视图页签、原生右侧栏「新标签页」菜单，以及 `dsh-better-sidebar` 菜单中找到「Git 面板」。
 
 ### 升级说明
 
@@ -76,4 +76,4 @@ npm test
 
 以 MIT 许可发布，详见 [LICENSE](LICENSE)。
 
-本项目基于 [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git) 0.42.0（MIT）演进，部分图标来自 [Lucide Icons](https://github.com/lucide-icons/lucide)（ISC），完整声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+感谢 [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git)（0.42.0，MIT）为本项目提供了坚实的功能与架构基础，感谢 [`dsh-better-sidebar`](https://www.npmjs.com/package/dsh-better-sidebar) 提供的统一 UI 审美与侧栏交互规范。部分图标来自 [Lucide Icons](https://github.com/lucide-icons/lucide)（ISC），完整声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
