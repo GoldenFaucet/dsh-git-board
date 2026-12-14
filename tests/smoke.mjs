@@ -1038,7 +1038,7 @@ test('the tree toggle is reachable again after it was folded', () => {
   for (const id of ['tree', 'worktrees', 'float', 'split', 'fullscreen']) {
     assert.match(specs, new RegExp("\\{ id: '" + id + "'"), 'RAIL_SPECS must carry the ' + id + ' action')
   }
-  assert.match(client, /const RAIL_VIEW_IDS = \['tree', 'worktrees', 'float', 'split', 'fullscreen'\]/,
+  assert.match(client, /const RAIL_VIEW_IDS = \['changes', 'tree', 'worktrees', 'float', 'split', 'fullscreen'\]/,
     'view actions must stay clickable while a git command runs')
   // A linked worktree is a root the workspace scan never listed; opening one
   // used to leave the top bar naming the primary checkout.
@@ -2776,8 +2776,8 @@ test('clicking a changed file shows its diff in every chrome (v0.25.1)', () => {
   // User report (right column): clicking a changed file did nothing visible.
   // The row handler only selected, and the compact chrome had no diff pane at
   // all, so the patch that was already fetched had nowhere to render.
-  assert.match(client, /if \(group !== 'ignored'\) stableOnDiff\(item, group\)/,
-    'a plain click on a changed file opens its diff')
+  assert.match(client, /onDblClick: stableOnDiff/,
+    'a double-click on a changed file opens its diff')
   assert.match(client, /const stableOnDiff = useCallback\(\(item, group\) => \{[\s\S]{0,180}latestPropsRef\.current\.onDiff/,
     'the row keeps a stable diff handler while calling the latest parent closure')
   assert.match(client, /'board-diff-pane' \+ \(fill === true \? ' board-diff-pane-fill' : ''\)/,
@@ -2794,8 +2794,8 @@ test('clicking a changed file shows its diff in every chrome (v0.25.1)', () => {
     'and the hidden pane keeps its scrollTop')
   assert.match(client, /'data-action': 'diff-tab'/, 'the compact chrome has a diff tab')
   assert.match(client, /'data-action': 'history-tab'/, 'and a history tab next to it')
-  assert.match(client, /E\('div', \{ className: 'board-pane board-pane-changes-stack', 'data-pane': 'changes', style: paneStyle\('changes'\) \}, changesPane\)/,
-    'the changes list keeps the top of the compact chrome')
+  assert.match(client, /tabPane\(navTab === 'changes', combinedChangesHistoryPane\)/,
+    'changes and history share one combined view in narrow chromes')
   assert.match(client, /compact: \['tree', 'changes'\]/,
     'the compact chrome hands its divider to the changes list, not the tabbed diff')
   // v0.26.1: the stacked chrome (400–600px, the native right sidebar's bread and
@@ -2803,10 +2803,10 @@ test('clicking a changed file shows its diff in every chrome (v0.25.1)', () => {
   // squeezed in at the bottom under a shrinking history list.
   assert.match(client, /stack: \['tree', 'changes'\]/,
     'the stacked chrome hands its divider to the changes list as well')
-  assert.match(client, /board-body-stack[\s\S]{0,1400}splitTabs\(false, false\)/,
-    'the stacked chrome renders the shared tab strip above the history window')
-  assert.match(client, /E\('div', \{ className: 'board-pane board-pane-main' \},\s*historyPane, diffGutter, diffPane\)/,
-    'the three-column chrome keeps its history + diff split directly in the main pane')
+  assert.match(client, /board-body-stack[\s\S]{0,200}narrowStackBody/,
+    'the stacked chrome renders the unified icon-switched body')
+  assert.match(client, /E\('div', \{ className: 'board-pane board-pane-main' \},\s*commitDetailView !== null \? commitDetailView : historyPane,/,
+    'the three-column chrome keeps its history/detail + diff split directly in the main pane')
   assert.match(client, /const diffPaneOf = \(fill\) => [^\n]*style: fill === true \? null : paneStyle\('diff'\)/,
     'the split pane still consumes the stored size')
   assert.match(client, /setSelectedPath\(seed\.path === undefined \? null : seed\.path\)/,
@@ -3135,21 +3135,15 @@ test('closing a diff invalidates the in-flight response and the dedupe window (v
   assert.match(client, /onClick: \(\) => \{ resetDiff\(\); setSelectedPath\(null\); setSplitTab\('history'\) \}/,
     'closing the diff pane cancels a pending patch request')
   assert.match(client, /entry\.run = \(\) => setView\(view === 'worktrees' \? 'history' : 'worktrees'\)/,
-    'switching to the worktree tab keeps an already loaded diff for the return trip')
+    'switching worktrees in columns keeps an already loaded diff for the return trip')
   assert.doesNotMatch(client, /entry\.run = \(\) => \{ setPatch\(''\)/, 'no clear path bypasses resetDiff')
 })
 
-test('the commit detail is a drawer over the history list (issue #43)', () => {
-  // A detail view that replaced HistoryList unmounted its local filters, sort
-  // order and scroll position. The list now stays rendered underneath and the
-  // detail rides in a panel-internal side drawer.
+test('the commit detail integrates into the navigation stack instead of a floating overlay drawer', () => {
   assert.match(client, /const historyPane = E\(HistoryList, \{/, 'the history list is unconditional')
-  assert.doesNotMatch(client, /const historyPane = view === 'detail'/, 'the replacement branch is gone')
-  assert.match(client, /const detailOverlay = view === 'detail'/, 'the drawer is its own overlay')
-  assert.match(client, /className: 'board-detail-overlay'/, 'the overlay wrapper is panel-internal')
-  assert.match(client, /className: 'board-detail-drawer'/, 'the drawer has its own surface')
-  assert.match(client, /onBack: closeDetail/, 'the drawer closes through the reset funnel')
-  assert.match(client, /onKeyDown: \(event\) => \{\s*if \(event\.key !== 'Escape'\) return/, 'Escape closes the drawer')
+  assert.match(client, /const commitDetailView = view === 'detail'/, 'commit detail is built as a first-class view')
+  assert.match(client, /const detailOverlay = null/, 'no floating overlay drawer covers the history list')
+  assert.match(client, /onBack: closeDetail/, 'leaving commit detail closes through the reset funnel')
 })
 
 test('the topbar undo menu uses the recent clock glyph (issue #44)', () => {
@@ -3262,36 +3256,22 @@ test('stage controls stay discoverable and group heads show hierarchy', () => {
     'commit button carries the pending staged count')
 })
 
-test('worktrees live inside the normal layouts as a toggleable pane like branch tree, not a drawer', () => {
-  const compactBody = client.slice(client.indexOf("} else if (compact) {"), client.indexOf("} else if (columns) {"))
+test('worktrees live inside the normal layouts (columns pane + narrow branches sub-tab), not a drawer', () => {
   const columnsBody = client.slice(client.indexOf("} else if (columns) {"), client.indexOf("} else {\n        body = E('div', { className: 'board-body board-body-stack'"))
-  const stackBody = client.slice(client.indexOf("body = E('div', { className: 'board-body board-body-stack'"), client.indexOf('/* ---------- overlays ---------- */'))
-  for (const [name, section] of [['compact', compactBody], ['columns', columnsBody], ['stack', stackBody]]) {
-    assert.match(section, /worktreeActive \? E\('div', \{ className: '[^']*', 'data-pane': 'worktrees' \}, worktreesPane\) : null/, name + ' toggles worktrees as its own pane beside branch tree')
-  }
+  assert.match(columnsBody, /worktreeActive \? E\('div', \{ className: '[^']*', 'data-pane': 'worktrees' \}, worktreesPane\) : null/, 'columns toggles worktrees as its own pane beside branch tree')
+  assert.match(client, /combinedBranchWorktreePane/, 'narrow chromes combine branches and worktrees in one view without wasting space')
   assert.match(client, /const worktreesPane = E\(WorktreesPane, \{/, 'one worktree element feeds every layout')
   assert.doesNotMatch(client, /worktreesOverlay|board-wt-drawer|board-wt-back|closeWorktrees/, 'the floating drawer, its back button and Escape hook are gone')
   assert.match(client, /setView\('history'\)\s*setSplitTab\('history'\)/, 'picking a worktree repository returns every chrome to history')
 })
 
-test('single click previews diffs while modifier clicks stay pure multi-select', () => {
+test('plain click only selects while double-click opens diff (matching history)', () => {
   const start = client.indexOf('const handleRowClick = useCallback((event, item, group) => {')
   const end = client.indexOf('/* Rubber-band selection now comes from', start)
   assert.ok(start >= 0 && end > start, 'the change-row click handler must stay sliceable')
   const handler = client.slice(start, end)
-  assert.equal((handler.match(/stableOnDiff\(item, group\)/g) || []).length, 1, 'only the plain-click path switches the diff')
-  const shiftStart = handler.indexOf('if (event.shiftKey === true')
-  const toggleStart = handler.indexOf('if (isToggleModifier(event) === true)')
-  assert.ok(shiftStart >= 0 && toggleStart > shiftStart, 'both modifier branches exist before the plain path')
-  const shiftBranch = handler.slice(shiftStart, toggleStart)
-  assert.match(shiftBranch, /return/, 'Shift selection always returns before the plain-click path')
-  assert.doesNotMatch(shiftBranch, /stableOnDiff/, 'Shift click never opens the diff')
-  const plainStart = handler.indexOf('/* Plain click SELECTS')
-  assert.ok(plainStart > toggleStart, 'the plain-click path follows both modifier branches')
-  const toggleBranch = handler.slice(toggleStart, plainStart)
-  assert.match(toggleBranch, /return/, 'Ctrl/Cmd toggle never opens the diff')
-  assert.doesNotMatch(toggleBranch, /stableOnDiff/, 'Ctrl/Cmd toggle never opens the diff')
-  assert.match(handler, /setSelection[\s\S]*?stableOnDiff\(item, group\)/, 'the plain path selects before previewing the diff')
+  assert.doesNotMatch(handler, /stableOnDiff/, 'single-click never opens the diff pane')
+  assert.match(client, /onDoubleClick: \(\) => props\.onDblClick\(item, props\.group\)/, 'double-click opens the diff')
 })
 
 test('inline discard is spaced away and warns with the error colour on hover', () => {

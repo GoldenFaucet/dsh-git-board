@@ -11742,6 +11742,7 @@ window.__ModuleLoader__.load({
          because a persisted treeOpen=false would otherwise have no way back:
          compact is the only chrome with a header button, and it used to render
          that button only while the tree was OPEN. */
+      { id: 'changes', icon: 'file', key: 'changes.title', tone: 'secondary' },
       { id: 'tree', icon: 'branch', key: 'toolbar.tree', tone: 'secondary' },
       { id: 'worktrees', icon: 'folder', key: 'worktrees.title', tone: 'secondary' },
       /* The official right-sidebar dock (float / re-dock / split / full screen).
@@ -11771,7 +11772,7 @@ window.__ModuleLoader__.load({
     const RAIL_IDS = RAIL_SPECS.map((spec) => spec.id)
     /* Actions that arrange the view rather than touch the repository, so a running
        git command never greys them out. */
-    const RAIL_VIEW_IDS = ['tree', 'worktrees', 'float', 'split', 'fullscreen']
+    const RAIL_VIEW_IDS = ['changes', 'tree', 'worktrees', 'float', 'split', 'fullscreen']
     const RAIL_DOCK_IDS = ['float', 'split', 'fullscreen']
 
     function normalizeRail(raw) {
@@ -15950,13 +15951,9 @@ window.__ModuleLoader__.load({
           return
         }
         anchorRef.current = key
-        /* Plain click SELECTS and shows the diff (v0.25.1, user request): in the
-           narrow right column the list replaces the pane, so a click that only
-           highlighted the row looked like "nothing happened". Modifier clicks
-           above stay pure multi-select; ignored rows have no diff to show. */
+        /* Plain click ONLY selects; double-click opens the diff (matching HistoryList & CommitDetail). */
         setSelection((previous) => previous.size === 1 && previous.has(key) === true ? previous : new Set([key]))
-        if (group !== 'ignored') stableOnDiff(item, group)
-      }, [setSelection, anchorRef, stableOnDiff])
+      }, [setSelection, anchorRef])
       /* Rubber-band selection now comes from the shared useRubberBand hook
          (see its comment): the fixed row heights + the prefix-sum offsets
          still turn a pixel span back into row keys without any DOM rows —
@@ -16196,8 +16193,7 @@ window.__ModuleLoader__.load({
                 disabled: message.trim() === '' || props.busy === true,
                 onClick: () => { setCompactMore(false); void submit(true) },
               }, t('changes.commitAndPush'))) : null,
-            aiNoticeRow,
-            E('span', { className: 'board-commit-ai-hint board-commit-ai-hint-block' }, t('changes.aiQuota')))
+            aiNoticeRow)
         : E('div', { className: 'board-commit-box' },
             E('textarea', {
               className: 'board-textarea', value: message, spellCheck: false,
@@ -16213,6 +16209,7 @@ window.__ModuleLoader__.load({
               E('button', {
                 type: 'button', className: 'board-btn board-btn-small board-btn-ai',
                 disabled: aiBusy === true || props.busy === true,
+                title: t('changes.aiQuota'),
                 onClick: () => { if (message.trim() === '') void aiRun(); else setAiAsk(true) },
               }, aiBusy === true ? t('changes.aiBusy') : t('changes.aiWrite')),
               E('label', { className: 'board-check' },
@@ -16222,7 +16219,6 @@ window.__ModuleLoader__.load({
                 E('input', { type: 'checkbox', checked: aiLang.en, onChange: (event) => toggleAiLang('en', event.target.checked) }),
                 E('span', null, t('changes.aiLangEn'))),
               E(ModelRoutePicker, { sessionId: props.sessionId, t: t, ctx: props.ctx }),
-              E('span', { className: 'board-commit-ai-hint' }, t('changes.aiQuota')),
               aiUndo === null ? null : E('button', {
                 type: 'button', className: 'board-link',
                 onClick: () => { setMessage(aiUndo); setAiUndo(null); setAiNote(null) },
@@ -18085,6 +18081,7 @@ window.__ModuleLoader__.load({
          split, so opening a file does not take the history list away: the diff
          gets its own tab and the user can switch back (v0.26.0). */
       const [splitTab, setSplitTab] = useState('history')
+      const [navTab, setNavTab] = useState('changes')
       useEffect(() => {
         if (splitTab === 'diff' && patch === '' && patchLoading === false) setSplitTab('history')
       }, [splitTab, patch, patchLoading])
@@ -20326,34 +20323,23 @@ window.__ModuleLoader__.load({
          and usable; only the drawer itself takes clicks. Keeping HistoryList
          rendered is what preserves its filters, sort order and scroll offset
          when the drawer closes. */
-      const detailOverlay = view === 'detail'
-        ? E('div', { className: 'board-detail-overlay' },
-            E('div', {
-              className: 'board-detail-drawer',
-              role: 'dialog',
-              'aria-label': t('action.details'),
-              onKeyDown: (event) => {
-                if (event.key !== 'Escape') return
-                event.stopPropagation()
-                closeDetail()
-              },
-            }, E(CommitDetail, {
-              t: t, detail: detail, selectedPath: selectedPath,
-              onBack: closeDetail,
-              /* Plain click only highlights the file; the DOUBLE-click opens its
-                 diff (v0.18.3, one click model across every list). */
-              onSelectFile: (file) => { setSelectedPath(file.path) },
-              onOpenFile: (file) => {
-                setSelectedPath(file.path)
-                showDiff({
-                  hash: detail === null || detail === undefined ? undefined : detail.hash,
-                  subject: detail === null || detail === undefined ? '' : detail.subject,
-                  path: file.path,
-                })
-              },
-              onFileMenu: detailFileMenu,
-            })))
+      const commitDetailView = view === 'detail'
+        ? E(CommitDetail, {
+            t: t, detail: detail, selectedPath: selectedPath,
+            onBack: closeDetail,
+            onSelectFile: (file) => { setSelectedPath(file.path) },
+            onOpenFile: (file) => {
+              setSelectedPath(file.path)
+              showDiff({
+                hash: detail === null || detail === undefined ? undefined : detail.hash,
+                subject: detail === null || detail === undefined ? '' : detail.subject,
+                path: file.path,
+              })
+            },
+            onFileMenu: detailFileMenu,
+          })
         : null
+      const detailOverlay = null
 
       /* Worktrees are a first-class view of the main pane, not an overlay:
          stack/compact host it as a sibling tab of history/diff, and columns
@@ -20802,8 +20788,23 @@ window.__ModuleLoader__.load({
           if (railPickedLocals.length > 0) { entry.label = fill(t('toolbar.pushPicked'), { n: railPickedLocals.length }); entry.disabled = blocked; entry.run = () => setDialog({ kind: 'pushMany', items: railPickedLocals.map((item) => ({ name: item.name, upstream: item.entry.upstream })) }) }
           else { entry.disabled = remoteReady !== true || blocked; entry.run = () => setDialog({ kind: 'push' }) }
         }
-        else if (spec.id === 'tree') { entry.active = treeOpen; entry.run = () => foldTree(!treeOpen) }
+        else if (spec.id === 'changes') {
+          entry.available = columns !== true
+          entry.active = navTab === 'changes'
+          entry.badge = dirty > 0 ? (dirty > 99 ? '99+' : String(dirty)) : null
+          entry.run = () => {
+            setNavTab('changes')
+          }
+        }
+        else if (spec.id === 'tree') {
+          entry.active = columns ? treeOpen : navTab === 'tree'
+          entry.run = () => {
+            if (columns) { foldTree(!treeOpen); return }
+            setNavTab('tree')
+          }
+        }
         else if (spec.id === 'worktrees') {
+          entry.available = columns === true
           entry.active = view === 'worktrees'
           entry.run = () => setView(view === 'worktrees' ? 'history' : 'worktrees')
         }
@@ -20922,7 +20923,8 @@ window.__ModuleLoader__.load({
             title: action.disabled === true ? action.label + ' · ' + reason : action.label,
             disabled: action.disabled === true,
             onClick: action.run,
-          }, E(Icon, { name: action.icon, size: 18 })))
+          }, E(Icon, { name: action.icon, size: 18 }),
+            action.badge ? E('span', { className: 'board-rail-badge', 'aria-hidden': 'true' }, action.badge) : null))
         }
         if (overflow === true) {
           children.push(E('button', {
@@ -21013,17 +21015,38 @@ window.__ModuleLoader__.load({
          honest. */
       const tabPane = (active, node) => node === null ? null : E('div', { className: 'board-tab-pane' + (active === true ? '' : ' board-tab-pane-hidden') }, node)
 
+      const closeNarrowDiff = () => {
+        resetDiff()
+        setSelectedPath(null)
+        setSplitTab('history')
+      }
+      const combinedBranchWorktreePane = E('div', { className: 'board-pane board-pane-main' },
+        E('div', { className: 'board-pane board-pane-half' },
+          E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })),
+        E('div', { className: 'board-gutter board-gutter-h', 'aria-hidden': 'true' }),
+        E('div', { className: 'board-pane board-pane-half' }, worktreesPane))
+      const narrowLowerPane = diffActive
+        ? E('div', { className: 'board-pane board-pane-main' },
+            E('div', { className: 'board-nav-backbar' },
+              E('button', { type: 'button', className: 'board-btn board-btn-small board-nav-back', onClick: closeNarrowDiff },
+                view === 'detail' ? ('‹ ' + t('action.details')) : '× ' + t('diff.codeLabel')),
+              E('span', { className: 'board-nav-title', title: selectedPath || '' }, selectedPath || t('diff.codeLabel'))),
+            fillDiff)
+        : commitDetailView !== null
+          ? commitDetailView
+          : historyPane
+      const combinedChangesHistoryPane = E('div', { className: 'board-pane board-pane-main' },
+        E('div', { className: 'board-pane board-pane-main' }, narrowLowerPane),
+        gutter('changes', 'next'),
+        E('div', { className: 'board-pane board-pane-changes-stack', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane))
+      const narrowStackBody = E('div', { className: 'board-pane board-pane-main' },
+        tabPane(navTab === 'changes', combinedChangesHistoryPane),
+        tabPane(navTab === 'tree', combinedBranchWorktreePane))
+
       let body
       if (repoState === null) {
-        /* The scan is still running: a neutral loading state, never the
-           "no repository found" verdict (that text is reserved for a scan
-           that actually came back empty). */
         body = E('div', { className: 'board-body', ref: bodyRef }, E('div', { className: 'board-empty' }, t('status.loading')))
       } else if (allMode === true) {
-        /* Issue #37: the overview owns the whole body. Each card talks to the
-           host with its own { cwd, repoRoot }, so this branch never touches the
-           session's repository binding; it works even with no repository bound,
-           which is exactly the multi-repository case the issue describes. */
         body = E('div', { className: 'board-body board-body-all', ref: bodyRef }, E(AllRepos, {
           t: t, ctx: props.ctx, sessionId: sessionId, repos: headerRepos, compact: compact,
           commitSettings: commitSettings,
@@ -21032,16 +21055,11 @@ window.__ModuleLoader__.load({
           onCopy: copyValues,
           onToast: pushToast,
           onUndoDone: dropUndoToast,
-          /* Opening a card leaves the overview and binds the panel to that
-             repository (the mode is remembered, but the pick wins). */
           onPick: (repo) => {
             writeViewMode('repo')
             setViewMode('repo')
             if (repo.path !== repoRoot) pickRepo(repo.path)
           },
-          /* A write in a card can move the branch or HEAD of the repository the
-             panel is bound to; keep that panel's header honest without pulling
-             the overview back into a full refresh. */
           onWrote: (repo) => {
             if (repo.path !== repoRoot) return
             void refresh()
@@ -21054,16 +21072,7 @@ window.__ModuleLoader__.load({
         }))
       } else if (compact) {
         body = E('div', { className: 'board-body board-body-compact', ref: bodyRef },
-          treeOpen ? E('div', { className: 'board-compact-tree', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
-          treeOpen ? gutter('tree', 'prev') : null,
-          worktreeActive ? E('div', { className: 'board-pane board-compact-tree', 'data-pane': 'worktrees' }, worktreesPane) : null,
-          worktreeActive ? E('div', { className: 'board-gutter board-gutter-h', 'aria-hidden': 'true' }) : null,
-          E('div', { className: 'board-pane board-pane-changes-stack', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane),
-          gutter('changes', 'prev'),
-          E('div', { className: 'board-pane board-pane-main' },
-            splitTabs(true, true),
-            tabPane(historyActive, historyPane),
-            fillDiff === null ? null : tabPane(diffActive, fillDiff)))
+          narrowStackBody)
       } else if (columns) {
         body = E('div', { className: 'board-body board-body-columns', ref: bodyRef },
           treeOpen ? E('div', { className: 'board-pane board-pane-tree', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
@@ -21071,21 +21080,14 @@ window.__ModuleLoader__.load({
           worktreeActive ? E('div', { className: 'board-pane board-pane-tree', 'data-pane': 'worktrees' }, worktreesPane) : null,
           worktreeActive ? E('div', { className: 'board-gutter board-gutter-v', 'aria-hidden': 'true' }) : null,
           E('div', { className: 'board-pane board-pane-main' },
-            historyPane, diffGutter, diffPane),
+            commitDetailView !== null ? commitDetailView : historyPane,
+            diffGutter,
+            diffPane),
           gutter('changes', 'next'),
           E('div', { className: 'board-pane board-pane-changes', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane))
       } else {
         body = E('div', { className: 'board-body board-body-stack', ref: bodyRef },
-          treeOpen ? E('div', { className: 'board-pane board-pane-tree-stack', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
-          treeOpen ? gutter('tree', 'prev') : null,
-          worktreeActive ? E('div', { className: 'board-pane board-pane-tree-stack', 'data-pane': 'worktrees' }, worktreesPane) : null,
-          worktreeActive ? E('div', { className: 'board-gutter board-gutter-h', 'aria-hidden': 'true' }) : null,
-          E('div', { className: 'board-pane board-pane-changes-stack', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane),
-          gutter('changes', 'prev'),
-          E('div', { className: 'board-pane board-pane-main' },
-            splitTabs(false, false),
-            tabPane(historyActive, historyPane),
-            fillDiff === null ? null : tabPane(diffActive, fillDiff)))
+          narrowStackBody)
       }
 
       /* ---------- overlays ---------- */
@@ -21641,10 +21643,10 @@ window.__ModuleLoader__.load({
       '.board-rail-gap{flex:1;min-height:2px}',
       '.board-rail-gap-x{flex:1;min-width:2px}',
       '.board-rail-row{display:flex;align-items:center;gap:4px;padding:4px 8px;flex:none;min-width:0;overflow:visible;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 35%,transparent)}',
-      '.board-rail-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:0;flex:none}',
+      '.board-rail-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:0;flex:none}',
       '.board-rail-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.board-rail-btn:disabled{opacity:.28;cursor:default}',
-      '.board-rail-btn-active{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent);color:var(--dsw-alias-brand-primary);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent),inset 0 -2px 0 var(--dsw-alias-brand-primary)}',
+      '.board-rail-btn-active{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-brand-primary);box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--dsw-alias-brand-primary) 65%,transparent)}',
       '.board-rail-sep{flex:none;width:18px;height:1px;margin:2px 0;background:var(--dsw-alias-border-l2)}',
       '.board-rail-sep-x{flex:none;width:1px;height:18px;margin:0 2px;background:var(--dsw-alias-border-l2)}',
       '.board-rail-more,.board-rail-settings{color:var(--dsw-alias-label-tertiary)}',
@@ -21740,6 +21742,11 @@ window.__ModuleLoader__.load({
          window; the strip is the window's tab bar (the compact chrome also
          hosts the changes count and the tree toggle in it). */
       '.board-split-tabs{display:flex;align-items:center;gap:4px;padding:4px 6px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-rail-badge{position:absolute;top:-1px;right:-2px;display:inline-flex;align-items:center;justify-content:center;min-width:13px;height:13px;padding:0 3px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-inverted,#fff);font-size:9px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;pointer-events:none}',
+      '.board-pane-half{flex:1 1 50%;min-height:0}',
+      '.board-nav-backbar{display:flex;align-items:center;gap:8px;padding:6px 10px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
+      '.board-nav-back{flex:none;padding:0 8px}',
+      '.board-nav-title{flex:1;min-width:0;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       /* v0.26.3: the tabbed window's bodies stay mounted; the inactive one is
          hidden so the history list keeps its scroll position and the detail
          keeps its expanded state. */
@@ -22053,7 +22060,8 @@ window.__ModuleLoader__.load({
       '.board-textarea{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;padding:8px 10px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;outline:none;font-size:12.5px;line-height:1.5;transition:border-color .12s ease,box-shadow .12s ease}',
       '.board-textarea::placeholder{color:var(--dsw-alias-label-tertiary)}',
       '.board-textarea:focus{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 13%,transparent)}',
-      '.board-commit-actions{display:flex;align-items:center;gap:6px}',
+      '.board-commit-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px}',
+      '.board-commit-actions .board-btn-primary{margin-left:0}',
       '.board-check{display:inline-flex;align-items:center;gap:4px;color:var(--dsw-alias-label-secondary);cursor:pointer;font-size:12px;line-height:1.4}',
       '.board-btn{padding:0 12px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;cursor:pointer;flex:none;height:28px;font-size:12.5px;transition:background .12s ease,border-color .12s ease,opacity .12s ease}',
       '.board-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
