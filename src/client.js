@@ -15559,13 +15559,17 @@ window.__ModuleLoader__.load({
       flatLeaves(forestOf(locals), '', 0, visibleLeaves)
       /* Same tree, same prefix namespace the section renders with — Shift-ranges
          and Ctrl+A must walk the EXACT order rows are shown in. */
+      const tagDecorated = tags.map((entry) => Object.assign({}, entry, { tag: true }))
       flatLeaves(forestOf(remotes.map((entry) => Object.assign({}, entry, { remote: true })), remoteNameOf), 'remote', 0, visibleLeaves)
-      for (const entry of tags) visibleLeaves.push({ entry: entry, label: undefined, depth: 0 })
+      for (const entry of tagDecorated) visibleLeaves.push({ entry: entry, label: undefined, depth: 0 })
       visibleRef.current = visibleLeaves
       const entryBySelKey = new Map()
       for (const entry of locals) entryBySelKey.set(branchSelKeyOf(entry), { selKey: branchSelKeyOf(entry), kind: 'local', name: entry.name, entry: entry })
-      for (const entry of remotes) entryBySelKey.set(branchSelKeyOf(entry), { selKey: branchSelKeyOf(entry), kind: 'remote', name: entry.name, entry: entry })
-      for (const entry of tags) entryBySelKey.set(branchSelKeyOf(entry), { selKey: branchSelKeyOf(entry), kind: 'tag', name: entry.name, entry: entry })
+      for (const entry of remotes) {
+        const decorated = Object.assign({}, entry, { remote: true })
+        entryBySelKey.set(branchSelKeyOf(decorated), { selKey: branchSelKeyOf(decorated), kind: 'remote', name: entry.name, entry: decorated })
+      }
+      for (const entry of tagDecorated) entryBySelKey.set(branchSelKeyOf(entry), { selKey: branchSelKeyOf(entry), kind: 'tag', name: entry.name, entry: entry })
       const pickedEntries = () => {
         const entries = []
         for (const key of picks) {
@@ -16200,7 +16204,7 @@ window.__ModuleLoader__.load({
               type: 'button', className: 'board-btn board-btn-small board-btn-ai',
               disabled: aiBusy === true || props.busy === true,
               title: t('changes.aiQuota'),
-              onClick: () => { if (message.trim() === '') void aiRun(); else setAiAsk(true) },
+              onClick: () => { void aiRun() },
             }, aiBusy === true ? t('changes.aiBusy') : t('changes.aiWrite')),
             E('label', { className: 'board-check' },
               E('input', { type: 'checkbox', checked: aiLang.zh, onChange: (event) => toggleAiLang('zh', event.target.checked) }),
@@ -16249,7 +16253,7 @@ window.__ModuleLoader__.load({
                 type: 'button', className: 'board-btn board-btn-small board-btn-ai',
                 disabled: aiBusy === true || props.busy === true,
                 title: t('changes.aiQuota'),
-                onClick: () => { if (message.trim() === '') void aiRun(); else setAiAsk(true) },
+                onClick: () => { void aiRun() },
               }, aiBusy === true ? t('changes.aiBusy') : t('changes.aiWrite')),
               E('label', { className: 'board-check' },
                 E('input', { type: 'checkbox', checked: aiLang.zh, onChange: (event) => toggleAiLang('zh', event.target.checked) }),
@@ -17130,8 +17134,58 @@ window.__ModuleLoader__.load({
     function CommitDetail(props) {
       const t = props.t
       const detail = props.detail
+      const [pickedFiles, setPickedFiles] = useState(() => new Set())
+      const fileAnchorRef = useRef(null)
+      useEffect(() => {
+        setPickedFiles(new Set())
+        fileAnchorRef.current = null
+      }, [detail === null || detail === undefined ? '' : detail.hash])
       if (detail === null || detail === undefined) return E('div', { className: 'board-empty' }, t('status.loading'))
-      return E('div', { className: 'board-detail' },
+      const filePaths = detail.files.map((file) => file.path)
+      const handleFileClick = (event, file) => {
+        const key = file.path
+        if (event.shiftKey === true) {
+          const anchor = fileAnchorRef.current !== null ? fileAnchorRef.current : filePaths[0]
+          const from = filePaths.indexOf(anchor)
+          const to = filePaths.indexOf(key)
+          if (from >= 0 && to >= 0) {
+            const next = new Set(pickedFiles)
+            for (let i = Math.min(from, to); i <= Math.max(from, to); i += 1) next.add(filePaths[i])
+            setPickedFiles(next)
+            props.onSelectFile(file)
+            return
+          }
+        }
+        if (isToggleModifier(event) === true) {
+          const next = new Set(pickedFiles)
+          if (next.has(key)) next.delete(key)
+          else next.add(key)
+          fileAnchorRef.current = key
+          setPickedFiles(next)
+          props.onSelectFile(file)
+          return
+        }
+        fileAnchorRef.current = key
+        setPickedFiles(new Set([key]))
+        props.onSelectFile(file)
+      }
+      const onDetailKeyDown = (event) => {
+        if (isTypingTarget(event.target) === true) return
+        if (isToggleModifier(event) === true && event.key.toLowerCase() === 'a') {
+          event.preventDefault()
+          setPickedFiles(new Set(filePaths))
+          return
+        }
+        if (isToggleModifier(event) === true && event.key.toLowerCase() === 'c' && pickedFiles.size > 0) {
+          event.preventDefault()
+          copyText(Array.from(pickedFiles).join('\n'))
+          return
+        }
+        if (event.key === 'Escape' && pickedFiles.size > 0) {
+          setPickedFiles(new Set())
+        }
+      }
+      return E('div', { className: 'board-detail', tabIndex: -1, onKeyDown: onDetailKeyDown },
         E('div', { className: 'board-detail-head' },
           E('button', { type: 'button', className: 'board-btn board-btn-small', autoFocus: true, onClick: props.onBack }, '← ' + t('detail.back')),
           E('span', { className: 'board-mono' }, detail.shortHash),
@@ -17144,11 +17198,11 @@ window.__ModuleLoader__.load({
           detail.files.length === 0 ? E('div', { className: 'board-empty' }, t('detail.noFiles')) : null,
           detail.files.map((file) => E('div', {
             key: file.path,
-            className: 'board-row board-row-file' + (props.selectedPath === file.path ? ' board-row-selected' : ''),
+            className: 'board-row board-row-file' + ((pickedFiles.has(file.path) || (pickedFiles.size === 0 && props.selectedPath === file.path)) ? ' board-row-selected' : ''),
             title: file.path,
             /* Same click model as everywhere else (v0.18.3): plain click only
-               selects, DOUBLE-click opens the diff. */
-            onClick: () => props.onSelectFile(file),
+               selects, Shift/Ctrl multi-selects, DOUBLE-click opens the diff. */
+            onClick: (event) => handleFileClick(event, file),
             onDoubleClick: () => props.onOpenFile(file),
             onContextMenu: props.onFileMenu === undefined ? undefined : (event) => { event.preventDefault(); props.onFileMenu(event, file) },
           },
@@ -17172,6 +17226,47 @@ window.__ModuleLoader__.load({
       const items = Array.isArray(props.worktrees) ? props.worktrees : []
       const busy = props.busy === true
       const hasPrunable = items.some((item) => item.prunable === true)
+      const [picked, setPicked] = useState(() => new Set())
+      const anchorRef = useRef(null)
+      const orderedPaths = items.map((item) => item.path)
+      const handleRowClick = (event, item) => {
+        const key = item.path
+        if (event.shiftKey === true) {
+          const anchor = anchorRef.current !== null ? anchorRef.current : orderedPaths[0]
+          const from = orderedPaths.indexOf(anchor)
+          const to = orderedPaths.indexOf(key)
+          if (from >= 0 && to >= 0) {
+            const next = new Set(picked)
+            for (let i = Math.min(from, to); i <= Math.max(from, to); i += 1) next.add(orderedPaths[i])
+            setPicked(next)
+            return
+          }
+        }
+        if (isToggleModifier(event) === true) {
+          const next = new Set(picked)
+          if (next.has(key)) next.delete(key)
+          else next.add(key)
+          anchorRef.current = key
+          setPicked(next)
+          return
+        }
+        anchorRef.current = key
+        setPicked(new Set([key]))
+      }
+      const onWtKeyDown = (event) => {
+        if (isTypingTarget(event.target) === true) return
+        if (isToggleModifier(event) === true && event.key.toLowerCase() === 'a') {
+          event.preventDefault()
+          setPicked(new Set(orderedPaths))
+          return
+        }
+        if (isToggleModifier(event) === true && event.key.toLowerCase() === 'c' && picked.size > 0) {
+          event.preventDefault()
+          props.onCopy(Array.from(picked).join('\n'))
+          return
+        }
+        if (event.key === 'Escape' && picked.size > 0) setPicked(new Set())
+      }
       const open = (item) => {
         if (item.current === true || item.prunable === true) return
         props.onOpen(item.path)
@@ -17185,7 +17280,7 @@ window.__ModuleLoader__.load({
         return badges
       }
       const removable = (item) => item.current !== true && item.primary !== true && item.locked !== true && item.prunable !== true
-      return E('div', { className: 'board-wt board-body-worktrees', role: 'region', 'aria-label': t('worktrees.title') },
+      return E('div', { className: 'board-wt board-body-worktrees', role: 'region', 'aria-label': t('worktrees.title'), tabIndex: -1, onKeyDown: onWtKeyDown },
         E('div', { className: 'board-wt-head' },
           E('span', { className: 'board-wt-title' }, t('worktrees.title')),
           E('span', { className: 'board-wt-count' }, String(items.length)),
@@ -17205,7 +17300,8 @@ window.__ModuleLoader__.load({
             const label = item.detached === true ? t('worktrees.detached') : String(item.branch === undefined || item.branch === '' ? t('worktrees.detached') : item.branch)
             return E('div', {
               key: item.path,
-              className: 'board-wt-row' + (item.current === true ? ' board-wt-row-current' : ''),
+              className: 'board-wt-row' + (item.current === true ? ' board-wt-row-current' : '') + (picked.has(item.path) ? ' board-wt-row-selected' : ''),
+              onClick: (event) => handleRowClick(event, item),
               onDoubleClick: () => open(item),
             },
               E('div', { className: 'board-wt-row-main' },
@@ -17832,9 +17928,11 @@ window.__ModuleLoader__.load({
         if (!textMode || busy || aiBusy !== null) return
         setAiBusy(ordinal)
         setError(null)
+        const settings = props.commitSettings || { model: '', reasoning: '' }
         try {
           const result = await props.request('conflictResolveAi', Object.assign({}, base, {
             path: path, hunkIndex: ordinal, sessionId: props.sessionId,
+            model: settings.model, reasoningEffort: settings.reasoning,
           }))
           setAiTexts((previous) => Object.assign({}, previous, { [ordinal]: result.content }))
           setChoices((previous) => Object.assign({}, previous, { [ordinal]: 'ai' }))
@@ -17849,9 +17947,11 @@ window.__ModuleLoader__.load({
         if (!textMode || busy || aiBusy !== null) return
         setAiBusy('file')
         setError(null)
+        const settings = props.commitSettings || { model: '', reasoning: '' }
         try {
           const result = await props.request('conflictResolveAi', Object.assign({}, base, {
             path: path, sessionId: props.sessionId,
+            model: settings.model, reasoningEffort: settings.reasoning,
           }))
           setManualText(result.content)
           manualSigRef.current = '__ai__'
@@ -18127,23 +18227,36 @@ window.__ModuleLoader__.load({
          gets its own tab and the user can switch back (v0.26.0). */
       const [splitTab, setSplitTab] = useState('history')
       const [navTab, setNavTab] = useState('changes')
-      const [branchSplitRatio, setBranchSplitRatio] = useState(0.70)
+      const [branchSplitRatio, setBranchSplitRatio] = useState(() => {
+        try {
+          const raw = Number(localStorage.getItem('dsh-git-board:branch-split-ratio'))
+          if (Number.isFinite(raw) && raw >= 0.15 && raw <= 0.85) return raw
+        } catch (error) { void error }
+        return 0.70
+      })
       const [conflictChangesRatio, setConflictChangesRatio] = useState(0.28)
       const branchSplitRef = useRef(null)
       const conflictSplitRef = useRef(null)
-      const startSimpleSplitDrag = (event, hostRef, setRatio, invert) => {
+      const startSimpleSplitDrag = (event, hostRef, setRatio, invert, persistKey) => {
         if (event.button !== 0 && event.pointerType === 'mouse') return
         const host = hostRef.current
         if (!host) return
         event.preventDefault()
         const rect = host.getBoundingClientRect()
         if (rect.height <= 0) return
+        let latest = null
+        document.body.classList.add('board-pane-dragging', 'board-pane-dragging-h')
         const onMove = (moveEvent) => {
           const raw = (moveEvent.clientY - rect.top) / rect.height
-          const next = invert ? (1 - raw) : raw
-          setRatio(Math.max(0.15, Math.min(0.85, next)))
+          const next = Math.max(0.15, Math.min(0.85, invert ? (1 - raw) : raw))
+          latest = next
+          setRatio(next)
         }
         const onUp = () => {
+          document.body.classList.remove('board-pane-dragging', 'board-pane-dragging-h')
+          if (persistKey && latest !== null) {
+            try { localStorage.setItem(persistKey, String(latest)) } catch (error) { void error }
+          }
           window.removeEventListener('pointermove', onMove)
           window.removeEventListener('pointerup', onUp)
           window.removeEventListener('pointercancel', onUp)
@@ -21095,13 +21208,16 @@ window.__ModuleLoader__.load({
           E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })),
         E('button', {
           type: 'button', className: 'board-gutter board-gutter-h', 'aria-label': t('toolbar.tree') + ' / ' + t('worktrees.title'),
-          onPointerDown: (event) => startSimpleSplitDrag(event, branchSplitRef, setBranchSplitRatio, false),
-          onDoubleClick: () => setBranchSplitRatio(0.70),
+          onPointerDown: (event) => startSimpleSplitDrag(event, branchSplitRef, setBranchSplitRatio, false, 'dsh-git-board:branch-split-ratio'),
+          onDoubleClick: () => {
+            setBranchSplitRatio(0.70)
+            try { localStorage.removeItem('dsh-git-board:branch-split-ratio') } catch (error) { void error }
+          },
         }),
         E('div', { className: 'board-pane board-pane-main' }, worktreesPane))
       const conflictView = conflictPath === null ? null : E(ConflictEditor, {
         key: repoRoot + ':' + conflictPath, t: t, base: base, path: conflictPath, request: request, operation: activeOp,
-        sessionId: sessionId,
+        sessionId: sessionId, commitSettings: commitSettings,
         onSendToChat: (cPath, cOp, cCount) => {
           const prompt = fill(t('cx.chatPrompt'), { operation: cxOpName(t, cOp), path: cPath, n: cCount })
           sendToComposer({ text: prompt, fallback: prompt })
@@ -21828,14 +21944,11 @@ window.__ModuleLoader__.load({
       '.board-body-columns .board-pane-main{flex:1 1 360px;min-width:360px}',
       '.board-pane-changes{width:290px;flex:0 1 auto;min-width:200px;border-left:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 26%,transparent)}',
       '.board-pane-changes-stack{height:70%;max-height:70%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
-      '.board-pane-changes-conflict{height:28%;max-height:28%}',
       /* v0.26.1: both stacked chromes show history and diff in one tabbed
          window; the strip is the window's tab bar (the compact chrome also
          hosts the changes count and the tree toggle in it). */
       '.board-split-tabs{display:flex;align-items:center;gap:4px;padding:4px 6px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       '.board-rail-badge{position:absolute;top:-1px;right:-2px;display:inline-flex;align-items:center;justify-content:center;min-width:13px;height:13px;padding:0 3px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-inverted,#fff);font-size:9px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;pointer-events:none}',
-      '.board-pane-branch-top{flex:7 1 0;min-height:0}',
-      '.board-pane-wt-bottom{flex:3 1 0;min-height:0}',
       '.board-nav-backbar{display:flex;align-items:center;gap:8px;padding:6px 10px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
       '.board-nav-back{flex:none;padding:0 8px}',
       '.board-nav-title{flex:1;min-width:0;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -22162,12 +22275,6 @@ window.__ModuleLoader__.load({
       '.board-btn-primary{margin-left:auto;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));border-color:transparent;color:var(--dsw-alias-label-primary-inverted,#fff);font-weight:600}',
       '.board-btn-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary))}',
       '.board-btn-danger{background:var(--dsw-alias-state-error-primary);border-color:transparent;color:var(--dsw-alias-label-primary-inverted,#fff)}',
-      /* Issue #43: the commit detail is a non-modal side drawer over the
-         history list. The wrapper is pointer-transparent so the list behind it
-         keeps its own clicks, scroll and filters; only the drawer takes input. */
-      '.board-detail-overlay{position:absolute;inset:0;z-index:50;display:flex;justify-content:flex-end;pointer-events:none}',
-      '.board-detail-drawer{pointer-events:auto;box-sizing:border-box;width:min(480px,94%);height:100%;display:flex;flex-direction:column;min-height:0;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));border-left:1px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-elevation-prominent,-12px 0 28px rgba(0,0,0,.3));outline:none}',
-      '.board-detail-drawer .board-detail{flex:1;min-height:0}',
       '.board-detail{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto;padding:6px 8px;gap:6px}',
       '.board-detail-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
       '.board-detail-author,.board-detail-date{color:var(--dsw-alias-label-tertiary)}',
@@ -22437,6 +22544,7 @@ window.__ModuleLoader__.load({
       '.board-wt-row{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;padding:7px 8px;min-width:0;border:1px solid transparent;border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1)}',
       '.board-wt-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
       '.board-wt-row-current{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));background:var(--dsw-alias-bg-layer-2)}',
+      '.board-wt-row-selected{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);border-color:var(--dsw-alias-brand-primary)}',
       '.board-wt-row-current:hover{background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2))}',
       '.board-wt-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}',
       '.board-wt-top{display:flex;align-items:center;gap:5px;min-width:0}',
