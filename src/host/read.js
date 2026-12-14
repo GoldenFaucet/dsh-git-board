@@ -1,4 +1,4 @@
-/** dsh-ide-git host: read-only methods (status, log, detail, diff, compare). */
+/** dsh-git-board host: read-only methods (status, log, detail, diff, compare). */
 
 import path from 'node:path'
 

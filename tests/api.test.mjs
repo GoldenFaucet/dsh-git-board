@@ -1,5 +1,5 @@
 /**
- * dsh-ide-git — API integration test.
+ * dsh-git-board — API integration test.
  *
  * Drives the real host-half route against a throwaway git repository created in
  * the OS temp dir: parses (porcelain -z / numstat -z / log record format),
@@ -25,7 +25,7 @@ function call(method, payload, headers, httpMethod = 'POST') {
   return new Promise((resolve, reject) => {
     const req = new EventEmitter()
     req.method = httpMethod
-    req.url = '/dsh-ide-git/api/' + method
+    req.url = '/dsh-git-board/api/' + method
     req.headers = Object.assign({ host: '127.0.0.1:3080', 'content-type': 'application/json' }, headers)
     req.destroy = () => {}
     const res = {
@@ -48,9 +48,9 @@ before(() => {
   }
   apply(ctx)
   assert.equal(route.kind, 'prefix')
-  assert.equal(route.path, '/dsh-ide-git/api')
+  assert.equal(route.path, '/dsh-git-board/api')
 
-  repo = mkdtempSync(join(tmpdir(), 'dsh-ide-git-api-'))
+  repo = mkdtempSync(join(tmpdir(), 'dsh-git-board-api-'))
   git('init', '-q', '-b', 'main')
   // Fixture isolation: Windows Git for Windows ships a system-level
   // core.autocrlf=true that rewrites LF to CRLF on every checkout/restore,
@@ -133,7 +133,7 @@ test('summary with stats: false defers the diffstats, stats delivers phase two (
 // Each changes fixture owns its index and line-ending policy. These tests run
 // sequentially so gitLog captures only the request under measurement.
 async function withChangesFixture(work, { unborn = false } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'dig-changes-'))
+  const root = mkdtempSync(join(tmpdir(), 'board-changes-'))
   const run = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
   try {
     run('init', '-q', '-b', 'main')
@@ -327,7 +327,7 @@ test('changes rejects invalid paths and preserves existing non-repository/spawn 
       assert.equal(result.status, 400, JSON.stringify(payload)); assert.equal(result.body.error.code, 'bad-request')
       assert.deepEqual(gitLog, [])
     }
-    const outside = mkdtempSync(join(tmpdir(), 'dig-changes-outside-'))
+    const outside = mkdtempSync(join(tmpdir(), 'board-changes-outside-'))
     try {
       for (const [payload, code, status, commands] of [
         [{ cwd: outside }, 'not-a-repo', 409, ['rev-parse --show-toplevel']],
@@ -368,8 +368,8 @@ test('changes preserves the executor timeout response instead of returning empty
     // Node runs the fixture's `status` script with the git flags as script args.
     // Advance only JS timers; exercise the real spawn/timeout/HTTP error path.
     writeFileSync(join(root, 'status'), 'setInterval(() => {}, 1000)\n')
-    const previous = process.env.DSH_IDE_GIT_BIN
-    process.env.DSH_IDE_GIT_BIN = process.execPath
+    const previous = process.env.DSH_GIT_BOARD_BIN
+    process.env.DSH_GIT_BOARD_BIN = process.execPath
     t.mock.timers.enable({ apis: ['setTimeout'] })
     try {
       gitLog.length = 0
@@ -383,8 +383,8 @@ test('changes preserves the executor timeout response instead of returning empty
       assert.deepEqual(gitLog.map((entry) => [entry.argv, entry.code]), [[changesStatusCommand, 'timeout']])
     } finally {
       t.mock.timers.reset()
-      if (previous === undefined) delete process.env.DSH_IDE_GIT_BIN
-      else process.env.DSH_IDE_GIT_BIN = previous
+      if (previous === undefined) delete process.env.DSH_GIT_BOARD_BIN
+      else process.env.DSH_GIT_BOARD_BIN = previous
     }
   })
 })
@@ -404,7 +404,7 @@ test('gitLogs records runs and clone validates its inputs (v0.15 more-menu)', as
   assert.equal(typeof last.at, 'string')
 
   // A local path is a valid clone source — fast, offline, and proves the happy path.
-  const target = join(tmpdir(), 'dig-clone-' + String(process.pid))
+  const target = join(tmpdir(), 'board-clone-' + String(process.pid))
   const cloned = await call('clone', { url: repo, dir: target })
   assert.equal(cloned.status, 200)
   assert.equal(cloned.body.ok, true)
@@ -438,7 +438,7 @@ test('branches reports upstream ahead/behind from %(upstream:track) without rev-
     '-c', 'user.email=check@example.com',
     ...args,
   ], { cwd, encoding: 'utf8' })
-  const root = mkdtempSync(join(tmpdir(), 'dsh-ide-git-track-'))
+  const root = mkdtempSync(join(tmpdir(), 'dsh-git-board-track-'))
   const origin = join(root, 'origin.git')
   const local = join(root, 'local')
   const peer = join(root, 'peer')
@@ -548,7 +548,7 @@ test('log widens to every branch + remote when asked (issue #25)', async () => {
 })
 
 test('merge modes keep --no-ff / --no-commit and can be aborted (issue #25)', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-ide-git-merge-'))
+  const root = mkdtempSync(join(tmpdir(), 'dsh-git-board-merge-'))
   const at = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' })
   try {
     at(root, 'init', '-q', '-b', 'main')
@@ -659,7 +659,7 @@ test('a non-ASCII file keeps its literal path in the patch header (issue #31)', 
 })
 
 test('diff renders a merge commit against its first parent (issue #32)', async () => {
-  const mergeRepo = mkdtempSync(join(tmpdir(), 'dsh-ide-git-merge-'))
+  const mergeRepo = mkdtempSync(join(tmpdir(), 'dsh-git-board-merge-'))
   const run = (...args) => execFileSync('git', args, { cwd: mergeRepo, encoding: 'utf8' })
   try {
     run('init', '-q', '-b', 'main')
@@ -897,7 +897,7 @@ test('fetch accepts a refspec and fast-forwards a NON-checked-out branch (v0.18.
   // A bare throwaway origin makes "pull a branch that is not HEAD" testable:
   // git pull would merge into HEAD, so the rail's batch pull uses
   // `fetch origin dev:dev` to fast-forward the local branch in place.
-  const originRoot = mkdtempSync(join(tmpdir(), 'dsh-ide-git-origin-'))
+  const originRoot = mkdtempSync(join(tmpdir(), 'dsh-git-board-origin-'))
   const originPath = join(originRoot, 'origin.git')
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main', originPath])
   execFileSync('git', ['remote', 'add', 'origin', originPath], { cwd: repo })
@@ -929,7 +929,7 @@ test('fetch accepts a refspec and fast-forwards a NON-checked-out branch (v0.18.
 })
 
 test('pull defaults to merge and names the push/pull failures users hit (v0.24.0)', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-ide-git-sync-'))
+  const root = mkdtempSync(join(tmpdir(), 'dsh-git-board-sync-'))
   const origin = join(root, 'origin.git')
   const local = join(root, 'local')
   const peer = join(root, 'peer')
@@ -1124,12 +1124,14 @@ test('discard really reverts staged, staged-new and conflicted rows', async () =
   // too (checkout -- alone leaves it staged), a staged addition has no HEAD blob
   // to check out, and an unmerged path rejects a plain checkout. Keep this on a
   // throwaway repo so the shared fixture's history stays untouched.
-  const other = mkdtempSync(join(tmpdir(), 'dsh-ide-git-discard-'))
+  const other = mkdtempSync(join(tmpdir(), 'dsh-git-board-discard-'))
   const ogit = (...args) => execFileSync('git', args, { cwd: other, encoding: 'utf8' })
   try {
     ogit('init', '-q', '-b', 'main')
     ogit('config', 'user.name', 'Check')
     ogit('config', 'user.email', 'check@example.com')
+    ogit('config', 'core.autocrlf', 'false')
+    ogit('config', 'core.eol', 'lf')
     writeFileSync(join(other, 'base.txt'), 'base\n')
     ogit('add', '-A')
     ogit('commit', '-q', '-m', 'base')
@@ -1173,12 +1175,14 @@ test('discard follows the source side of a staged rename', async () => {
   // the host must expand the row back to both sides. Case-only renames also
   // share one inode on a case-insensitive filesystem: bringing the source back
   // and then removing the destination would delete the restored file.
-  const other = mkdtempSync(join(tmpdir(), 'dsh-ide-git-rename-'))
+  const other = mkdtempSync(join(tmpdir(), 'dsh-git-board-rename-'))
   const ogit = (...args) => execFileSync('git', args, { cwd: other, encoding: 'utf8' })
   try {
     ogit('init', '-q', '-b', 'main')
     ogit('config', 'user.name', 'Check')
     ogit('config', 'user.email', 'check@example.com')
+    ogit('config', 'core.autocrlf', 'false')
+    ogit('config', 'core.eol', 'lf')
     writeFileSync(join(other, 'case.txt'), 'case\n')
     ogit('add', '-A')
     ogit('commit', '-q', '-m', 'base')
@@ -1227,7 +1231,7 @@ test('ignored files show up only when the panel asks for them', async () => {
 test('only ANOTHER working tree marks a branch as occupied', async () => {
   // `git worktree list` includes the checkout the repository lives in, so a naive
   // read flags the CURRENT branch as occupied by its own working tree.
-  const linked = join(tmpdir(), 'dsh-ide-git-wt-' + Date.now())
+  const linked = join(tmpdir(), 'dsh-git-board-wt-' + Date.now())
   git('worktree', 'add', '-q', '-b', 'wt-branch', linked)
   try {
     const data = await call('branches', { cwd: repo })
@@ -1235,7 +1239,7 @@ test('only ANOTHER working tree marks a branch as occupied', async () => {
     const other = data.body.data.local.find((entry) => entry.name === 'wt-branch')
     assert.ok(current !== undefined && other !== undefined, 'both branches are listed')
     assert.equal(current.worktree, null, 'the checkout the panel is looking at is not occupied')
-    assert.ok(other.worktree !== null && other.worktree.indexOf('dsh-ide-git-wt-') >= 0,
+    assert.ok(other.worktree !== null && other.worktree.indexOf('dsh-git-board-wt-') >= 0,
       'the linked checkout marks its own branch: ' + JSON.stringify(other.worktree))
   } finally {
     git('worktree', 'remove', '--force', linked)
@@ -1246,7 +1250,7 @@ test('only ANOTHER working tree marks a branch as occupied', async () => {
 
 
 test('worktrees: create on a new branch, attach an existing branch, reject bad input', async () => {
-  const baseDir = mkdtempSync(join(tmpdir(), 'dsh-ide-git-wt-add-'))
+  const baseDir = mkdtempSync(join(tmpdir(), 'dsh-git-board-wt-add-'))
   // The space is deliberate: git worktree list --porcelain -z must keep a
   // path with a space in one record, not split it across lines.
   const targetNew = join(baseDir, 'wt one')
@@ -1294,7 +1298,7 @@ test('worktrees: create on a new branch, attach an existing branch, reject bad i
 })
 
 test('worktrees: removal guards confirm, current/primary, locked and dirty trees', async () => {
-  const baseDir = mkdtempSync(join(tmpdir(), 'dsh-ide-git-wt-remove-'))
+  const baseDir = mkdtempSync(join(tmpdir(), 'dsh-git-board-wt-remove-'))
   const dirtyTree = join(baseDir, 'wt dirty')
   const lockedTree = join(baseDir, 'wt locked')
   const cleanup = () => {
@@ -1347,7 +1351,7 @@ test('worktrees: removal guards confirm, current/primary, locked and dirty trees
 })
 
 test('worktrees: prune forgets a directory deleted outside the panel', async () => {
-  const baseDir = mkdtempSync(join(tmpdir(), 'dsh-ide-git-wt-prune-'))
+  const baseDir = mkdtempSync(join(tmpdir(), 'dsh-git-board-wt-prune-'))
   const target = join(baseDir, 'wt gone')
   try {
     const created = await call('worktreeAdd', { cwd: repo, path: target, branch: 'wt/gone', createBranch: true })
@@ -1398,7 +1402,7 @@ async function withServices(llm, sessions, run) {
   const call = (method, payload) => new Promise((resolve, reject) => {
     const req = new EventEmitter()
     req.method = 'POST'
-    req.url = '/dsh-ide-git/api/' + method
+    req.url = '/dsh-git-board/api/' + method
     req.headers = { host: '127.0.0.1:3080', 'content-type': 'application/json' }
     req.destroy = () => {}
     const res = {
@@ -1479,8 +1483,8 @@ test('commit-message: the user prompt is appended as data and capped', async () 
    not-a-repo, which made the AI message the one action that could not work in a
    multi-repo workspace while the rest of the panel did. */
 test('commit-message: the picked repository travels as repoRoot in a multi-repo workspace', async () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'dsh-ide-git-ws-'))
-  const picked = mkdtempSync(join(tmpdir(), 'dsh-ide-git-picked-'))
+  const workspace = mkdtempSync(join(tmpdir(), 'dsh-git-board-ws-'))
+  const picked = mkdtempSync(join(tmpdir(), 'dsh-git-board-picked-'))
   try {
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: picked })
     execFileSync('git', ['config', 'core.autocrlf', 'false'], { cwd: picked })
@@ -1684,7 +1688,7 @@ test('commit-message: a host without llm/sessions answers no-host-service instea
   const response = await new Promise((resolve, reject) => {
     const req = new EventEmitter()
     req.method = 'POST'
-    req.url = '/dsh-ide-git/api/commit-message'
+    req.url = '/dsh-git-board/api/commit-message'
     req.headers = { host: '127.0.0.1:3080', 'content-type': 'application/json' }
     req.destroy = () => {}
     const res = { statusCode: 0, writeHead(status) { this.statusCode = status }, end(text) { try { resolve({ status: this.statusCode, body: JSON.parse(text) }) } catch (error) { reject(error) } } }
@@ -1759,7 +1763,7 @@ test('commit-message: four simultaneous clicks spend the model exactly once', as
 })
 
 test('commit-message: a lock file is not a describable change, and says so', async () => {
-  const lockRepo = mkdtempSync(join(tmpdir(), 'dsh-ide-git-lock-'))
+  const lockRepo = mkdtempSync(join(tmpdir(), 'dsh-git-board-lock-'))
   const lockGit = (...args) => execFileSync('git', args, { cwd: lockRepo, encoding: 'utf8' })
   lockGit('init', '-q', '-b', 'main')
   lockGit('config', 'user.email', 't@example.com')
@@ -1797,8 +1801,8 @@ test('repos reports the enclosing checkout when cwd is a subdirectory (issue #30
 })
 
 test('openRepo validates an absolute checkout and extraPaths appends one manual row (issue #29)', async () => {
-  const other = mkdtempSync(join(tmpdir(), 'dsh-ide-git-manual-'))
-  const plain = mkdtempSync(join(tmpdir(), 'dsh-ide-git-notrepo-'))
+  const other = mkdtempSync(join(tmpdir(), 'dsh-git-board-manual-'))
+  const plain = mkdtempSync(join(tmpdir(), 'dsh-git-board-notrepo-'))
   const run = (...args) => execFileSync('git', args, { cwd: other, encoding: 'utf8' })
   try {
     run('init', '-q', '-b', 'main')
@@ -1872,18 +1876,18 @@ test('REPOS_CACHE_TTL_MS stays the documented 15-second window', () => {
   assert.equal(REPOS_CACHE_TTL_MS, 15000)
 })
 
-test('concurrent cold scans share one walk instead of scanning the workspace twice (issue #33)', async () => {
+test('concurrent cold scans share one walk instead of scanning the workspace twice (issue #33)', { skip: process.platform === 'win32' ? 'POSIX shell fixture' : false }, async () => {
   /* A counting git: every invocation appends one byte to a tally file, so the
      assertion is about real child processes rather than an internal counter.
      The tiny sleep keeps a scan in flight long enough for the second caller to
      arrive while it runs — that overlap is exactly what the in-flight map is
      there for. */
-  const bin = join(tmpdir(), 'dsh-ide-git-count-' + String(process.pid) + '.sh')
-  const tally = join(tmpdir(), 'dsh-ide-git-tally-' + String(process.pid) + '.txt')
+  const bin = join(tmpdir(), 'dsh-git-board-count-' + String(process.pid) + '.sh')
+  const tally = join(tmpdir(), 'dsh-git-board-tally-' + String(process.pid) + '.txt')
   writeFileSync(bin, '#!/bin/sh\nprintf x >> "' + tally + '"\nsleep 0.03\nexec git "$@"\n')
   chmodSync(bin, 0o755)
   const calls = () => (existsSync(tally) ? readFileSync(tally, 'utf8').length : 0)
-  process.env.DSH_IDE_GIT_BIN = bin
+  process.env.DSH_GIT_BOARD_BIN = bin
   try {
     repoScanCache.delete(repo)
     if (existsSync(tally)) rmSync(tally)
@@ -1903,7 +1907,7 @@ test('concurrent cold scans share one walk instead of scanning the workspace twi
        in-flight map the overlapping case costs two. */
     assert.ok(calls() <= onePass, 'a concurrent scan reuses the running one instead of walking twice')
   } finally {
-    delete process.env.DSH_IDE_GIT_BIN
+    delete process.env.DSH_GIT_BOARD_BIN
     repoScanCache.delete(repo)
     if (existsSync(bin)) rmSync(bin)
     if (existsSync(tally)) rmSync(tally)

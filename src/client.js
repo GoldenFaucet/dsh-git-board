@@ -1,5 +1,5 @@
 /**
- * dsh-ide-git — client half (plain JavaScript, no build step).
+ * dsh-git-board — client half (plain JavaScript, no build step).
  *
  * Registers ONE dsh-better-sidebar tab: an IDE-style Git tool window.
  *
@@ -17,7 +17,7 @@
  * exactly like better-sidebar's own panels do.
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-ide-git',
+  id: 'dsh-git-board',
   factory: (require) => {
     const React = require('react')
     const E = React.createElement
@@ -51,18 +51,18 @@ window.__ModuleLoader__.load({
        shell with <base href="./">, so document.baseURI is the mount the page
        was loaded from — the origin root, or a prefix-stripping proxy's sub-path
        (issue #4). fetch() resolves this relative path against the document
-       base, so the panel's calls land on /dsh-ide-git/api at the origin root
-       and on <mount>/dsh-ide-git/api under a sub-path, both matching the route
+       base, so the panel's calls land on /dsh-git-board/api at the origin root
+       and on <mount>/dsh-git-board/api under a sub-path, both matching the route
        the host half registered at its upstream path. An origin-absolute base
        would escape the mount and 404 behind any strict proxy. */
-    const API_BASE = 'dsh-ide-git/api'
-    const TAB_ID = 'dsh-ide-git:panel'
+    const API_BASE = 'dsh-git-board/api'
+    const TAB_ID = 'dsh-git-board:panel'
     /* The bundle's package name: the key the Plugins page uses for a bundle's own
        page and its `plugins.bundle.config` slot. */
-    const SETTINGS_BUNDLE = 'dsh-ide-git'
+    const SETTINGS_BUNDLE = 'dsh-git-board'
     /* The namespace this plugin's dictionaries are published under in the DSH
        locale registry. */
-    const LOCALE_NS = 'dsh-ide-git'
+    const LOCALE_NS = 'dsh-git-board'
     const LANE_WIDTH = 14
     /* Hard cap on the drawn lane columns. Lanes beyond the cap collapse into
        the last column: without the cap a branchy repository pushed the graph
@@ -86,12 +86,12 @@ window.__ModuleLoader__.load({
        never answer at all: a wedged process or a dropped transport. Without it
        the panel waited forever with every spinner already settled. */
     const REQUEST_TIMEOUT_MS = 200000
-    const REPO_KEY = 'dsh-ide-git.repo.v1'
+    const REPO_KEY = 'dsh-git-board.repo.v1'
     /* Manually opened checkouts, per session: the host only scans the
        workspace tree, so these paths ride every `repos` request as
        `extraPaths`. Kept separate from REPO_KEY (the last pick) so clearing
        one never loses the other. */
-    const MANUAL_REPO_KEY = 'dsh-ide-git.manualRepos.v1'
+    const MANUAL_REPO_KEY = 'dsh-git-board.manualRepos.v1'
     const MANUAL_REPO_LIMIT = 8
     const COMPACT_MAX_WIDTH = 400
     /* Branch rows sit one step right of their SECTION header, and each namespace
@@ -105,8 +105,8 @@ window.__ModuleLoader__.load({
     /* ============================== i18n ============================== */
 
     const ZH = {
-      'title': 'Git',
-      'description': 'IDE 级 Git 面板:分支树 / 提交图谱 / 变更与提交',
+      'title': 'dsh-git-board',
+      'description': '仓库总览、分支图谱、变更提交与三方冲突解决',
       'repo.label': '仓库',
       'repo.workspace': '工作区',
       'repo.nested': '子仓库',
@@ -341,6 +341,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': '切换分支',
       'composer.detached': 'HEAD(游离)',
       'composer.changesHint': '未提交变更数',
+      'composer.changedUnit': ' 处改动',
       'composer.fileHint': '新增 {a} · 删除 {d} 个文件',
       'composer.linesHint': '+{ins} −{del} 行',
       'modelRoute.pick': '选择模型',
@@ -504,9 +505,73 @@ window.__ModuleLoader__.load({
       'prompt.newTag': '新标签名',
       'prompt.fromHead': '当前 HEAD',
       'error.dismiss': '关闭',
+      'cx.op.merge': '合并',
+      'cx.op.rebase': '变基',
+      'cx.op.cherry-pick': '拣选提交',
+      'cx.op.revert': '回退提交',
+      'cx.op.bisect': '二分查找',
+      'cx.op.other': 'Git 操作',
+      'cx.title': '解决冲突',
+      'cx.subtitle': '三方冲突解决 · {operation}',
+      'cx.close': '关闭冲突编辑器',
+      'cx.loading': '正在读取基准、当前与传入三个版本…',
+      'cx.loadFailed': '读取冲突文件失败',
+      'cx.retry': '重试',
+      'cx.base': '基准',
+      'cx.ours': '当前',
+      'cx.theirs': '传入',
+      'cx.baseHint': '共同祖先（base）',
+      'cx.oursHint': '当前分支 / ours 一侧',
+      'cx.theirsHint': '要合并进来的 theirs 一侧',
+      'cx.empty': '（空）',
+      'cx.mode.hunks': '逐块合并',
+      'cx.mode.manual': '手动编辑',
+      'cx.regionLabel': '冲突块 {n}',
+      'cx.unselected': '尚未选择',
+      'cx.acceptOurs': '采用当前',
+      'cx.acceptTheirs': '采用传入',
+      'cx.acceptBothOursFirst': '双方：当前 → 传入',
+      'cx.acceptBothTheirsFirst': '双方：传入 → 当前',
+      'cx.choice.ours': '已采用当前',
+      'cx.choice.theirs': '已采用传入',
+      'cx.choice.both-ot': '已保留双方（当前在前）',
+      'cx.choice.both-to': '已保留双方（传入在前）',
+      'cx.takeOurs': '整份采用当前',
+      'cx.takeTheirs': '整份采用传入',
+      'cx.takeOursDeleted': '采用当前一侧（删除文件）',
+      'cx.takeTheirsDeleted': '采用传入一侧（删除文件）',
+      'cx.pendingCount': '还有 {n} 个冲突块没有选定内容。',
+      'cx.ready': '所有冲突块都已选定，可以应用并暂存。',
+      'cx.applyStage': '应用并标记已解决',
+      'cx.saveManual': '保存并标记已解决',
+      'cx.manualMarkers': '文本里还留有冲突标记（<<<<<<<、======= 或 >>>>>>>），请先处理。',
+      'cx.manualHint': '可直接修改完整结果；保存后会写入文件并 git add。',
+      'cx.deleteModify': '这是修改/删除或双方删除冲突，不能逐行合并。整份采用其中一侧；被删除的一侧会把文件删除并标记解决。',
+      'cx.binary': '二进制文件不支持文本编辑，只能整份采用当前或传入版本。',
+      'cx.tooLarge': '文件较大，已停用逐块编辑器；可以整份采用当前或传入版本。',
+      'cx.unsupported': '这个冲突不支持逐块文本合并，请整份采用其中一侧。',
+      'cx.saving': '正在写入并暂存…',
+      'cx.opPending': '{operation} · 还有 {n} 个冲突文件',
+      'cx.opReady': '{operation} · 冲突已全部暂存，可以继续',
+      'cx.openConflicts': '处理冲突 ({n})',
+      'cx.abort': '中止操作',
+      'cx.abortTitle': '中止当前 Git 操作？',
+      'cx.abortText': '这会放弃本次冲突处理，把仓库恢复到合并或变基开始前的状态。',
+      'cx.continue': '继续{operation}',
+      'cx.continueDone': '{operation}已完成。',
+      'cx.abortDone': '已中止{operation}。',
+      'cx.pull.title': '选择拉取方式',
+      'cx.pull.target': '拉取 {target} 到当前分支',
+      'cx.pull.mode.merge': '合并',
+      'cx.pull.mode.rebase': '变基',
+      'cx.pull.mode.ff-only': '仅快进',
+      'cx.pull.hint.merge': 'git pull --no-rebase：创建合并提交，保留双方历史；遇到冲突会停下并进入冲突解决流程。',
+      'cx.pull.hint.rebase': 'git pull --rebase：把本地提交重放到远端之后，历史更线性；每个提交都可能需要解决冲突。',
+      'cx.pull.hint.ff-only': 'git pull --ff-only：只在可以快进时更新，本地与远端分叉时直接停止。',
+      'cx.pull.run': '开始拉取',
       'error.pushRejected': '推送被拒绝：远程分支上有你本地没有的提交。请先「同步」（拉取并推送），或拉取合并后再推送。',
       'error.pullDiverged': '本地和远程各有新提交，无法快进。请用「拉取」合并，或改用「拉取(变基)」。',
-      'error.pullConflict': '拉取时发生冲突：请在「变更」里解决冲突文件并提交，然后继续。',
+      'error.pullConflict': '拉取时发生冲突：点开「冲突」里的文件逐块解决，全部暂存后继续当前操作。',
       'error.pullDirty': '拉取会覆盖本地未提交的更改：请先提交或贮藏这些更改。',
       'status.loading': '正在读取...',
       'status.busy': '处理中...',
@@ -544,8 +609,8 @@ window.__ModuleLoader__.load({
     }
 
     const EN = {
-      'title': 'Git',
-      'description': 'IDE-grade Git panel: branch tree / commit graph / changes',
+      'title': 'dsh-git-board',
+      'description': 'Repository overview, commit graph, staging and three-way conflict resolution',
       'repo.label': 'Repository',
       'repo.workspace': 'workspace',
       'repo.nested': 'nested',
@@ -780,6 +845,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'Switch branch',
       'composer.detached': 'HEAD (detached)',
       'composer.changesHint': 'Uncommitted changes',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '{a} added · {d} deleted files',
       'composer.linesHint': '+{ins} −{del} lines',
       'modelRoute.pick': 'Pick a model',
@@ -943,9 +1009,73 @@ window.__ModuleLoader__.load({
       'prompt.newTag': 'New tag name',
       'prompt.fromHead': 'current HEAD',
       'error.dismiss': 'Dismiss',
+      'cx.op.merge': 'merge',
+      'cx.op.rebase': 'rebase',
+      'cx.op.cherry-pick': 'cherry-pick',
+      'cx.op.revert': 'revert',
+      'cx.op.bisect': 'bisect',
+      'cx.op.other': 'Git operation',
+      'cx.title': 'Resolve conflicts',
+      'cx.subtitle': 'Three-way resolution · {operation}',
+      'cx.close': 'Close conflict editor',
+      'cx.loading': 'Reading base, ours and theirs versions…',
+      'cx.loadFailed': 'Could not read the conflict',
+      'cx.retry': 'Retry',
+      'cx.base': 'Base',
+      'cx.ours': 'Ours',
+      'cx.theirs': 'Theirs',
+      'cx.baseHint': 'Common ancestor (base)',
+      'cx.oursHint': 'Current branch / ours side',
+      'cx.theirsHint': 'Incoming / theirs side',
+      'cx.empty': '(empty)',
+      'cx.mode.hunks': 'By hunk',
+      'cx.mode.manual': 'Manual edit',
+      'cx.regionLabel': 'Conflict {n}',
+      'cx.unselected': 'Not chosen',
+      'cx.acceptOurs': 'Accept ours',
+      'cx.acceptTheirs': 'Accept theirs',
+      'cx.acceptBothOursFirst': 'Both: ours → theirs',
+      'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+      'cx.choice.ours': 'Using ours',
+      'cx.choice.theirs': 'Using theirs',
+      'cx.choice.both-ot': 'Keeping both (ours first)',
+      'cx.choice.both-to': 'Keeping both (theirs first)',
+      'cx.takeOurs': 'Take entire ours',
+      'cx.takeTheirs': 'Take entire theirs',
+      'cx.takeOursDeleted': 'Take ours (delete file)',
+      'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+      'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+      'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+      'cx.applyStage': 'Apply and mark resolved',
+      'cx.saveManual': 'Save and mark resolved',
+      'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+      'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+      'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+      'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+      'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+      'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+      'cx.saving': 'Writing and staging…',
+      'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+      'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+      'cx.openConflicts': 'Resolve conflicts ({n})',
+      'cx.abort': 'Abort operation',
+      'cx.abortTitle': 'Abort the current Git operation?',
+      'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+      'cx.continue': 'Continue {operation}',
+      'cx.continueDone': '{operation} completed.',
+      'cx.abortDone': 'Aborted {operation}.',
+      'cx.pull.title': 'Choose pull strategy',
+      'cx.pull.target': 'Pull {target} into the current branch',
+      'cx.pull.mode.merge': 'Merge',
+      'cx.pull.mode.rebase': 'Rebase',
+      'cx.pull.mode.ff-only': 'Fast-forward only',
+      'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+      'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+      'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+      'cx.pull.run': 'Start pull',
       'error.pushRejected': 'Push rejected: the remote branch has commits you do not have. Sync (pull and push), or pull (merge) and push again.',
       'error.pullDiverged': 'Local and remote have both moved, so a fast-forward is impossible. Pull with merge, or use Pull (Rebase).',
-      'error.pullConflict': 'Pull stopped on conflicts: resolve the conflicted files under Changes, then commit.',
+      'error.pullConflict': 'Pull stopped on conflicts: open a file under Conflicts, resolve it, stage the result, then continue the operation.',
       'error.pullDirty': 'Pull would overwrite uncommitted local changes. Commit or stash them first.',
       'status.loading': 'Reading...',
       'status.busy': 'Working...',
@@ -991,6 +1121,70 @@ window.__ModuleLoader__.load({
     const LOCALES = {
       /* locale: zh-hk */
       'zh-hk': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'IDE 級 Git 面板:分支樹 / 提交圖譜 / 變更',
         'repo.label': '存放庫',
@@ -1227,6 +1421,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': '切換分支',
       'composer.detached': 'HEAD(游離)',
       'composer.changesHint': '未提交變更數',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '新增 {a} · 刪除 {d} 個檔案',
       'composer.linesHint': '+{ins} −{del} 行',
       'modelRoute.pick': '選擇模型',
@@ -1430,6 +1625,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: zh-tw */
       'zh-tw': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'IDE 級 Git 面板:分支樹 / 提交圖形 / 變更',
         'repo.label': '版本庫',
@@ -1666,6 +1925,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': '切換分支',
       'composer.detached': 'HEAD(分離)',
       'composer.changesHint': '未提交變更數',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '新增 {a} · 刪除 {d} 個檔案',
       'composer.linesHint': '+{ins} −{del} 行',
       'modelRoute.pick': '選擇模型',
@@ -1869,6 +2129,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: zh-mo */
       'zh-mo': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'IDE 級 Git 面板:分支樹 / 提交圖譜 / 變更',
         'repo.label': '存放庫',
@@ -2105,6 +2429,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': '切換分支',
       'composer.detached': 'HEAD(游離)',
       'composer.changesHint': '未提交變更數',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '新增 {a} · 刪除 {d} 個檔案',
       'composer.linesHint': '+{ins} −{del} 行',
       'modelRoute.pick': '選擇模型',
@@ -2308,6 +2633,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: ja */
       'ja': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'IDE 級の Git パネル:ブランチツリー / コミットグラフ / 変更',
         'repo.label': 'リポジトリ',
@@ -2544,6 +2933,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'ブランチを切り替え',
       'composer.detached': 'HEAD(切断)',
       'composer.changesHint': '未コミットの変更数',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '追加 {a} · 削除 {d} ファイル',
       'composer.linesHint': '+{ins} −{del} 行',
       'modelRoute.pick': 'モデルを選択',
@@ -2747,6 +3137,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: ko */
       'ko': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'IDE 급 Git 패널: 브랜치 트리 / 커밋 그래프 / 변경',
         'repo.label': '저장소',
@@ -2983,6 +3437,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': '브랜치 전환',
       'composer.detached': 'HEAD(분리됨)',
       'composer.changesHint': '커밋되지 않은 변경 수',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '추가 {a} · 삭제 {d}개 파일',
       'composer.linesHint': '+{ins} −{del}줄',
       'modelRoute.pick': '모델 선택',
@@ -3186,6 +3641,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: de */
       'de': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'Git-Panel auf IDE-Niveau: Branch-Baum / Commit-Graph / Änderungen',
         'repo.label': 'Repository',
@@ -3422,6 +3941,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'Zweig wechseln',
       'composer.detached': 'HEAD (detached)',
       'composer.changesHint': 'Uncommittete Änderungen',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '{a} hinzugefügt · {d} gelöscht',
       'composer.linesHint': '+{ins} −{del} Zeilen',
       'modelRoute.pick': 'Modell wählen',
@@ -3625,6 +4145,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: fr */
       'fr': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'Panneau Git de niveau IDE : arbre des branches / graphe des commits / modifications',
         'repo.label': 'Dépôt',
@@ -3861,6 +4445,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'Changer de branche',
       'composer.detached': 'HEAD (détaché)',
       'composer.changesHint': 'Modifications non commitées',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '{a} ajoutés · {d} supprimés',
       'composer.linesHint': '+{ins} −{del} lignes',
       'modelRoute.pick': 'Choisir un modèle',
@@ -4064,6 +4649,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: ru */
       'ru': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'Панель Git уровня IDE: дерево веток / граф коммитов / изменения',
         'repo.label': 'Репозиторий',
@@ -4300,6 +4949,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'Сменить ветку',
       'composer.detached': 'HEAD (отделён)',
       'composer.changesHint': 'Незакоммиченные изменения',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': 'добавлено: {a} · удалено: {d}',
       'composer.linesHint': '+{ins} −{del} строк',
       'modelRoute.pick': 'Выбрать модель',
@@ -4503,6 +5153,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: pt */
       'pt': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'Painel Git de nível IDE: árvore de branches / grafo de commits / alterações',
         'repo.label': 'Repositório',
@@ -4739,6 +5453,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'Trocar branch',
       'composer.detached': 'HEAD (destacado)',
       'composer.changesHint': 'Alterações não commitadas',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '{a} adicionados · {d} removidos',
       'composer.linesHint': '+{ins} −{del} linhas',
       'modelRoute.pick': 'Escolher modelo',
@@ -4942,6 +5657,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: it */
       'it': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'Pannello Git di livello IDE: albero dei branch / grafo dei commit / modifiche',
         'repo.label': 'Repository',
@@ -5178,6 +5957,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'Cambia ramo',
       'composer.detached': 'HEAD (staccato)',
       'composer.changesHint': 'Modifiche non ancora committate',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '{a} aggiunti · {d} eliminati',
       'composer.linesHint': '+{ins} −{del} righe',
       'modelRoute.pick': 'Scegli modello',
@@ -5381,6 +6161,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: nl */
       'nl': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'Git-paneel op IDE-niveau: branchboom / commit-graaf / wijzigingen',
         'repo.label': 'Repository',
@@ -5617,6 +6461,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'Branch wisselen',
       'composer.detached': 'HEAD (los)',
       'composer.changesHint': 'Ongecommitte wijzigingen',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '{a} toegevoegd · {d} verwijderd',
       'composer.linesHint': '+{ins} −{del} regels',
       'modelRoute.pick': 'Kies een model',
@@ -5820,6 +6665,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: pl */
       'pl': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'Panel Git na poziomie IDE: drzewo gałęzi / graf commitów / zmiany',
         'repo.label': 'Repozytorium',
@@ -6056,6 +6965,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'Przełącz gałąź',
       'composer.detached': 'HEAD (odłączony)',
       'composer.changesHint': 'Niezatwierdzone zmiany',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': 'dodane: {a} · usunięte: {d}',
       'composer.linesHint': '+{ins} −{del} linii',
       'modelRoute.pick': 'Wybierz model',
@@ -6259,6 +7169,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: sv */
       'sv': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'Git-panel i IDE-klass: grensträd / commit-graf / ändringar',
         'repo.label': 'Arkiv',
@@ -6495,6 +7469,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'Byt gren',
       'composer.detached': 'HEAD (frånkopplad)',
       'composer.changesHint': 'Ocommittade ändringar',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '{a} tillagda · {d} borttagna',
       'composer.linesHint': '+{ins} −{del} rader',
       'modelRoute.pick': 'Välj modell',
@@ -6698,6 +7673,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: tr */
       'tr': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'IDE düzeyinde Git paneli: dal ağacı / commit grafiği / değişiklikler',
         'repo.label': 'Depo',
@@ -6934,6 +7973,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'Dal değiştir',
       'composer.detached': 'HEAD (ayrık)',
       'composer.changesHint': 'Commitlenmemiş değişiklikler',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '{a} eklendi · {d} silindi',
       'composer.linesHint': '+{ins} −{del} satır',
       'modelRoute.pick': 'Model seç',
@@ -7137,6 +8177,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: id */
       'id': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'Panel Git kelas IDE: pohon branch / grafik commit / perubahan',
         'repo.label': 'Repositori',
@@ -7373,6 +8477,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'Ganti cabang',
       'composer.detached': 'HEAD (lepas)',
       'composer.changesHint': 'Perubahan yang belum di-commit',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '{a} ditambahkan · {d} dihapus',
       'composer.linesHint': '+{ins} −{del} baris',
       'modelRoute.pick': 'Pilih model',
@@ -7576,6 +8681,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: vi */
       'vi': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'Bảng Git chuẩn IDE: cây nhánh / đồ thị commit / thay đổi',
         'repo.label': 'Kho',
@@ -7812,6 +8981,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'Chuyển nhánh',
       'composer.detached': 'HEAD (tách rời)',
       'composer.changesHint': 'Thay đổi chưa commit',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': 'thêm {a} · xóa {d} tệp',
       'composer.linesHint': '+{ins} −{del} dòng',
       'modelRoute.pick': 'Chọn mô hình',
@@ -8015,6 +9185,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: ar */
       'ar': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'لوحة Git بمستوى IDE: شجرة الفروع / رسم الالتزامات / التغييرات',
         'repo.label': 'المستودع',
@@ -8251,6 +9485,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'تبديل الفرع',
       'composer.detached': 'HEAD (منفصل)',
       'composer.changesHint': 'تغييرات غير ملتزَم بها',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': 'مضاف {a} · محذوف {d}',
       'composer.linesHint': '+{ins} −{del} أسطر',
       'modelRoute.pick': 'اختر نموذجًا',
@@ -8454,6 +9689,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: hi */
       'hi': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'IDE स्तर का Git पैनल: शाखा वृक्ष / कमिट ग्राफ़ / परिवर्तन',
         'repo.label': 'रिपॉज़िटरी',
@@ -8690,6 +9989,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'शाखा बदलें',
       'composer.detached': 'HEAD (पृथक)',
       'composer.changesHint': 'बिना कमिट बदलाव',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': '{a} जोड़ी गईं · {d} हटाई गईं',
       'composer.linesHint': '+{ins} −{del} पंक्तियाँ',
       'modelRoute.pick': 'मॉडल चुनें',
@@ -8893,6 +10193,70 @@ window.__ModuleLoader__.load({
       },
       /* locale: th */
       'th': {
+        'cx.op.merge': 'merge',
+        'cx.op.rebase': 'rebase',
+        'cx.op.cherry-pick': 'cherry-pick',
+        'cx.op.revert': 'revert',
+        'cx.op.bisect': 'bisect',
+        'cx.op.other': 'Git operation',
+        'cx.title': 'Resolve conflicts',
+        'cx.subtitle': 'Three-way resolution · {operation}',
+        'cx.close': 'Close conflict editor',
+        'cx.loading': 'Reading base, ours and theirs versions…',
+        'cx.loadFailed': 'Could not read the conflict',
+        'cx.retry': 'Retry',
+        'cx.base': 'Base',
+        'cx.ours': 'Ours',
+        'cx.theirs': 'Theirs',
+        'cx.baseHint': 'Common ancestor (base)',
+        'cx.oursHint': 'Current branch / ours side',
+        'cx.theirsHint': 'Incoming / theirs side',
+        'cx.empty': '(empty)',
+        'cx.mode.hunks': 'By hunk',
+        'cx.mode.manual': 'Manual edit',
+        'cx.regionLabel': 'Conflict {n}',
+        'cx.unselected': 'Not chosen',
+        'cx.acceptOurs': 'Accept ours',
+        'cx.acceptTheirs': 'Accept theirs',
+        'cx.acceptBothOursFirst': 'Both: ours → theirs',
+        'cx.acceptBothTheirsFirst': 'Both: theirs → ours',
+        'cx.choice.ours': 'Using ours',
+        'cx.choice.theirs': 'Using theirs',
+        'cx.choice.both-ot': 'Keeping both (ours first)',
+        'cx.choice.both-to': 'Keeping both (theirs first)',
+        'cx.takeOurs': 'Take entire ours',
+        'cx.takeTheirs': 'Take entire theirs',
+        'cx.takeOursDeleted': 'Take ours (delete file)',
+        'cx.takeTheirsDeleted': 'Take theirs (delete file)',
+        'cx.pendingCount': '{n} conflict block(s) still have no choice.',
+        'cx.ready': 'Every conflict block has a choice. Ready to apply and stage.',
+        'cx.applyStage': 'Apply and mark resolved',
+        'cx.saveManual': 'Save and mark resolved',
+        'cx.manualMarkers': 'Conflict markers (<<<<<<<, ======= or >>>>>>>) are still present. Remove them first.',
+        'cx.manualHint': 'Edit the complete result directly; saving writes the file and runs git add.',
+        'cx.deleteModify': 'This is a modify/delete or both-delete conflict, so it cannot be merged line by line. Taking a deleted side removes the file and marks it resolved.',
+        'cx.binary': 'Binary files cannot be edited as text. Take the whole ours or theirs version instead.',
+        'cx.tooLarge': 'This file is too large for the hunk editor. Take the whole ours or theirs version instead.',
+        'cx.unsupported': 'This conflict cannot be text-merged here. Take one whole side instead.',
+        'cx.saving': 'Writing and staging…',
+        'cx.opPending': '{operation} · {n} conflicted file(s) remaining',
+        'cx.opReady': '{operation} · all conflicts staged, ready to continue',
+        'cx.openConflicts': 'Resolve conflicts ({n})',
+        'cx.abort': 'Abort operation',
+        'cx.abortTitle': 'Abort the current Git operation?',
+        'cx.abortText': 'This discards the current conflict resolution and restores the pre-merge or pre-rebase state.',
+        'cx.continue': 'Continue {operation}',
+        'cx.continueDone': '{operation} completed.',
+        'cx.abortDone': 'Aborted {operation}.',
+        'cx.pull.title': 'Choose pull strategy',
+        'cx.pull.target': 'Pull {target} into the current branch',
+        'cx.pull.mode.merge': 'Merge',
+        'cx.pull.mode.rebase': 'Rebase',
+        'cx.pull.mode.ff-only': 'Fast-forward only',
+        'cx.pull.hint.merge': 'git pull --no-rebase: creates a merge commit and preserves both histories. Conflicts pause the pull for the resolver.',
+        'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
+        'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
+        'cx.pull.run': 'Start pull',
         'title': 'Git',
         'description': 'แผง Git ระดับ IDE: ทรีแบรนช์ / กราฟคอมมิต / การเปลี่ยนแปลง',
         'repo.label': 'รีโพซิทอรี',
@@ -9129,6 +10493,7 @@ window.__ModuleLoader__.load({
       'composer.branchHint': 'สลับแบรนช์',
       'composer.detached': 'HEAD (แยกขาด)',
       'composer.changesHint': 'การเปลี่ยนแปลงที่ยังไม่คอมมิต',
+      'composer.changedUnit': ' changed',
       'composer.fileHint': 'เพิ่ม {a} · ลบ {d} ไฟล์',
       'composer.linesHint': '+{ins} −{del} บรรทัด',
       'modelRoute.pick': 'เลือกโมเดล',
@@ -9611,7 +10976,7 @@ window.__ModuleLoader__.load({
        mode, quota errors and corrupted payloads degrade to "no seed", never to
        an error — and never to a rollback of live state (seeding still only
        fills cold state, see the panel side below). */
-    const PAINT_KEY = 'dsh-ide-git.paint.v1'
+    const PAINT_KEY = 'dsh-git-board.paint.v1'
     let paintHydrated = false
 
     function hydratePaint() {
@@ -9890,7 +11255,7 @@ window.__ModuleLoader__.load({
        snapped back to defaults and folders re-folded. One localStorage home,
        GLOBAL by design: which sections you keep folded is a habit, not a
        property of the repository. ---- */
-    const TREE_KEY = 'dsh-ide-git.tree.v1'
+    const TREE_KEY = 'dsh-git-board.tree.v1'
 
     function readTreeState() {
       try {
@@ -9909,7 +11274,7 @@ window.__ModuleLoader__.load({
     /* ---- cross-repo overview (issue #37): which face the panel opens in.
        GLOBAL like the tree state — a person working across repositories wants
        every panel to open the same way. Default stays the single repository. ---- */
-    const VIEW_MODE_KEY = 'dsh-ide-git.view.v1'
+    const VIEW_MODE_KEY = 'dsh-git-board.view.v1'
 
     function readViewMode() {
       try {
@@ -10024,7 +11389,7 @@ window.__ModuleLoader__.load({
       } catch (error) { void error }
     }
 
-    const FAV_KEY = 'dsh-ide-git.favorites.v1'
+    const FAV_KEY = 'dsh-git-board.favorites.v1'
 
     function readFavorites(repoPath) {
       try {
@@ -10051,7 +11416,7 @@ window.__ModuleLoader__.load({
       return next
     }
 
-    const RAIL_KEY = 'dsh-ide-git.rail.v1'
+    const RAIL_KEY = 'dsh-git-board.rail.v1'
 
     /* The action rail is user-composed. RAIL_SPECS is the canonical set AND the
        default order; a stored config only holds a permutation plus the ids the
@@ -10118,11 +11483,11 @@ window.__ModuleLoader__.load({
        localStorage home is only read once by migrateRailConfig() below; nothing
        writes it any more.
        --------------------------------------------------------------------- */
-    const RAIL_NS = 'ide-git'
+    const RAIL_NS = 'git-board'
     /* One write window for the settings card: a burst of switches becomes one
        atomic mutation instead of a stream the Host can lose. */
     const FLUSH_MS = 250
-    const RAIL_MIGRATED_KEY = 'dsh-ide-git.rail.v1.migrated'
+    const RAIL_MIGRATED_KEY = 'dsh-git-board.rail.v1.migrated'
     let railForm = null
     let railMigrating = false
     const railWatchers = new Set()
@@ -10239,8 +11604,8 @@ window.__ModuleLoader__.load({
         const written = active.set(field, value)
         if (written !== undefined && written !== null && typeof written.then === 'function') {
           void written.then((accepted) => {
-            if (accepted === false) console.warn('[dsh-ide-git] rail setting "' + field + '" was refused by the host')
-          }, (error) => { console.warn('[dsh-ide-git] rail setting write failed: ' + String(error && error.message ? error.message : error)) })
+            if (accepted === false) console.warn('[dsh-git-board] rail setting "' + field + '" was refused by the host')
+          }, (error) => { console.warn('[dsh-git-board] rail setting write failed: ' + String(error && error.message ? error.message : error)) })
         }
       }
       // Only the fields that actually changed: one write, not sixteen.
@@ -10282,7 +11647,7 @@ window.__ModuleLoader__.load({
         const settled = Promise.resolve(active.mutate(ops)).then(
           (accepted) => accepted !== false,
           (error) => {
-            console.warn('[dsh-ide-git] rail setting write failed: ' + String(error && error.message ? error.message : error))
+            console.warn('[dsh-git-board] rail setting write failed: ' + String(error && error.message ? error.message : error))
             return false
           },
         )
@@ -10336,14 +11701,14 @@ window.__ModuleLoader__.load({
         const outcome = writeRailFields(ops, form)
         if (outcome.sent !== true) {
           railMigrating = false
-          console.warn('[dsh-ide-git] legacy rail migration was refused (' + String(outcome.reason) + '); it stays unmarked and is retried')
+          console.warn('[dsh-git-board] legacy rail migration was refused (' + String(outcome.reason) + '); it stays unmarked and is retried')
           return
         }
         if (outcome.settled === undefined) { done(); return }
         void outcome.settled.then((acceptedWrite) => {
           if (acceptedWrite === true) { done(); return }
           railMigrating = false
-          console.warn('[dsh-ide-git] legacy rail migration was not accepted; it stays unmarked and is retried')
+          console.warn('[dsh-git-board] legacy rail migration was not accepted; it stays unmarked and is retried')
         })
       } catch (error) { void error }
     }
@@ -10371,7 +11736,13 @@ window.__ModuleLoader__.load({
        panel in the other. The bucket is therefore `chrome:wide|tall`, and what
        is stored is a RATIO of the measured container: resizing the dock or the
        window rescales the panes instead of breaking the layout. */
-    const PANES_KEY = 'dsh-ide-git.panes.v1'
+    const PANES_KEY = 'dsh-git-board.panes.v1'
+    /* Layout revision for the stacked (narrow/tall) panes only. The default
+       tree/changes split there became lighter in the desktop-client-inspired
+       refresh; existing installations receive that split once while their
+       custom column widths and tree-fold choice stay untouched. */
+    const PANES_LAYOUT_KEY = 'dsh-git-board.panes.layout'
+    const PANES_LAYOUT_REV = '2026-12-stacked'
     /* Every chrome can now move all three panes (the detail diff window used to
        be a fixed max-height:55% in the columns chrome — user report: it could
        not be resized). The DIFF pane is special: it is carved out of the middle
@@ -10403,18 +11774,22 @@ window.__ModuleLoader__.load({
       'compact:tree': { min: 100, max: 420 },
       'compact:changes': { min: 120, max: 460 },
     }
-    /* Today's fixed sizes stay the default — and stay in the stylesheet: a pane
-       the user never dragged keeps exactly the look it had before, while a
-       dragged one is remembered as a ratio. The diff's 0.55 IS the stylesheet's
-       max-height:55%, so an undragged window renders identically to before. */
+    /* Defaults are mirrored in the stylesheet so an undragged pane needs no
+       inline override: the column sizes are unchanged, the diff's 0.55 IS the
+       stylesheet's max-height:55%, and the stacked chromes below match their
+       tree/changes max-height pins. A dragged pane is stored as a ratio. */
     const PANE_DEFAULTS = {
       'columns:tree': { px: 200 },
       'columns:changes': { px: 290 },
       'columns:diff': { ratio: 0.55 },
-      'stack:tree': { ratio: 0.36 },
-      'stack:changes': { ratio: 0.46 },
-      'compact:tree': { ratio: 0.42 },
-      'compact:changes': { ratio: 0.46 },
+      /* Narrow/tall seats read changes and history first, like GitHub
+         Desktop and VS Code: the branch tree is a secondary navigator, so
+         its fresh default stays compact instead of pushing history below
+         the fold. Dragged sizes remain stored per bucket as before. */
+      'stack:tree': { ratio: 0.20 },
+      'stack:changes': { ratio: 0.36 },
+      'compact:tree': { ratio: 0.22 },
+      'compact:changes': { ratio: 0.36 },
     }
     const PANE_MAIN_MIN_W = 240
     const PANE_MAIN_MIN_H = 150
@@ -10578,7 +11953,18 @@ window.__ModuleLoader__.load({
       try {
         const raw = window.localStorage.getItem(PANES_KEY)
         if (raw === null || raw === '') return normalizePanes(null)
-        return normalizePanes(JSON.parse(raw))
+        const config = normalizePanes(JSON.parse(raw))
+        if (window.localStorage.getItem(PANES_LAYOUT_KEY) !== PANES_LAYOUT_REV) {
+          const panes = {}
+          for (const bucket of Object.keys(config.panes)) {
+            if (bucket.indexOf('stack:') !== 0 && bucket.indexOf('compact:') !== 0) panes[bucket] = config.panes[bucket]
+          }
+          const next = normalizePanes({ treeOpen: config.treeOpen, panes: panes })
+          writePanes(next)
+          window.localStorage.setItem(PANES_LAYOUT_KEY, PANES_LAYOUT_REV)
+          return next
+        }
+        return config
       } catch (error) { void error }
       return normalizePanes(null)
     }
@@ -10899,7 +12285,7 @@ window.__ModuleLoader__.load({
       children.push(isHead
         ? E('circle', { key: 'dot', 'data-lane': String(row.lane), cx: x(row.lane), cy: middle, r: 3.8, fill: 'none', stroke: color(row.lane), strokeWidth: 2 })
         : E('circle', { key: 'dot', 'data-lane': String(row.lane), cx: x(row.lane), cy: middle, r: 3.6, fill: color(row.lane) }))
-      return E('svg', { className: 'dig-graph', width: width, height: height, viewBox: '0 0 ' + width + ' ' + height }, children)
+      return E('svg', { className: 'board-graph', width: width, height: height, viewBox: '0 0 ' + width + ' ' + height }, children)
     }, (prev, next) => prev.row === next.row && prev.height === next.height)
 
     /* ============================== composer send ============================== */
@@ -11191,10 +12577,10 @@ window.__ModuleLoader__.load({
     /* ---------- DOM side of the diff-pane context menu (browser only) ----------
        SSR never calls these: they run inside the pane's onContextMenu, after
        the selection has been captured. A row under a selection endpoint is
-       either a review row (data-diff-line on .dig-lf-line / .dig-lf-splitLine
-       / .dig-lf-sideLine), a hand-drawn `.dig-diff-line`, or a host DiffBlock
+       either a review row (data-diff-line on .board-lf-line / .board-lf-splitLine
+       / .board-lf-sideLine), a hand-drawn `.board-diff-line`, or a host DiffBlock
        row (a div child of the body whose OWN parent carries `data-diff`). The
-       review path reads the printed .dig-lf-number cells; the host path gets
+       review path reads the printed .board-lf-number cells; the host path gets
        its KIND from the `::before` content the rows are painted with. Both
        rely on component attributes, not hashed CSS-module classes. */
 
@@ -11214,16 +12600,16 @@ window.__ModuleLoader__.load({
         : node.nodeType === 1 ? node
         : null
       for (let hop = 0; element !== null && element !== undefined && hop < 8; hop += 1) {
-        if (element.classList !== undefined && element.classList.contains('dig-diff-line') === true) {
+        if (element.classList !== undefined && element.classList.contains('board-diff-line') === true) {
           return { kind: 'drawn', row: element, body: element.parentElement }
         }
         /* The review renderer (LineDiff, used by BOTH the inline pane and the
            native preview since #22) stamps every row with data-diff-line and
-           carries the real line numbers in .dig-lf-number cells. */
+           carries the real line numbers in .board-lf-number cells. */
         if (element.hasAttribute !== undefined && element.hasAttribute('data-diff-line') === true
           && element.classList !== undefined
-          && (element.classList.contains('dig-lf-line') === true || element.classList.contains('dig-lf-splitLine') === true || element.classList.contains('dig-lf-sideLine') === true)) {
-          const body = element.closest === undefined ? null : element.closest('.dig-lf-body')
+          && (element.classList.contains('board-lf-line') === true || element.classList.contains('board-lf-splitLine') === true || element.classList.contains('board-lf-sideLine') === true)) {
+          const body = element.closest === undefined ? null : element.closest('.board-lf-body')
           if (body !== null) return { kind: 'review', row: element, body: body }
         }
         const parent = element.parentElement
@@ -11279,10 +12665,10 @@ window.__ModuleLoader__.load({
       }
       for (let index = Math.min(fromIndex, toIndex); index <= Math.max(fromIndex, toIndex); index += 1) {
         const row = rows[index]
-        const numbers = row.querySelectorAll('.dig-lf-number')
+        const numbers = row.querySelectorAll('.board-lf-number')
         let oldLine = null
         let newLine = null
-        if (row.classList.contains('dig-lf-sideLine') === true) {
+        if (row.classList.contains('board-lf-sideLine') === true) {
           const side = row.closest === undefined ? null : row.closest('[data-diff-side]')
           const value = read(numbers[0])
           if (side !== null && side.getAttribute('data-diff-side') === 'left') oldLine = value
@@ -11314,7 +12700,7 @@ window.__ModuleLoader__.load({
         span = reviewRowSpanOf(from.body, from.row, to.row)
       } else if (from.kind === 'drawn') {
         const rows = diffLines(patch)
-        const all = from.body === null || from.body === undefined ? [] : Array.prototype.slice.call(from.body.querySelectorAll('.dig-diff-line'))
+        const all = from.body === null || from.body === undefined ? [] : Array.prototype.slice.call(from.body.querySelectorAll('.board-diff-line'))
         const fromIndex = all.indexOf(from.row)
         const toIndex = all.indexOf(to.row)
         if (fromIndex >= 0 && toIndex >= 0) span = rowSpanOfRows(rows, Math.min(fromIndex, toIndex), Math.max(fromIndex, toIndex))
@@ -11584,7 +12970,7 @@ window.__ModuleLoader__.load({
 
     /* split/wrap preferences are habits, not tab state — one localStorage
        home, the same policy as the tree folds. */
-    const LINEDIFF_KEY = 'dsh-ide-git.linediff.v1'
+    const LINEDIFF_KEY = 'dsh-git-board.linediff.v1'
     function readLineDiffPrefs() {
       try {
         const raw = window.localStorage.getItem(LINEDIFF_KEY)
@@ -11603,7 +12989,7 @@ window.__ModuleLoader__.load({
        state: one localStorage home read on mount, so moving between
        repositories or reopening the panel keeps the view the user chose
        instead of snapping back to flat (v0.21.2). */
-    const CHANGES_GROUP_KEY = 'dsh-ide-git.groupBy.v1'
+    const CHANGES_GROUP_KEY = 'dsh-git-board.groupBy.v1'
     function readChangesGroupBy() {
       try {
         return window.localStorage.getItem(CHANGES_GROUP_KEY) === 'dir' ? 'dir' : 'flat'
@@ -11624,7 +13010,7 @@ window.__ModuleLoader__.load({
     const SeedIcons = UIPrimitives !== null ? UIPrimitives : {}
 
     function DiffText(props) {
-      return E('span', { className: 'dig-lf-text', 'data-diff-code': props.spans === undefined ? undefined : '' },
+      return E('span', { className: 'board-lf-text', 'data-diff-code': props.spans === undefined ? undefined : '' },
         props.spans === undefined || props.spans === null || props.spans.length === 0
           ? (props.text === '' ? ' ' : props.text)
           : props.spans.map((span, at) => E('span', { key: at, style: span.style }, span.text)))
@@ -11634,10 +13020,10 @@ window.__ModuleLoader__.load({
     function UnifiedLine(props) {
       const row = props.row
       const spans = props.spans
-      return E('div', { className: 'dig-lf-line dig-lf-' + row.kind, 'data-diff-line': row.kind },
-        E('span', { className: 'dig-lf-number' }, row.old === undefined ? '' : String(row.old)),
-        E('span', { className: 'dig-lf-number' }, row.new === undefined ? '' : String(row.new)),
-        E('span', { className: 'dig-lf-sign' }, row.kind === 'add' ? '+' : row.kind === 'del' ? '\u2212' : ' '),
+      return E('div', { className: 'board-lf-line board-lf-' + row.kind, 'data-diff-line': row.kind },
+        E('span', { className: 'board-lf-number' }, row.old === undefined ? '' : String(row.old)),
+        E('span', { className: 'board-lf-number' }, row.new === undefined ? '' : String(row.new)),
+        E('span', { className: 'board-lf-sign' }, row.kind === 'add' ? '+' : row.kind === 'del' ? '\u2212' : ' '),
         /* The guards are load-bearing (FileDiff.tsx uses `highlighted?.new?.get`):
            highlightLines returns undefined for unknown or not-yet-loaded
            grammars, so the first frame (and every plain-text file) renders
@@ -11654,12 +13040,12 @@ window.__ModuleLoader__.load({
       const row = props.row
       const spans = props.spans
       const kind = row.left !== undefined && row.left.kind === 'del' ? 'del' : row.right !== undefined && row.right.kind === 'add' ? 'add' : 'context'
-      return E('div', { className: 'dig-lf-splitLine', 'data-diff-line': kind },
-        E('span', { className: 'dig-lf-cell ' + (row.left === undefined ? 'dig-lf-empty' : 'dig-lf-' + row.left.kind) },
-          E('span', { className: 'dig-lf-number' }, row.left === undefined ? '' : String(row.left.no)),
+      return E('div', { className: 'board-lf-splitLine', 'data-diff-line': kind },
+        E('span', { className: 'board-lf-cell ' + (row.left === undefined ? 'board-lf-empty' : 'board-lf-' + row.left.kind) },
+          E('span', { className: 'board-lf-number' }, row.left === undefined ? '' : String(row.left.no)),
           E(DiffText, { text: row.left === undefined ? '' : row.left.text, spans: row.left === undefined || spans.old === undefined ? undefined : spans.old.get(row.left.no) })),
-        E('span', { className: 'dig-lf-cell ' + (row.right === undefined ? 'dig-lf-empty' : 'dig-lf-' + row.right.kind) },
-          E('span', { className: 'dig-lf-number' }, row.right === undefined ? '' : String(row.right.no)),
+        E('span', { className: 'board-lf-cell ' + (row.right === undefined ? 'board-lf-empty' : 'board-lf-' + row.right.kind) },
+          E('span', { className: 'board-lf-number' }, row.right === undefined ? '' : String(row.right.no)),
           E(DiffText, { text: row.right === undefined ? '' : row.right.text, spans: row.right === undefined || spans.new === undefined ? undefined : spans.new.get(row.right.no) })))
     }
 
@@ -11685,23 +13071,23 @@ window.__ModuleLoader__.load({
           offsets.current[side === 'left' ? 'right' : 'left'][key] = other[axis]
         }
       }
-      return E('div', { className: 'dig-lf-columns' },
+      return E('div', { className: 'board-lf-columns' },
         ['left', 'right'].map((side) => E('div', {
           key: side,
-          className: 'dig-lf-column',
+          className: 'board-lf-column',
           'data-diff-side': side,
           ref: side === 'left' ? leftRef : rightRef,
           onScroll: follow(side),
-        }, paired.map((hunk, position) => E('section', { key: position, className: 'dig-lf-hunk' },
-          E('div', { className: 'dig-lf-hunkHeader', 'data-diff-hunk-header': '' }, hunk.header),
+        }, paired.map((hunk, position) => E('section', { key: position, className: 'board-lf-hunk' },
+          E('div', { className: 'board-lf-hunkHeader', 'data-diff-hunk-header': '' }, hunk.header),
           hunk.rows.map((row, at) => {
             const cell = row[side]
             const spans = cell === undefined ? undefined : highlights[position][side === 'left' ? 'old' : 'new']
             return E('div', {
               key: at,
-              className: 'dig-lf-sideLine ' + (cell === undefined ? 'dig-lf-empty' : 'dig-lf-' + cell.kind),
+              className: 'board-lf-sideLine ' + (cell === undefined ? 'board-lf-empty' : 'board-lf-' + cell.kind),
             },
-              E('span', { className: 'dig-lf-number' }, cell === undefined ? '' : String(cell.no)),
+              E('span', { className: 'board-lf-number' }, cell === undefined ? '' : String(cell.no)),
               E(DiffText, { text: cell === undefined ? '' : cell.text, spans: cell === undefined || spans === undefined ? undefined : spans.get(cell.no) }))
           }))))))
     }
@@ -11711,7 +13097,7 @@ window.__ModuleLoader__.load({
     function LineDiffTool(props) {
       const inner = E('button', {
         type: 'button',
-        className: 'dig-lf-tool',
+        className: 'board-lf-tool',
         'aria-pressed': props.pressed,
         'aria-label': props.label,
         'data-review-tool': props.tool,
@@ -11742,10 +13128,10 @@ window.__ModuleLoader__.load({
         return { failed: true }
       }
       componentDidCatch(error) {
-        try { console.error('[dsh-ide-git] preview render failed:', error) } catch (_) { /* diagnostics must never rethrow */ }
+        try { console.error('[dsh-git-board] preview render failed:', error) } catch (_) { /* diagnostics must never rethrow */ }
       }
       render() {
-        if (this.state.failed === true) return E('div', { className: 'dig-preview-boundary' }, this.props.message)
+        if (this.state.failed === true) return E('div', { className: 'board-preview-boundary' }, this.props.message)
         return this.props.children
       }
     }
@@ -11782,17 +13168,17 @@ window.__ModuleLoader__.load({
       const oneSided = hasAdditions !== hasDeletions
       const split = prefs.split === true && oneSided !== true
       const wrap = prefs.wrap === true
-      if (props.loading === true) return E('div', { className: 'dig-lf-root' }, E('p', { className: 'dig-lf-status', role: 'status' }, t('diff.loading')))
-      if (file === undefined) return E('div', { className: 'dig-lf-root' }, E('p', { className: 'dig-lf-status' }, t('diff.empty')))
+      if (props.loading === true) return E('div', { className: 'board-lf-root' }, E('p', { className: 'board-lf-status', role: 'status' }, t('diff.loading')))
+      if (file === undefined) return E('div', { className: 'board-lf-root' }, E('p', { className: 'board-lf-status' }, t('diff.empty')))
       /* header: selector + counts + tools (ReviewTab anatomy) */
       const counts = file.binary === true
-        ? E('span', { className: 'dig-lf-label' }, t('diff.binary'))
-        : E('span', { className: 'dig-lf-counts' },
-            E('span', { className: 'dig-lf-added' }, fill(t('lf.added'), { count: String(file.adds) })),
-            E('span', { className: 'dig-lf-deleted' }, fill(t('lf.deleted'), { count: String(file.dels) })))
+        ? E('span', { className: 'board-lf-label' }, t('diff.binary'))
+        : E('span', { className: 'board-lf-counts' },
+            E('span', { className: 'board-lf-added' }, fill(t('lf.added'), { count: String(file.adds) })),
+            E('span', { className: 'board-lf-deleted' }, fill(t('lf.deleted'), { count: String(file.dels) })))
       const selectorButton = E('button', {
         type: 'button',
-        className: 'dig-lf-selectorButton',
+        className: 'board-lf-selectorButton',
         'aria-haspopup': 'menu',
         'aria-expanded': menuOpen,
         'aria-label': t('lf.selectFile'),
@@ -11805,13 +13191,13 @@ window.__ModuleLoader__.load({
       const selector = files.length > 1
         ? (SeedMenu === null
             ? E('select', {
-                className: 'dig-lf-selectorFallback',
+                className: 'board-lf-selectorFallback',
                 value: String(index),
                 'aria-label': t('lf.selectFile'),
                 onChange: (event) => { setActive(Number(event.target.value)) },
               }, files.map((entry, at) => E('option', { key: at, value: String(at) }, entry.path + '  +' + String(entry.adds) + ' -' + String(entry.dels))))
             : E(SeedMenu, {
-                className: 'dig-lf-selector',
+                className: 'board-lf-selector',
                 open: menuOpen,
                 autoFocus: true,
                 portal: true,
@@ -11821,26 +13207,26 @@ window.__ModuleLoader__.load({
                 anchor: selectorButton,
                 items: files.map((entry, at) => ({
                   id: String(at),
-                  label: E('span', { className: 'dig-lf-item' },
-                    E('span', { className: 'dig-lf-itemPath' }, entry.path),
-                    E('span', { className: 'dig-lf-itemCounts' },
-                      E('span', { className: 'dig-lf-added' }, fill(t('lf.added'), { count: String(entry.adds) })),
-                      E('span', { className: 'dig-lf-deleted' }, fill(t('lf.deleted'), { count: String(entry.dels) })))),
+                  label: E('span', { className: 'board-lf-item' },
+                    E('span', { className: 'board-lf-itemPath' }, entry.path),
+                    E('span', { className: 'board-lf-itemCounts' },
+                      E('span', { className: 'board-lf-added' }, fill(t('lf.added'), { count: String(entry.adds) })),
+                      E('span', { className: 'board-lf-deleted' }, fill(t('lf.deleted'), { count: String(entry.dels) })))),
                 })),
                 selectedId: String(index),
                 onSelect: (id) => { setActive(Number(id)); setMenuOpen(false) },
               }))
-        : E('span', { className: 'dig-lf-selectorStatic', title: file.path },
+        : E('span', { className: 'board-lf-selectorStatic', title: file.path },
             SeedPathLabel === null ? file.path : E(SeedPathLabel, { path: file.path }))
-      return E('div', { className: 'dig-lf-root' },
-        E('div', { className: 'dig-lf-header' },
+      return E('div', { className: 'board-lf-root' },
+        E('div', { className: 'board-lf-header' },
           selector,
           counts,
-          E('span', { className: 'dig-lf-tools' },
+          E('span', { className: 'board-lf-tools' },
             E(LineDiffTool, {
               tool: 'split', pressed: split, label: t(split === true ? 'lf.unified' : 'lf.split'),
               onClick: () => { setPrefs((now) => Object.assign({}, now, { split: now.split !== true })) },
-            }, SeedIcons.IconCompareSplitOutlineRegular === undefined ? E(Icon, { name: 'split', size: 13 }) : E(SeedIcons.IconCompareSplitOutlineRegular, { className: 'dig-lf-compareIcon' })),
+            }, SeedIcons.IconCompareSplitOutlineRegular === undefined ? E(Icon, { name: 'split', size: 13 }) : E(SeedIcons.IconCompareSplitOutlineRegular, { className: 'board-lf-compareIcon' })),
             E(LineDiffTool, {
               tool: 'wrap', pressed: wrap, label: t(wrap === true ? 'lf.nowrap' : 'lf.wrap'),
               onClick: () => { setPrefs((now) => Object.assign({}, now, { wrap: now.wrap !== true })) },
@@ -11855,11 +13241,11 @@ window.__ModuleLoader__.load({
             }, SeedIcons.IconInspectOutlineRegular === undefined ? E(Icon, { name: 'file', size: 13 }) : E(SeedIcons.IconInspectOutlineRegular)),
           )),
         file.binary === true
-          ? E('p', { className: 'dig-lf-status' }, t('diff.binary'))
-          : E('div', { className: 'dig-lf-body', 'data-review-view': split === true ? 'split' : 'unified', 'data-review-wrap': wrap === true ? '' : undefined },
-              file.created === true ? E('p', { className: 'dig-lf-note' }, t('lf.created')) : null,
-              file.removed === true ? E('p', { className: 'dig-lf-note' }, t('lf.removedFile')) : null,
-              cut.truncated === true ? E('p', { className: 'dig-lf-note' }, fill(t('lf.truncated'), { count: String(LINEDIFF_MAX_LINES) })) : null,
+          ? E('p', { className: 'board-lf-status' }, t('diff.binary'))
+          : E('div', { className: 'board-lf-body', 'data-review-view': split === true ? 'split' : 'unified', 'data-review-wrap': wrap === true ? '' : undefined },
+              file.created === true ? E('p', { className: 'board-lf-note' }, t('lf.created')) : null,
+              file.removed === true ? E('p', { className: 'board-lf-note' }, t('lf.removedFile')) : null,
+              cut.truncated === true ? E('p', { className: 'board-lf-note' }, fill(t('lf.truncated'), { count: String(LINEDIFF_MAX_LINES) })) : null,
               split === true && wrap !== true
                 ? E(SplitColumns, { hunks: cut.hunks, highlights: cut.maps })
                 : cut.hunks.map((hunk, position) => {
@@ -11872,8 +13258,8 @@ window.__ModuleLoader__.load({
                     // the whole panel down (no boundary above it). Each paired
                     // entry is already { left, right } — exactly SplitLine's shape.
                     const rows = split === true ? paired : hunkRows(hunk)
-                    return E('section', { key: position, className: 'dig-lf-hunk' },
-                      E('div', { className: 'dig-lf-hunkHeader', 'data-diff-hunk-header': '' }, hunkHeader(hunk)),
+                    return E('section', { key: position, className: 'board-lf-hunk' },
+                      E('div', { className: 'board-lf-hunkHeader', 'data-diff-hunk-header': '' }, hunkHeader(hunk)),
                       rows.map((row, at) => split === true
                         ? E(SplitLine, { key: at, row: row, spans: cut.maps[position] })
                         : E(UnifiedLine, { key: at, row: row, spans: cut.maps[position] })))
@@ -11886,20 +13272,32 @@ window.__ModuleLoader__.load({
        folder kind explicitly, since their basename is empty. A host without
        the seed module returns null and the row keeps its status letter as the
        only leading mark. Sizing follows the status letter's box (14px, the
-       .dig-row line height). */
+       .board-row line height). */
     function FileTypeGlyph(props) {
       if (UIPrimitives === null || typeof UIPrimitives.FileTypeIcon !== 'function') return null
       const path = typeof props.path === 'string' ? props.path : ''
       if (path === '') return null
       return E(UIPrimitives.FileTypeIcon, path.slice(-1) === '/'
-        ? { kind: 'folder', size: 14, className: 'dig-file-icon' }
-        : { path: path, size: 14, className: 'dig-file-icon' })
+        ? { kind: 'folder', size: 14, className: 'board-file-icon' }
+        : { path: path, size: 14, className: 'board-file-icon' })
     }
 
     /* ============================== ui kit ============================== */
 
     const ICONS = {
-      branch: ['M4 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z', 'M12 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z', 'M4 6.5v3a3 3 0 0 0 3 3h2', 'M12 6.5v1a3 3 0 0 1-3 3'],
+      /* Lucide Icons (ISC): git-branch, folder-git-2, git-branch-plus.
+         Kept on Lucide's 24px grid so the curves and node spacing stay exact;
+         attribution and the ISC notice live in THIRD_PARTY_NOTICES.md. */
+      branch: { viewBox: '0 0 24 24', weight: 2, paths: ['M15 6a9 9 0 0 0-9 9V3', { circle: [18, 6, 3] }, { circle: [6, 18, 3] }] },
+      repo: {
+        viewBox: '0 0 24 24', weight: 2,
+        paths: [
+          'M18 19a5 5 0 0 1-5-5v8',
+          'M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5',
+          { circle: [13, 12, 2] },
+          { circle: [20, 19, 2] },
+        ],
+      },
       commit: ['M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z', 'M8 1.5v4', 'M8 10.5v4'],
       refresh: ['M13 8a5 5 0 1 1-1.6-3.7', 'M13 3v3h-3'],
       /* Sync icons redrawn after the VS Code SCM trio (user request, 2026-10-10:
@@ -11930,7 +13328,10 @@ window.__ModuleLoader__.load({
          "a file". newBranch is the branch glyph with a small + at the new
          growth tip (codicon git-branch-create's idea at 16px). */
       diff: ['M3.5 2h6l3.5 3.5V14h-9.5z', 'M9.5 2v3.5H13', 'M8 6.2v3', 'M6.5 7.7h3', 'M6.5 11h3'],
-      branchCreate: ['M4 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z', 'M11.5 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z', 'M4 6.5v3a3 3 0 0 0 3 3h2.2', 'M11.5 6.5v1.5', 'M13.2 10.6v3.8', 'M11.3 12.5h3.8'],
+      branchCreate: {
+        viewBox: '0 0 24 24', weight: 2,
+        paths: ['M6 3v12', 'M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6', 'M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6', 'M15 6a9 9 0 0 0-9 9', 'M18 15v6', 'M21 18h-6'],
+      },
       trash: ['M3 5h10', 'M6.5 5V3.5h3V5', 'M4.5 5l.6 8.5h5.8L11.5 5', 'M6.8 7v4', 'M9.2 7v4'],
       checkout: ['M3 8h7', 'M7.5 5.5 10 8l-2.5 2.5', 'M13 3.5v9'],
       compare: ['M4 4h7', 'M4 12h7', 'M6.5 1.5 4 4l2.5 2.5', 'M9.5 9.5 12 12l-2.5 2.5'],
@@ -11971,18 +13372,23 @@ window.__ModuleLoader__.load({
 
     function Icon(props) {
       const size = props.size === undefined ? 14 : props.size
-      const shape = ICONS[props.name] === undefined ? ICONS.commit : ICONS[props.name]
-      const weight = props.name === 'more' ? 2.6 : props.name === 'grip' ? 1.6 : 1.4
+      const iconDef = ICONS[props.name] === undefined ? ICONS.commit : ICONS[props.name]
+      const lucide = iconDef !== null && typeof iconDef === 'object' && !Array.isArray(iconDef) && Array.isArray(iconDef.paths)
+      const shape = lucide ? iconDef.paths : iconDef
+      const weight = lucide ? iconDef.weight : props.name === 'more' ? 2.6 : props.name === 'grip' ? 1.6 : 1.4
       /* A shape entry is either a plain `d` string or { d, w, dash } for
          per-path overrides — fetch's broken stem needs a real stroke-dasharray
          (hand-drawn gaps were being re-filled by the round line caps at 15px),
          and its ground rail carries a heavier stroke like the VS Code original. */
       return E('svg', {
-        className: 'dig-icon', width: size, height: size, viewBox: '0 0 16 16',
+        className: 'board-icon', width: size, height: size, viewBox: lucide ? iconDef.viewBox : '0 0 16 16',
         fill: 'none', stroke: 'currentColor', strokeWidth: weight,
         strokeLinecap: 'round', strokeLinejoin: 'round',
       }, shape.map((entry, index) => {
         const path = typeof entry === 'string' ? { d: entry } : entry
+        if (Array.isArray(path.circle)) {
+          return E('circle', { key: index, cx: path.circle[0], cy: path.circle[1], r: path.circle[2] })
+        }
         return E('path', {
           key: index, d: path.d,
           strokeWidth: path.w === undefined ? undefined : path.w,
@@ -12059,16 +13465,16 @@ window.__ModuleLoader__.load({
         setSub({ items: item.items, flip: flip, top: Math.max(0, itemRect.top - cardRect.top - 4) })
       }
       const renderItem = (item, index, inSub) => {
-        if (item === null) return E('div', { key: 'sep-' + index, className: 'dig-menu-sep' })
+        if (item === null) return E('div', { key: 'sep-' + index, className: 'board-menu-sep' })
         const hasSub = inSub !== true && Array.isArray(item.items) === true && item.items.length > 0
         return E('button', {
           key: item.id + '-' + index + (inSub === true ? '-sub' : ''),
           type: 'button',
           title: item.disabled === true && item.reason !== undefined ? item.reason : '',
-          className: 'dig-menu-item'
-            + (item.danger === true ? ' dig-menu-danger' : '')
-            + (item.disabled === true ? ' dig-menu-disabled' : '')
-            + (item.active === true ? ' dig-menu-item-active' : ''),
+          className: 'board-menu-item'
+            + (item.danger === true ? ' board-menu-danger' : '')
+            + (item.disabled === true ? ' board-menu-disabled' : '')
+            + (item.active === true ? ' board-menu-item-active' : ''),
           // The row keeps its id on the DOM so a `⋯ 更多` entry is addressable
           // (the rail's own buttons do the same; probes click through either).
           'data-action': item.id === undefined ? undefined : item.id,
@@ -12079,9 +13485,9 @@ window.__ModuleLoader__.load({
             closeRef.current(); item.run(event)
           },
         },
-          item.icon === undefined ? null : E('span', { className: 'dig-menu-icon dig-tone-' + (item.tone === undefined ? 'secondary' : item.tone) }, E(Icon, { name: item.icon, size: 13 })),
-          E('span', { className: 'dig-menu-label' }, item.label),
-          hasSub === true ? E('span', { className: 'dig-menu-chevron' }, E(Icon, { name: 'chevron', size: 10 })) : null)
+          item.icon === undefined ? null : E('span', { className: 'board-menu-icon board-tone-' + (item.tone === undefined ? 'secondary' : item.tone) }, E(Icon, { name: item.icon, size: 13 })),
+          E('span', { className: 'board-menu-label' }, item.label),
+          hasSub === true ? E('span', { className: 'board-menu-chevron' }, E(Icon, { name: 'chevron', size: 10 })) : null)
       }
       /* Two boxes on purpose (dsh 0.1.7-rc.2 menu-material contract): the outer
          card owns the material (a `::before` painted on its own layer, so the
@@ -12089,24 +13495,24 @@ window.__ModuleLoader__.load({
          the rows) and the inner box owns the scroll. `data-menu-material` is the
          theme's hook for the dark-menu stroke rebind — the same hook the shipped
          MenuSurface sets. Everything stays a plain `position: absolute` box
-         inside `.dig-root`: panel-internal positioning is an invariant (13), and
+         inside `.board-root`: panel-internal positioning is an invariant (13), and
          a portal to `document.body` would land outside the panel. The submenu is
          a second card inside the same wrapper, so outside-click and Escape cover
          both without extra wiring. */
-      return E('div', { className: 'dig-menu-wrap', ref: ref, style: { left: position.left + 'px', top: position.top + 'px' } },
-        E('div', { className: 'dig-menu', ref: cardRef, 'data-menu-material': 'translucent' },
-          E('div', { className: 'dig-menu-scroll' },
+      return E('div', { className: 'board-menu-wrap', ref: ref, style: { left: position.left + 'px', top: position.top + 'px' } },
+        E('div', { className: 'board-menu', ref: cardRef, 'data-menu-material': 'translucent' },
+          E('div', { className: 'board-menu-scroll' },
             props.body === undefined
               ? (Array.isArray(props.items) ? props.items : []).map((item, index) => renderItem(item, index, false))
               : props.body)),
-        sub === null ? null : E('div', { className: 'dig-menu dig-menu-sub', 'data-menu-material': 'translucent', style: sub.flip === true ? { right: '100%', top: sub.top + 'px' } : { left: '100%', top: sub.top + 'px' } },
-          E('div', { className: 'dig-menu-scroll' },
+        sub === null ? null : E('div', { className: 'board-menu board-menu-sub', 'data-menu-material': 'translucent', style: sub.flip === true ? { right: '100%', top: sub.top + 'px' } : { left: '100%', top: sub.top + 'px' } },
+          E('div', { className: 'board-menu-scroll' },
             sub.items.map((item, index) => renderItem(item, index, true)))))
     }
 
     /* Searchable picker body shared by the panel header switchers and the
        composer pills. It owns no positioning: the panel renders it as a
-       ContextMenu body, the composer inside its own .dig-cs-menu. Repositories
+       ContextMenu body, the composer inside its own .board-cs-menu. Repositories
        are a flat, filtered list; branches keep their slash namespace as a
        collapsible tree, and a non-empty query opens every folder so a match
        is never hidden behind a fold. */
@@ -12205,23 +13611,23 @@ window.__ModuleLoader__.load({
       }
       const currentRepo = mode === 'repo' && props.current !== undefined && props.current !== null ? String(props.current) : ''
       const currentBranch = mode === 'branch' && props.current !== undefined && props.current !== null ? String(props.current) : ''
-      const rowClass = (row) => 'dig-pick-row'
-        + (activeKey === row.key ? ' dig-pick-row-active' : '')
-        + ((currentRepo !== '' && row.kind === 'repo' && String(row.repo.path) === currentRepo) ? ' dig-pick-row-current' : '')
-        + ((currentBranch !== '' && row.kind === 'branch' && String(row.entry.name) === currentBranch) ? ' dig-pick-row-current' : '')
-        + (row.disabled === true ? ' dig-pick-row-disabled' : '')
+      const rowClass = (row) => 'board-pick-row'
+        + (activeKey === row.key ? ' board-pick-row-active' : '')
+        + ((currentRepo !== '' && row.kind === 'repo' && String(row.repo.path) === currentRepo) ? ' board-pick-row-current' : '')
+        + ((currentBranch !== '' && row.kind === 'branch' && String(row.entry.name) === currentBranch) ? ' board-pick-row-current' : '')
+        + (row.disabled === true ? ' board-pick-row-disabled' : '')
       const rowsView = rows.map((row) => {
         if (row.kind === 'folder') {
           return E('button', {
             key: row.key, type: 'button',
-            className: 'dig-pick-folder' + (row.open !== true ? ' dig-pick-folder-closed' : ''),
+            className: 'board-pick-folder' + (row.open !== true ? ' board-pick-folder-closed' : ''),
             style: { paddingLeft: (6 + row.depth * 14) + 'px' },
             onClick: () => { if (query !== '') return; setFolded((previous) => Object.assign({}, previous, { [row.id]: row.open === true })) },
           },
-            E('span', { className: 'dig-pick-chevron' + (row.open === true ? ' dig-pick-chevron-open' : '') }, E(Icon, { name: 'chevron', size: 10 })),
+            E('span', { className: 'board-pick-chevron' + (row.open === true ? ' board-pick-chevron-open' : '') }, E(Icon, { name: 'chevron', size: 10 })),
             E(Icon, { name: 'folder', size: 12 }),
-            E('span', { className: 'dig-pick-name' }, row.name),
-            E('span', { className: 'dig-pick-count' }, String(row.count)))
+            E('span', { className: 'board-pick-name' }, row.name),
+            E('span', { className: 'board-pick-count' }, String(row.count)))
         }
         if (row.kind === 'repo') {
           return E('button', {
@@ -12231,14 +13637,14 @@ window.__ModuleLoader__.load({
             onClick: () => pickRow(row),
           },
             E(Icon, { name: 'folder', size: 13 }),
-            E('span', { className: 'dig-pick-main' },
-              E('span', { className: 'dig-pick-name' }, row.name),
+            E('span', { className: 'board-pick-main' },
+              E('span', { className: 'board-pick-name' }, row.name),
               row.repo.sub !== undefined && row.repo.sub !== null && row.repo.sub !== '' && row.repo.sub !== row.name
-                ? E('span', { className: 'dig-pick-sub' }, row.repo.sub)
+                ? E('span', { className: 'board-pick-sub' }, row.repo.sub)
                 : null),
             row.repo.branch === undefined || row.repo.branch === null || row.repo.branch === ''
               ? null
-              : E('span', { className: 'dig-pick-badge' }, row.repo.branch))
+              : E('span', { className: 'board-pick-badge' }, row.repo.branch))
         }
         const entry = row.entry
         const head = entry.head === true
@@ -12247,7 +13653,7 @@ window.__ModuleLoader__.load({
           : null
         return E('button', {
           key: row.key, type: 'button',
-          className: rowClass(row) + (head === true ? ' dig-pick-row-head' : ''),
+          className: rowClass(row) + (head === true ? ' board-pick-row-head' : ''),
           'data-pick-key': row.key,
           style: { paddingLeft: (6 + row.depth * 14) + 'px' },
           disabled: row.disabled === true,
@@ -12255,17 +13661,17 @@ window.__ModuleLoader__.load({
           onMouseEnter: () => { const index = selectable.indexOf(row); if (index >= 0) setActive(index) },
           onClick: () => pickRow(row),
         },
-          E('span', { className: 'dig-pick-icon dig-tone-' + (head === true ? 'warn' : 'accent') }, E(Icon, { name: head === true ? 'star' : 'branch', size: 12 })),
-          E('span', { className: 'dig-pick-name' }, row.label),
-          worktreeNote === null ? null : E('span', { className: 'dig-pick-note' }, worktreeNote),
-          entry.ahead > 0 ? E('span', { className: 'dig-pick-count' }, '↑' + String(entry.ahead)) : null,
-          entry.behind > 0 ? E('span', { className: 'dig-pick-count' }, '↓' + String(entry.behind)) : null)
+          E('span', { className: 'board-pick-icon board-tone-' + (head === true ? 'warn' : 'accent') }, E(Icon, { name: head === true ? 'star' : 'branch', size: 12 })),
+          E('span', { className: 'board-pick-name' }, row.label),
+          worktreeNote === null ? null : E('span', { className: 'board-pick-note' }, worktreeNote),
+          entry.ahead > 0 ? E('span', { className: 'board-pick-count' }, '↑' + String(entry.ahead)) : null,
+          entry.behind > 0 ? E('span', { className: 'board-pick-count' }, '↓' + String(entry.behind)) : null)
       })
-      return E('div', { className: 'dig-pick dig-pick-' + mode },
-        E('div', { className: 'dig-pick-search' },
+      return E('div', { className: 'board-pick board-pick-' + mode },
+        E('div', { className: 'board-pick-search' },
           E('input', {
             ref: inputRef,
-            className: 'dig-input dig-input-compact dig-pick-input',
+            className: 'board-input board-input-compact board-pick-input',
             value: needle,
             spellCheck: false,
             placeholder: mode === 'repo' ? t('repo.filter') : t('branches.filter'),
@@ -12273,8 +13679,8 @@ window.__ModuleLoader__.load({
             onChange: (event) => { setNeedle(event.target.value); setActive(0) },
             onKeyDown: onKeyDown,
           })),
-        E('div', { className: 'dig-pick-list', ref: listRef, role: 'listbox' },
-          rowsView.length === 0 ? E('div', { className: 'dig-pick-empty' }, t('picker.empty')) : rowsView),
+        E('div', { className: 'board-pick-list', ref: listRef, role: 'listbox' },
+          rowsView.length === 0 ? E('div', { className: 'board-pick-empty' }, t('picker.empty')) : rowsView),
         mode === 'repo' ? E(ManualRepoEntry, { t: t, onOpen: props.onOpenRepo, onClose: props.onClose }) : null)
     }
 
@@ -12400,34 +13806,34 @@ window.__ModuleLoader__.load({
       const textRow = (field, labelKey, hintKey, max, multiline) => {
         const accepted = values[field] === undefined || values[field] === null ? '' : String(values[field])
         const shown = Object.prototype.hasOwnProperty.call(textDraft, field) ? textDraft[field] : accepted
-        const id = 'dig-' + field
+        const id = 'board-' + field
         const common = {
-          id: id, className: 'dig-input dig-settings-input', value: shown, spellCheck: false,
+          id: id, className: 'board-input board-settings-input', value: shown, spellCheck: false,
           disabled: readOnly === true, placeholder: t(hintKey), 'aria-labelledby': id + '-label',
           onChange: (event) => setTextDraft((now) => Object.assign({}, now, { [field]: event.target.value })),
           onBlur: () => commitTextField(field, max),
         }
         if (multiline === true) common.onKeyDown = (event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) commitTextField(field, max) }
         else common.onKeyDown = (event) => { if (event.key === 'Enter') commitTextField(field, max) }
-        return E('div', { className: 'dig-settings-text', key: field },
-          E('label', { id: id + '-label', className: 'dig-settings-text-label', htmlFor: id }, t(labelKey)),
+        return E('div', { className: 'board-settings-text', key: field },
+          E('label', { id: id + '-label', className: 'board-settings-text-label', htmlFor: id }, t(labelKey)),
           multiline === true ? E('textarea', Object.assign({ rows: 3 }, common)) : E('input', Object.assign({ type: 'text' }, common)),
-          shown.length >= max ? E('div', { className: 'dig-settings-error' }, fill(t('settings.commit.tooLong'), { n: String(max) })) : null)
+          shown.length >= max ? E('div', { className: 'board-settings-error' }, fill(t('settings.commit.tooLong'), { n: String(max) })) : null)
       }
       /* A picker row: same shell as a text row, but a <select>. `children` are
          the options (built by the caller); a stored value the list does not
          carry is injected as its own option, because a controlled select whose
          value matches no option renders blank and the setting would LOOK lost. */
       const selectRow = (field, labelKey, value, children, disabled, hint) => {
-        const id = 'dig-' + field
-        return E('div', { className: 'dig-settings-text', key: field },
-          E('label', { id: id + '-label', className: 'dig-settings-text-label', htmlFor: id }, t(labelKey)),
+        const id = 'board-' + field
+        return E('div', { className: 'board-settings-text', key: field },
+          E('label', { id: id + '-label', className: 'board-settings-text-label', htmlFor: id }, t(labelKey)),
           E('select', {
-            id: id, className: 'dig-input dig-settings-input', value: value, disabled: disabled === true,
+            id: id, className: 'board-input board-settings-input', value: value, disabled: disabled === true,
             'aria-labelledby': id + '-label',
             onChange: (event) => commitSelectField(field, event.target.value),
           }, children),
-          hint === null ? null : E('div', { className: 'dig-settings-subnote' }, hint))
+          hint === null ? null : E('div', { className: 'board-settings-subnote' }, hint))
       }
       /* Collapsible sections, HAND-DRAWN. The official disclosure row was ruled
          out the same way the sibling dsh-gitbash-shell ruled it out (v0.38.0 -
@@ -12443,16 +13849,16 @@ window.__ModuleLoader__.load({
       }
       const fold = (titleKey, ...body) => {
         const open = folds[titleKey] === true
-        return E('div', { className: 'dig-fold' },
+        return E('div', { className: 'board-fold' },
           E('button', {
             type: 'button',
-            className: 'dig-foldHead',
+            className: 'board-foldHead',
             'aria-expanded': open ? 'true' : 'false',
             onClick: () => toggleFold(titleKey),
           },
-            E('span', { className: 'dig-foldChevron' + (open ? ' dig-foldChevronOpen' : ''), 'aria-hidden': 'true' }, '▸'),
-            E('span', { className: 'dig-foldTitle' }, t(titleKey))),
-          open ? E('div', { className: 'dig-stack' }, body) : null)
+            E('span', { className: 'board-foldChevron' + (open ? ' board-foldChevronOpen' : ''), 'aria-hidden': 'true' }, '▸'),
+            E('span', { className: 'board-foldTitle' }, t(titleKey))),
+          open ? E('div', { className: 'board-stack' }, body) : null)
       }
       const flush = () => {
         pendingFlush.current = null
@@ -12510,11 +13916,11 @@ window.__ModuleLoader__.load({
          always the flat page card: a visual twin of the pc-card / dl-card /
          gb-card pattern in dsh-ptc-cordis-preset, dsh-agent-lang and
          dsh-gitbash-shell. Title + description come from settings.card.*. */
-      const cardHead = E('span', { className: 'dig-card-head-text' },
-        E('span', { className: 'dig-card-name' }, t('settings.card.title')),
-        E('span', { className: 'dig-card-desc' }, t('settings.card.desc')))
-      const wrapCard = (body) => E('div', { className: 'dig-card dig-card-page' },
-        E('div', { className: 'dig-card-header dig-card-header-flat' }, cardHead), body)
+      const cardHead = E('span', { className: 'board-card-head-text' },
+        E('span', { className: 'board-card-name' }, t('settings.card.title')),
+        E('span', { className: 'board-card-desc' }, t('settings.card.desc')))
+      const wrapCard = (body) => E('div', { className: 'board-card board-card-page' },
+        E('div', { className: 'board-card-header board-card-header-flat' }, cardHead), body)
       let snapshot = null
       try { snapshot = scope === null || scope === undefined ? null : scope.getSnapshot() } catch (error) { void error }
       const status = snapshot === null || snapshot === undefined || typeof snapshot.status !== 'string' ? 'absent' : snapshot.status
@@ -12575,12 +13981,12 @@ window.__ModuleLoader__.load({
       // Loading and unavailable are different states: a bound form that is still
       // answering must not claim the host has no settings service.
       if (status === 'loading' || (status === 'absent' && railForm !== null)) {
-        return wrapCard(E('div', { className: 'dig-settings dig-card-body', 'data-settings-status': 'loading', 'aria-busy': 'true' },
-          E('div', { className: 'dig-settings-note' }, t('settings.rail.loading'))))
+        return wrapCard(E('div', { className: 'board-settings board-card-body', 'data-settings-status': 'loading', 'aria-busy': 'true' },
+          E('div', { className: 'board-settings-note' }, t('settings.rail.loading'))))
       }
       if (status !== 'ready' || values === null) {
-        return wrapCard(E('div', { className: 'dig-settings dig-card-body', 'data-settings-status': status },
-          E('div', { className: 'dig-settings-note' }, t('settings.rail.unavailable'))))
+        return wrapCard(E('div', { className: 'board-settings board-card-body', 'data-settings-status': status },
+          E('div', { className: 'board-settings-note' }, t('settings.rail.unavailable'))))
       }
       const config = railConfigOfValues(values)
       /* A toggle is a host round trip, so the switch would snap back to the old
@@ -12612,17 +14018,17 @@ window.__ModuleLoader__.load({
         const current = placementShown(field)
         return current !== true
       }
-      return wrapCard(E('div', { className: 'dig-settings dig-card-body', 'data-settings-status': status, 'data-settings-readonly': readOnly === true ? 'true' : 'false' },
-        E('div', { className: readOnly === true ? 'dig-settings-note' : 'dig-settings-note dig-settings-note-hidden', 'data-settings-readonly-note': '' }, t('settings.rail.readonly')),
-        note === '' ? null : E('div', { className: 'dig-settings-error', 'data-settings-error': '' }, note),
+      return wrapCard(E('div', { className: 'board-settings board-card-body', 'data-settings-status': status, 'data-settings-readonly': readOnly === true ? 'true' : 'false' },
+        E('div', { className: readOnly === true ? 'board-settings-note' : 'board-settings-note board-settings-note-hidden', 'data-settings-readonly-note': '' }, t('settings.rail.readonly')),
+        note === '' ? null : E('div', { className: 'board-settings-error', 'data-settings-error': '' }, note),
         /* Three collapsible sections, one per functional domain — the header
            rows are what a collapsed card shows. The readonly/error notes stay
            OUTSIDE them: they are status, not settings, and must stay visible.
            Section 1 carries its own hint (it describes exactly this list). */
         fold('settings.rail.title',
-        E('div', { className: 'dig-settings-hint' }, t('settings.rail.hint')),
-        E('div', { className: 'dig-settings-list' }, RAIL_SPECS.map((spec) => {
-          const inputId = 'dig-rail-' + spec.id
+        E('div', { className: 'board-settings-hint' }, t('settings.rail.hint')),
+        E('div', { className: 'board-settings-list' }, RAIL_SPECS.map((spec) => {
+          const inputId = 'board-rail-' + spec.id
           const visible = shown(spec)
           /* A row, not a <label>: a label that both carries htmlFor and wraps its
              own input toggles twice per click (once for the input, once for the
@@ -12656,18 +14062,18 @@ window.__ModuleLoader__.load({
             bump()
             scheduleFlush()
           }
-          return E('div', { key: spec.id, className: 'dig-settings-row', 'data-rail-action': spec.id },
+          return E('div', { key: spec.id, className: 'board-settings-row', 'data-rail-action': spec.id },
             E('input', {
               id: inputId,
               type: 'checkbox',
-              className: 'dig-settings-check',
+              className: 'board-settings-check',
               'aria-labelledby': inputId + '-label',
               checked: visible,
               disabled: readOnly === true,
               onChange: toggle,
             }),
-            E('span', { className: 'dig-settings-glyph' }, E(Icon, { name: spec.icon, size: 13 })),
-            E('span', { id: inputId + '-label', className: 'dig-settings-label', onClick: toggle }, t(spec.key)))
+            E('span', { className: 'board-settings-glyph' }, E(Icon, { name: spec.icon, size: 13 })),
+            E('span', { id: inputId + '-label', className: 'board-settings-label', onClick: toggle }, t(spec.key)))
         }))),
         /* Section 2 — placement (issue #8): one switch, the same optimistic-write
            contract the rail rows keep. The conversation tab registers/unregisters
@@ -12675,7 +14081,7 @@ window.__ModuleLoader__.load({
         fold('settings.placement.title',
         (() => {
           const field = 'conversationTab'
-          const inputId = 'dig-placement-' + field
+          const inputId = 'board-placement-' + field
           const shown = placementShown(field)
           const toggle = (event) => {
             if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
@@ -12692,19 +14098,19 @@ window.__ModuleLoader__.load({
             scheduleFlush()
           }
           return E('div', { key: field },
-            E('div', { className: 'dig-settings-row', 'data-placement-row': field },
+            E('div', { className: 'board-settings-row', 'data-placement-row': field },
               E('input', {
                 id: inputId,
                 type: 'checkbox',
-                className: 'dig-settings-check',
+                className: 'board-settings-check',
                 'aria-labelledby': inputId + '-label',
                 checked: shown,
                 disabled: readOnly === true,
                 onChange: toggle,
               }),
-              E('span', { className: 'dig-settings-glyph' }, E(Icon, { name: 'commit', size: 13 })),
-              E('span', { id: inputId + '-label', className: 'dig-settings-label', onClick: toggle }, t('settings.placement.tab'))),
-            E('div', { className: 'dig-settings-subnote' }, t('settings.placement.tabHint')))
+              E('span', { className: 'board-settings-glyph' }, E(Icon, { name: 'commit', size: 13 })),
+              E('span', { id: inputId + '-label', className: 'board-settings-label', onClick: toggle }, t('settings.placement.tab'))),
+            E('div', { className: 'board-settings-subnote' }, t('settings.placement.tabHint')))
         })(),
         (() => {
           /* Immersive mode (issue #8 round 3): the conversation seat's
@@ -12713,7 +14119,7 @@ window.__ModuleLoader__.load({
              re-renders the seat live (the ConversationPanel subscribes to the
              same config). */
           const field = 'immersive'
-          const inputId = 'dig-placement-' + field
+          const inputId = 'board-placement-' + field
           const shown = placementShown(field)
           const toggle = (event) => {
             if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
@@ -12730,19 +14136,19 @@ window.__ModuleLoader__.load({
             scheduleFlush()
           }
           return E('div', { key: field },
-            E('div', { className: 'dig-settings-row', 'data-placement-row': field },
+            E('div', { className: 'board-settings-row', 'data-placement-row': field },
               E('input', {
                 id: inputId,
                 type: 'checkbox',
-                className: 'dig-settings-check',
+                className: 'board-settings-check',
                 'aria-labelledby': inputId + '-label',
                 checked: shown,
                 disabled: readOnly === true,
                 onChange: toggle,
               }),
-              E('span', { className: 'dig-settings-glyph' }, E(Icon, { name: 'commit', size: 13 })),
-              E('span', { id: inputId + '-label', className: 'dig-settings-label', onClick: toggle }, t('settings.placement.immersive'))),
-            E('div', { className: 'dig-settings-subnote' }, t('settings.placement.immersiveHint')))
+              E('span', { className: 'board-settings-glyph' }, E(Icon, { name: 'commit', size: 13 })),
+              E('span', { id: inputId + '-label', className: 'board-settings-label', onClick: toggle }, t('settings.placement.immersive'))),
+            E('div', { className: 'board-settings-subnote' }, t('settings.placement.immersiveHint')))
         })(),
         (() => {
           /* Composer status pill (issue: status in the input bar). Same
@@ -12750,7 +14156,7 @@ window.__ModuleLoader__.load({
              composerStatus through composerStatusEnabled() and appears or
              disappears live. Default ON. */
           const field = 'composerStatus'
-          const inputId = 'dig-placement-' + field
+          const inputId = 'board-placement-' + field
           const shown = placementShown(field)
           const toggle = (event) => {
             if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
@@ -12767,19 +14173,19 @@ window.__ModuleLoader__.load({
             scheduleFlush()
           }
           return E('div', { key: field },
-            E('div', { className: 'dig-settings-row', 'data-placement-row': field },
+            E('div', { className: 'board-settings-row', 'data-placement-row': field },
               E('input', {
                 id: inputId,
                 type: 'checkbox',
-                className: 'dig-settings-check',
+                className: 'board-settings-check',
                 'aria-labelledby': inputId + '-label',
                 checked: shown,
                 disabled: readOnly === true,
                 onChange: toggle,
               }),
-              E('span', { className: 'dig-settings-glyph' }, E(Icon, { name: 'branch', size: 13 })),
-              E('span', { id: inputId + '-label', className: 'dig-settings-label', onClick: toggle }, t('settings.composer.title'))),
-            E('div', { className: 'dig-settings-subnote' }, t('settings.composer.hint')))
+              E('span', { className: 'board-settings-glyph' }, E(Icon, { name: 'branch', size: 13 })),
+              E('span', { id: inputId + '-label', className: 'board-settings-label', onClick: toggle }, t('settings.composer.title'))),
+            E('div', { className: 'board-settings-subnote' }, t('settings.composer.hint')))
         })(),
         (() => {
           /* Diff placement (issue #28). The old on/off switch could only say
@@ -12871,18 +14277,18 @@ window.__ModuleLoader__.load({
       const t = props.t
       const [dragId, setDragId] = useState(null)
       return E('div', {
-        className: 'dig-overlay',
+        className: 'board-overlay',
         onMouseDown: (event) => { if (event.target === event.currentTarget) props.onClose() },
       },
-        E('div', { className: 'dig-dialog dig-dialog-wide' },
-          E('div', { className: 'dig-dialog-title' }, t('rail.settings')),
-          E('div', { className: 'dig-dialog-text' }, t('rail.settingsHint')),
-          E('div', { className: 'dig-rail-list' },
+        E('div', { className: 'board-dialog board-dialog-wide' },
+          E('div', { className: 'board-dialog-title' }, t('rail.settings')),
+          E('div', { className: 'board-dialog-text' }, t('rail.settingsHint')),
+          E('div', { className: 'board-rail-list' },
             props.items.map((item, index) => E('div', {
               key: item.id,
-              className: 'dig-rail-item'
-                + (item.hidden === true ? ' dig-rail-item-off' : '')
-                + (dragId === item.id ? ' dig-rail-item-drag' : ''),
+              className: 'board-rail-item'
+                + (item.hidden === true ? ' board-rail-item-off' : '')
+                + (dragId === item.id ? ' board-rail-item-drag' : ''),
               draggable: true,
               onDragStart: (event) => {
                 setDragId(item.id)
@@ -12895,26 +14301,26 @@ window.__ModuleLoader__.load({
               onDragOver: (event) => { event.preventDefault() },
               onDrop: (event) => { event.preventDefault(); props.onDrop(dragId, item.id); setDragId(null) },
             },
-              E('span', { className: 'dig-rail-grip' }, E(Icon, { name: 'grip', size: 12 })),
-              E('span', { className: 'dig-rail-item-icon dig-tone-' + item.tone }, E(Icon, { name: item.icon, size: 13 })),
-              E('span', { className: 'dig-rail-item-label' }, item.label),
+              E('span', { className: 'board-rail-grip' }, E(Icon, { name: 'grip', size: 12 })),
+              E('span', { className: 'board-rail-item-icon board-tone-' + item.tone }, E(Icon, { name: item.icon, size: 13 })),
+              E('span', { className: 'board-rail-item-label' }, item.label),
               E('button', {
-                type: 'button', className: 'dig-icon-btn dig-icon-btn-small', title: t('rail.up'),
+                type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('rail.up'),
                 disabled: index === 0, onClick: () => props.onMove(item.id, -1),
               }, E(Icon, { name: 'up', size: 12 })),
               E('button', {
-                type: 'button', className: 'dig-icon-btn dig-icon-btn-small', title: t('rail.down'),
+                type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('rail.down'),
                 disabled: index === props.items.length - 1, onClick: () => props.onMove(item.id, 1),
               }, E(Icon, { name: 'down', size: 12 })),
               E('button', {
                 type: 'button',
-                className: 'dig-icon-btn dig-icon-btn-small' + (item.hidden === true ? '' : ' dig-icon-btn-active'),
+                className: 'board-icon-btn board-icon-btn-small' + (item.hidden === true ? '' : ' board-icon-btn-active'),
                 title: item.hidden === true ? t('rail.show') : t('rail.hide'),
                 onClick: () => props.onToggle(item.id),
               }, E(Icon, { name: item.hidden === true ? 'eyeOff' : 'eye', size: 13 }))))),
-          E('div', { className: 'dig-dialog-actions' },
-            E('button', { type: 'button', className: 'dig-btn', onClick: props.onReset }, t('rail.reset')),
-            E('button', { type: 'button', className: 'dig-btn dig-btn-primary', onClick: props.onClose }, t('confirm.ok')))))
+          E('div', { className: 'board-dialog-actions' },
+            E('button', { type: 'button', className: 'board-btn', onClick: props.onReset }, t('rail.reset')),
+            E('button', { type: 'button', className: 'board-btn board-btn-primary', onClick: props.onClose }, t('confirm.ok')))))
     }
 
     /* Transient result chips, anchored inside the panel (see ContextMenu for why
@@ -12922,17 +14328,17 @@ window.__ModuleLoader__.load({
        'undo', which is how a real delete is still reversible. */
     function ToastStack(props) {
       if (props.toasts.length === 0) return null
-      return E('div', { className: 'dig-toasts' }, props.toasts.map((item) => E('div', {
+      return E('div', { className: 'board-toasts' }, props.toasts.map((item) => E('div', {
         key: item.id,
-        className: 'dig-toast' + (item.tone === undefined ? '' : ' dig-toast-' + item.tone),
+        className: 'board-toast' + (item.tone === undefined ? '' : ' board-toast-' + item.tone),
       },
-        E('span', { className: 'dig-toast-icon' }, E(Icon, { name: item.icon === undefined ? 'check' : item.icon, size: 13 })),
-        E('span', { className: 'dig-toast-text', title: item.text }, item.text),
+        E('span', { className: 'board-toast-icon' }, E(Icon, { name: item.icon === undefined ? 'check' : item.icon, size: 13 })),
+        E('span', { className: 'board-toast-text', title: item.text }, item.text),
         item.actionLabel === undefined ? null : E('button', {
-          type: 'button', className: 'dig-toast-action', onClick: () => item.onAction(),
+          type: 'button', className: 'board-toast-action', onClick: () => item.onAction(),
         }, item.actionLabel),
         E('button', {
-          type: 'button', className: 'dig-icon-btn dig-icon-btn-small',
+          type: 'button', className: 'board-icon-btn board-icon-btn-small',
           title: props.t('toast.close'), onClick: () => item.onClose(),
         }, E(Icon, { name: 'close', size: 11 })))))
     }
@@ -12942,11 +14348,11 @@ window.__ModuleLoader__.load({
       const ref = useRef(null)
       useEffect(() => { if (ref.current !== null) ref.current.focus() }, [])
       const submit = () => { if (value.trim() !== '') props.onSubmit(value.trim()) }
-      return E('div', { className: 'dig-overlay' },
-        E('div', { className: 'dig-dialog' },
-          E('div', { className: 'dig-dialog-title' }, props.title),
+      return E('div', { className: 'board-overlay' },
+        E('div', { className: 'board-dialog' },
+          E('div', { className: 'board-dialog-title' }, props.title),
           E('input', {
-            ref: ref, className: 'dig-input', value: value, spellCheck: false,
+            ref: ref, className: 'board-input', value: value, spellCheck: false,
             placeholder: props.placeholder === undefined ? '' : props.placeholder,
             onChange: (event) => setValue(event.target.value),
             onKeyDown: (event) => {
@@ -12954,9 +14360,9 @@ window.__ModuleLoader__.load({
               if (event.key === 'Escape') { event.preventDefault(); props.onCancel() }
             },
           }),
-          E('div', { className: 'dig-dialog-actions' },
-            E('button', { type: 'button', className: 'dig-btn', onClick: props.onCancel }, props.cancelLabel),
-            E('button', { type: 'button', className: 'dig-btn dig-btn-primary', onClick: submit }, props.okLabel))))
+          E('div', { className: 'board-dialog-actions' },
+            E('button', { type: 'button', className: 'board-btn', onClick: props.onCancel }, props.cancelLabel),
+            E('button', { type: 'button', className: 'board-btn board-btn-primary', onClick: submit }, props.okLabel))))
     }
 
     /* VS Code's "Clone...": a URL plus an absolute target path. Two inputs in
@@ -12973,22 +14379,22 @@ window.__ModuleLoader__.load({
         if (event.key === 'Enter') { event.preventDefault(); submit() }
         if (event.key === 'Escape') { event.preventDefault(); props.onCancel() }
       }
-      return E('div', { className: 'dig-overlay' },
-        E('div', { className: 'dig-dialog' },
-          E('div', { className: 'dig-dialog-title' }, props.title),
+      return E('div', { className: 'board-overlay' },
+        E('div', { className: 'board-dialog' },
+          E('div', { className: 'board-dialog-title' }, props.title),
           E('input', {
-            ref: ref, className: 'dig-input', value: url, spellCheck: false,
+            ref: ref, className: 'board-input', value: url, spellCheck: false,
             placeholder: props.urlPlaceholder === undefined ? '' : props.urlPlaceholder,
             onChange: (event) => setUrl(event.target.value), onKeyDown: onKey,
           }),
           E('input', {
-            className: 'dig-input', value: dir, spellCheck: false,
+            className: 'board-input', value: dir, spellCheck: false,
             placeholder: props.dirPlaceholder === undefined ? '' : props.dirPlaceholder,
             onChange: (event) => setDir(event.target.value), onKeyDown: onKey,
           }),
-          E('div', { className: 'dig-dialog-actions' },
-            E('button', { type: 'button', className: 'dig-btn', onClick: props.onCancel }, props.cancelLabel),
-            E('button', { type: 'button', className: 'dig-btn dig-btn-primary', disabled: ready === false, onClick: submit }, props.okLabel))))
+          E('div', { className: 'board-dialog-actions' },
+            E('button', { type: 'button', className: 'board-btn', onClick: props.onCancel }, props.cancelLabel),
+            E('button', { type: 'button', className: 'board-btn board-btn-primary', disabled: ready === false, onClick: submit }, props.okLabel))))
     }
 
     /* A worktree create dialog: unlike CloneDialog it has a mode (a NEW branch
@@ -13026,18 +14432,18 @@ window.__ModuleLoader__.load({
         if (event.key === 'Enter') { event.preventDefault(); void submit() }
         if (event.key === 'Escape') { event.preventDefault(); props.onCancel() }
       }
-      return E('div', { className: 'dig-overlay' },
-        E('div', { className: 'dig-dialog dig-wt-dialog' },
-          E('div', { className: 'dig-dialog-title' }, props.title),
-          E('label', { className: 'dig-wt-field' },
-            E('span', { className: 'dig-wt-label' }, t('worktrees.path')),
+      return E('div', { className: 'board-overlay' },
+        E('div', { className: 'board-dialog board-wt-dialog' },
+          E('div', { className: 'board-dialog-title' }, props.title),
+          E('label', { className: 'board-wt-field' },
+            E('span', { className: 'board-wt-label' }, t('worktrees.path')),
             E('input', {
-              ref: pathRef, className: 'dig-input', value: path, spellCheck: false,
+              ref: pathRef, className: 'board-input', value: path, spellCheck: false,
               placeholder: '/abs/path/to/worktree',
               onChange: (event) => setPath(event.target.value), onKeyDown: onKey,
             })),
-          E('div', { className: 'dig-wt-field' },
-            E('span', { className: 'dig-wt-label' }, t('worktrees.branch')),
+          E('div', { className: 'board-wt-field' },
+            E('span', { className: 'board-wt-label' }, t('worktrees.branch')),
             E(Segmented, {
               value: mode,
               onChange: setMode,
@@ -13047,21 +14453,21 @@ window.__ModuleLoader__.load({
               ],
             }),
             E('input', {
-              className: 'dig-input', value: branch, spellCheck: false,
+              className: 'board-input', value: branch, spellCheck: false,
               placeholder: 'feature/name',
               onChange: (event) => setBranch(event.target.value), onKeyDown: onKey,
             })),
-          mode === 'new' ? E('label', { className: 'dig-wt-field' },
-            E('span', { className: 'dig-wt-label' }, t('worktrees.base')),
+          mode === 'new' ? E('label', { className: 'board-wt-field' },
+            E('span', { className: 'board-wt-label' }, t('worktrees.base')),
             E('input', {
-              className: 'dig-input', value: base, spellCheck: false,
+              className: 'board-input', value: base, spellCheck: false,
               placeholder: 'HEAD',
               onChange: (event) => setBase(event.target.value), onKeyDown: onKey,
             })) : null,
-          error === null ? null : E('div', { className: 'dig-wt-error' }, error),
-          E('div', { className: 'dig-dialog-actions' },
-            E('button', { type: 'button', className: 'dig-btn', onClick: props.onCancel }, props.cancelLabel),
-            E('button', { type: 'button', className: 'dig-btn dig-btn-primary', disabled: ready !== true, onClick: () => { void submit() } }, t('worktrees.create')))))
+          error === null ? null : E('div', { className: 'board-wt-error' }, error),
+          E('div', { className: 'board-dialog-actions' },
+            E('button', { type: 'button', className: 'board-btn', onClick: props.onCancel }, props.cancelLabel),
+            E('button', { type: 'button', className: 'board-btn board-btn-primary', disabled: ready !== true, onClick: () => { void submit() } }, t('worktrees.create')))))
     }
 
     /* VS Code's "Git output" view (showOutput): the tail of the host's git-run
@@ -13072,26 +14478,26 @@ window.__ModuleLoader__.load({
       const t = props.t
       const ref = useRef(null)
       useEffect(() => { if (ref.current !== null) ref.current.scrollTop = ref.current.scrollHeight }, [props.entries])
-      return E('div', { className: 'dig-gitlog' },
-        E('div', { className: 'dig-gitlog-head' },
-          E('span', { className: 'dig-gitlog-title' }, t('gitLog.title')),
-          E('span', { className: 'dig-topbar-spacer' }),
-          E('button', { type: 'button', className: 'dig-icon-btn dig-icon-btn-small', title: t('toolbar.refresh'), onClick: props.onRefresh }, E(Icon, { name: 'refresh', size: 13 })),
-          E('button', { type: 'button', className: 'dig-icon-btn dig-icon-btn-small', title: t('confirm.cancel'), onClick: props.onClose }, E(Icon, { name: 'collapse', size: 13 }))),
+      return E('div', { className: 'board-gitlog' },
+        E('div', { className: 'board-gitlog-head' },
+          E('span', { className: 'board-gitlog-title' }, t('gitLog.title')),
+          E('span', { className: 'board-topbar-spacer' }),
+          E('button', { type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('toolbar.refresh'), onClick: props.onRefresh }, E(Icon, { name: 'refresh', size: 13 })),
+          E('button', { type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('confirm.cancel'), onClick: props.onClose }, E(Icon, { name: 'collapse', size: 13 }))),
         props.entries.length === 0
-          ? E('div', { className: 'dig-gitlog-empty' }, t('gitLog.empty'))
-          : E('div', { className: 'dig-gitlog-body', ref: ref },
+          ? E('div', { className: 'board-gitlog-empty' }, t('gitLog.empty'))
+          : E('div', { className: 'board-gitlog-body', ref: ref },
             props.entries.map((entry, index) => E('div', {
               key: index,
-              className: 'dig-gitlog-row' + (String(entry.code) === '0' ? '' : ' dig-gitlog-row-bad'),
+              className: 'board-gitlog-row' + (String(entry.code) === '0' ? '' : ' board-gitlog-row-bad'),
             },
-              E('div', { className: 'dig-gitlog-meta' },
-                E('span', { className: 'dig-gitlog-code' }, String(entry.code)),
-                E('span', { className: 'dig-gitlog-ms' }, String(entry.ms) + 'ms'),
-                E('span', { className: 'dig-gitlog-at' }, String(entry.at)),
-                E('span', { className: 'dig-gitlog-argv' }, String(entry.argv))),
+              E('div', { className: 'board-gitlog-meta' },
+                E('span', { className: 'board-gitlog-code' }, String(entry.code)),
+                E('span', { className: 'board-gitlog-ms' }, String(entry.ms) + 'ms'),
+                E('span', { className: 'board-gitlog-at' }, String(entry.at)),
+                E('span', { className: 'board-gitlog-argv' }, String(entry.argv))),
               entry.out === '' && entry.err === '' ? null
-                : E('pre', { className: 'dig-gitlog-pre' }, String(entry.err) === '' ? String(entry.out) : String(entry.out) + '\n' + String(entry.err))))))
+                : E('pre', { className: 'board-gitlog-pre' }, String(entry.err) === '' ? String(entry.out) : String(entry.out) + '\n' + String(entry.err))))))
     }
 
     /* A destructive confirm: focus starts on Cancel (never on the red button), Enter
@@ -13104,27 +14510,27 @@ window.__ModuleLoader__.load({
       const needText = typeof props.requireText === 'string' && props.requireText !== ''
       const matches = needText === false || typed.trim() === props.requireText
       useEffect(() => { if (cancelRef.current !== null) cancelRef.current.focus() }, [])
-      return E('div', { className: 'dig-overlay' },
-        E('div', { className: 'dig-dialog' },
-          E('div', { className: 'dig-dialog-title' }, props.title),
-          E('div', { className: 'dig-dialog-text' }, props.text),
+      return E('div', { className: 'board-overlay' },
+        E('div', { className: 'board-dialog' },
+          E('div', { className: 'board-dialog-title' }, props.title),
+          E('div', { className: 'board-dialog-text' }, props.text),
           needText === false ? null : E('input', {
-            className: 'dig-input', value: typed, spellCheck: false,
+            className: 'board-input', value: typed, spellCheck: false,
             placeholder: fill(t('confirm.typeName'), { name: props.requireText }),
             onChange: (event) => setTyped(event.target.value),
             onKeyDown: (event) => { if (event.key === 'Enter' && matches === true) props.onConfirm() },
           }),
-          E('div', { className: 'dig-dialog-actions' },
-            E('button', { ref: cancelRef, type: 'button', className: 'dig-btn', onClick: props.onCancel }, props.cancelLabel),
-            E('button', { type: 'button', className: 'dig-btn dig-btn-danger', disabled: matches === false, onClick: props.onConfirm }, props.okLabel))))
+          E('div', { className: 'board-dialog-actions' },
+            E('button', { ref: cancelRef, type: 'button', className: 'board-btn', onClick: props.onCancel }, props.cancelLabel),
+            E('button', { type: 'button', className: 'board-btn board-btn-danger', disabled: matches === false, onClick: props.onConfirm }, props.okLabel))))
     }
 
     function Segmented(props) {
-      return E('div', { className: 'dig-seg' },
+      return E('div', { className: 'board-seg' },
         props.items.map((item) => E('button', {
           key: item.id,
           type: 'button',
-          className: 'dig-seg-item',
+          className: 'board-seg-item',
           'data-active': props.value === item.id ? 'true' : 'false',
           onClick: () => props.onChange(item.id),
         }, item.label)))
@@ -13143,10 +14549,10 @@ window.__ModuleLoader__.load({
          carries the two branch names. */
       const current = props.current === undefined || props.current === null ? '' : props.current
       const [mode, setMode] = useState('default')
-      return E('div', { className: 'dig-overlay' },
-        E('div', { className: 'dig-dialog dig-merge-dialog' },
-          E('div', { className: 'dig-dialog-title' }, fill(t('merge.title'), { branch: props.branch })),
-          E('div', { className: 'dig-dialog-text' }, fill(t('merge.into'), { branch: props.branch })),
+      return E('div', { className: 'board-overlay' },
+        E('div', { className: 'board-dialog board-merge-dialog' },
+          E('div', { className: 'board-dialog-title' }, fill(t('merge.title'), { branch: props.branch })),
+          E('div', { className: 'board-dialog-text' }, fill(t('merge.into'), { branch: props.branch })),
           E(Segmented, {
             value: mode,
             onChange: setMode,
@@ -13157,10 +14563,35 @@ window.__ModuleLoader__.load({
               { id: 'noCommit', label: t('merge.modeNoCommit') },
             ],
           }),
-          E('div', { className: 'dig-dialog-text dig-merge-hint' }, fill(t('merge.hint.' + mode), { branch: props.branch })),
-          E('div', { className: 'dig-dialog-actions' },
-            E('button', { type: 'button', className: 'dig-btn', onClick: props.onCancel }, t('confirm.cancel')),
-            E('button', { type: 'button', className: 'dig-btn dig-btn-primary', onClick: () => props.onSubmit(mode) }, current === '' ? t('action.mergeIntoCurrent') : fill(t('action.mergeBranchInto'), { branch: props.branch, current: current })))))
+          E('div', { className: 'board-dialog-text board-merge-hint' }, fill(t('merge.hint.' + mode), { branch: props.branch })),
+          E('div', { className: 'board-dialog-actions' },
+            E('button', { type: 'button', className: 'board-btn', onClick: props.onCancel }, t('confirm.cancel')),
+            E('button', { type: 'button', className: 'board-btn board-btn-primary', onClick: () => props.onSubmit(mode) }, current === '' ? t('action.mergeIntoCurrent') : fill(t('action.mergeBranchInto'), { branch: props.branch, current: current })))))
+    }
+
+    /* Pull is a strategy decision, not one button with an implicit default.
+       The host already maps these three ids to --no-rebase / --rebase /
+       --ff-only; expose all three in the foreground flow. */
+    function PullDialog(props) {
+      const t = props.t
+      const [mode, setMode] = useState('merge')
+      return E('div', { className: 'board-overlay' },
+        E('div', { className: 'board-dialog board-merge-dialog dsp-pull-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('cx.pull.title') },
+          E('div', { className: 'board-dialog-title' }, t('cx.pull.title')),
+          E('div', { className: 'board-dialog-text' }, fill(t('cx.pull.target'), { target: props.target })),
+          E(Segmented, {
+            value: mode,
+            onChange: setMode,
+            items: [
+              { id: 'merge', label: t('cx.pull.mode.merge') },
+              { id: 'rebase', label: t('cx.pull.mode.rebase') },
+              { id: 'ff-only', label: t('cx.pull.mode.ff-only') },
+            ],
+          }),
+          E('div', { className: 'board-dialog-text board-merge-hint' }, t('cx.pull.hint.' + mode)),
+          E('div', { className: 'board-dialog-actions' },
+            E('button', { type: 'button', className: 'board-btn', onClick: props.onCancel }, t('confirm.cancel')),
+            E('button', { type: 'button', className: 'board-btn board-btn-primary', 'data-pull-run': mode, onClick: () => props.onSubmit(mode) }, t('cx.pull.run')))))
     }
 
     /* A draggable divider between two panes. The pane it resizes is the sibling
@@ -13232,8 +14663,8 @@ window.__ModuleLoader__.load({
       }
       const label = fill(props.t('pane.resize'), { name: props.t(props.nameKey) })
       return E('div', {
-        className: 'dig-gutter ' + (props.vertical === true ? 'dig-gutter-v' : 'dig-gutter-h')
-          + (props.active === true ? ' dig-gutter-active' : ''),
+        className: 'board-gutter ' + (props.vertical === true ? 'board-gutter-v' : 'board-gutter-h')
+          + (props.active === true ? ' board-gutter-active' : ''),
         role: 'separator',
         tabIndex: 0,
         'aria-orientation': props.vertical === true ? 'vertical' : 'horizontal',
@@ -13378,18 +14809,18 @@ window.__ModuleLoader__.load({
         copyTimer.current = setTimeout(() => setCopied(false), 1500)
       }
 
-      return E('div', { className: 'dig-loadtrace', role: 'status' },
-        E('div', { className: 'dig-loadtrace-head' },
-          E('span', { className: 'dig-loadtrace-title' }, t('load.slow')),
-          E('span', { className: 'dig-loadtrace-elapsed' }, fill(t('load.elapsed'), { n: (elapsed / 1000).toFixed(1) })),
-          E('span', { className: 'dig-topbar-spacer' }),
+      return E('div', { className: 'board-loadtrace', role: 'status' },
+        E('div', { className: 'board-loadtrace-head' },
+          E('span', { className: 'board-loadtrace-title' }, t('load.slow')),
+          E('span', { className: 'board-loadtrace-elapsed' }, fill(t('load.elapsed'), { n: (elapsed / 1000).toFixed(1) })),
+          E('span', { className: 'board-topbar-spacer' }),
           E('button', {
             type: 'button',
-            className: 'dig-btn dig-btn-small dig-loadtrace-copy',
+            className: 'board-btn board-btn-small board-loadtrace-copy',
             onClick: copy,
           }, copied ? t('load.copied') : t('load.copy'))),
         E('div', {
-          className: 'dig-loadbar',
+          className: 'board-loadbar',
           role: 'progressbar',
           'aria-valuemin': 0,
           'aria-valuemax': 100,
@@ -13397,12 +14828,12 @@ window.__ModuleLoader__.load({
           title: detail,
         }, order.map((name) => E('span', {
           key: name,
-          className: 'dig-loadseg',
+          className: 'board-loadseg',
           'data-phase': name,
           'data-state': stateOf(name),
           title: t(LOAD_PHASE_KEYS[name]),
         }))),
-        E('div', { className: 'dig-loadtrace-detail', title: detail }, detail))
+        E('div', { className: 'board-loadtrace-detail', title: detail }, detail))
     }
 
     /* “Open another repository…” (issue #29): the host only scans the
@@ -13445,17 +14876,17 @@ window.__ModuleLoader__.load({
         }
       }
       if (open !== true) {
-        return E('div', { className: 'dig-pick-manual' },
+        return E('div', { className: 'board-pick-manual' },
           E('button', {
-            type: 'button', className: 'dig-pick-manual-open',
+            type: 'button', className: 'board-pick-manual-open',
             onClick: () => { setOpen(true); setError('') },
           }, E(Icon, { name: 'folder', size: 12 }), E('span', null, t('repo.manualOpen'))))
       }
-      return E('div', { className: 'dig-pick-manual' },
-        E('div', { className: 'dig-pick-manual-form' },
+      return E('div', { className: 'board-pick-manual' },
+        E('div', { className: 'board-pick-manual-form' },
           E('input', {
             ref: inputRef,
-            className: 'dig-input dig-input-compact dig-pick-manual-input',
+            className: 'board-input board-input-compact board-pick-manual-input',
             value: value,
             spellCheck: false,
             placeholder: t('repo.manualPlaceholder'),
@@ -13465,16 +14896,16 @@ window.__ModuleLoader__.load({
             onKeyDown: onKeyDown,
           }),
           E('button', {
-            type: 'button', className: 'dig-btn dig-btn-small',
+            type: 'button', className: 'board-btn board-btn-small',
             disabled: busy === true || value.trim() === '',
             onClick: () => { void submit() },
           }, busy === true ? t('status.loading') : t('repo.manualAdd')),
           E('button', {
-            type: 'button', className: 'dig-btn dig-btn-small',
+            type: 'button', className: 'board-btn board-btn-small',
             disabled: busy === true,
             onClick: () => { setOpen(false); setError('') },
           }, t('confirm.cancel'))),
-        error === '' ? null : E('div', { className: 'dig-pick-manual-error' }, error))
+        error === '' ? null : E('div', { className: 'board-pick-manual-error' }, error))
     }
 
     function RepoSelect(props) {
@@ -13485,32 +14916,32 @@ window.__ModuleLoader__.load({
          to look like the final answer. Loading shows loading; "not found" only
          shows once the scan came back empty. */
       if (props.loading === true) {
-        return E('span', { className: 'dig-repo-static' },
+        return E('span', { className: 'board-repo-static' },
           E(Icon, { name: 'folder', size: 12 }),
-          E('span', { className: 'dig-repo-name' }, t('status.loading')))
+          E('span', { className: 'board-repo-name' }, t('status.loading')))
       }
       /* A single repository still opens the switcher: its menu now carries
          "open another repository", which is the only way out of a workspace
          scan that found exactly one checkout. */
       if (props.repos.length === 0) {
         const only = null
-        return E('span', { className: 'dig-repo-static', title: only === null ? '' : only.path },
+        return E('span', { className: 'board-repo-static', title: only === null ? '' : only.path },
           E(Icon, { name: 'folder', size: 12 }),
-          E('span', { className: 'dig-repo-name' }, only === null ? t('repo.empty') : only.name))
+          E('span', { className: 'board-repo-name' }, only === null ? t('repo.empty') : only.name))
       }
       /* The switcher is a button over a panel-internal menu, not a native
          <select>: the OS-drawn popup ignores the panel theme entirely (light
          system colours over a dark translucent panel) and was unreadable. */
       let current = null
       for (const repo of props.repos) { if (repo.path === props.value) { current = repo; break } }
-      return E('span', { className: 'dig-select-wrap', title: current === null ? t('repo.switch') : current.path },
+      return E('span', { className: 'board-select-wrap', title: current === null ? t('repo.switch') : current.path },
         E(Icon, { name: 'folder', size: 12 }),
         E('button', {
           type: 'button',
-          className: 'dig-select dig-select-btn dig-select-repo',
+          className: 'board-select board-select-btn board-select-repo',
           onClick: props.onOpenMenu,
         },
-          E('span', { className: 'dig-repo-name' },
+          E('span', { className: 'board-repo-name' },
             current === null ? t('repo.pick') : current.name + (current.branch === null || current.branch === undefined ? '' : ' · ' + current.branch)),
           E(Icon, { name: 'chevron', size: 12 })))
     }
@@ -13526,31 +14957,31 @@ window.__ModuleLoader__.load({
       const label = props.label + ': ' + (current === undefined ? '' : current.label)
       return E('button', {
         type: 'button',
-        className: 'dig-filter-select' + (props.value === '' ? '' : ' dig-filter-on'),
+        className: 'board-filter-select' + (props.value === '' ? '' : ' board-filter-on'),
         title: props.hint === undefined ? label : props.hint,
         onClick: (event) => { if (props.onOpenMenu !== undefined) props.onOpenMenu(event, options) },
       },
-        E('span', { className: 'dig-filter-label' }, label),
+        E('span', { className: 'board-filter-label' }, label),
         E(Icon, { name: 'chevron', size: 11 }))
     }
 
     function RepoPicker(props) {
       const t = props.t
       const repos = props.repos
-      return E('div', { className: 'dig-picker' },
-        E('div', { className: 'dig-picker-title' }, repos.length === 0 ? t('repo.empty') : t('repo.pick')),
-        E('div', { className: 'dig-picker-sub' }, props.cwd),
+      return E('div', { className: 'board-picker' },
+        E('div', { className: 'board-picker-title' }, repos.length === 0 ? t('repo.empty') : t('repo.pick')),
+        E('div', { className: 'board-picker-sub' }, props.cwd),
         repos.map((repo) => E('button', {
           key: repo.path,
           type: 'button',
-          className: 'dig-picker-row',
+          className: 'board-picker-row',
           onClick: () => props.onPick(repo.path),
         },
-          E('span', { className: 'dig-picker-icon' }, E(Icon, { name: 'folder', size: 13 })),
-          E('span', { className: 'dig-picker-name' }, repo.name),
-          repo.branch === null || repo.branch === undefined ? null : E('span', { className: 'dig-badge' }, repo.branch),
-          E('span', { className: 'dig-picker-kind' }, repo.kind === 'workspace' ? t('repo.workspace') : repo.kind === 'manual' ? t('repo.manual') : t('repo.nested')),
-          E('span', { className: 'dig-picker-path' }, repo.path))),
+          E('span', { className: 'board-picker-icon' }, E(Icon, { name: 'folder', size: 13 })),
+          E('span', { className: 'board-picker-name' }, repo.name),
+          repo.branch === null || repo.branch === undefined ? null : E('span', { className: 'board-badge' }, repo.branch),
+          E('span', { className: 'board-picker-kind' }, repo.kind === 'workspace' ? t('repo.workspace') : repo.kind === 'manual' ? t('repo.manual') : t('repo.nested')),
+          E('span', { className: 'board-picker-path' }, repo.path))),
         E(ManualRepoEntry, { t: t, onOpen: props.onOpenRepo }))
     }
 
@@ -13575,7 +15006,7 @@ window.__ModuleLoader__.load({
       // double-click BROWSES that branch's commit history (checkout moved into
       // the right-click menu), right-click has the whole menu.
       return E('div', {
-        className: 'dig-row dig-row-' + kind + (props.selected === true ? ' dig-row-selected' : ''),
+        className: 'board-row board-row-' + kind + (props.selected === true ? ' board-row-selected' : ''),
         style: { paddingLeft: (BRANCH_INDENT_BASE + (props.depth === undefined ? 0 : props.depth) * BRANCH_INDENT_STEP) + 'px' },
         /* Rubber-band anchor: the marquee intersects [data-mkey] rows to
            rebuild the picked set (selKey = local:/remote:/tag: prefixed). */
@@ -13585,8 +15016,8 @@ window.__ModuleLoader__.load({
         onDoubleClick: () => { if (props.onBrowse !== undefined) props.onBrowse(entry) },
         onContextMenu: (event) => { event.preventDefault(); props.onMenu(event, entry) },
       },
-        E('span', { className: 'dig-row-icon dig-tone-' + tone + (starred === true ? ' dig-star-filled' : '') }, E(Icon, { name: glyph, size: 12 })),
-        E('span', { className: 'dig-row-label' }, props.label === undefined ? entry.name : props.label),
+        E('span', { className: 'board-row-icon board-tone-' + tone + (starred === true ? ' board-star-filled' : '') }, E(Icon, { name: glyph, size: 12 })),
+        E('span', { className: 'board-row-label' }, props.label === undefined ? entry.name : props.label),
         // The inline "→ upstream" target was removed (v0.21.2): it ate the
         // label's width so long branch names truncated early, and the binding
         // is still one hover away (the row title keeps "name → upstream").
@@ -13594,11 +15025,11 @@ window.__ModuleLoader__.load({
         // it means this branch is checked out in ANOTHER working tree, which is why
         // git refuses to check it out here. An icon plus a spelled-out tooltip says so.
         entry.worktree === null || entry.worktree === undefined ? null : E('span', {
-          className: 'dig-badge dig-badge-muted dig-badge-worktree',
+          className: 'board-badge board-badge-muted board-badge-worktree',
           title: t('branches.worktree') + ': ' + entry.worktree,
         }, E(Icon, { name: 'folder', size: 10 })),
-        entry.ahead > 0 ? E('span', { className: 'dig-badge dig-badge-ahead' }, '↑' + entry.ahead) : null,
-        entry.behind > 0 ? E('span', { className: 'dig-badge dig-badge-behind' }, '↓' + entry.behind) : null)
+        entry.ahead > 0 ? E('span', { className: 'board-badge board-badge-ahead' }, '↑' + entry.ahead) : null,
+        entry.behind > 0 ? E('span', { className: 'board-badge board-badge-behind' }, '↓' + entry.behind) : null)
     }
 
     function BranchTree(props) {
@@ -13769,15 +15200,15 @@ window.__ModuleLoader__.load({
           const id = prefix === '' ? name : prefix + '/' + name
           const open = foldedFolders[id] !== true
           const child = node.folders.get(name)
-          out.push(E('div', { className: 'dig-branch-folder', key: 'dir:' + id },
+          out.push(E('div', { className: 'board-branch-folder', key: 'dir:' + id },
             E('button', {
-              type: 'button', className: 'dig-folder-head',
+              type: 'button', className: 'board-folder-head',
               style: { paddingLeft: (BRANCH_INDENT_BASE + depth * BRANCH_INDENT_STEP) + 'px' },
               onClick: () => setFoldedFolders((previous) => Object.assign({}, previous, { [id]: previous[id] !== true })),
             },
-              E('span', { className: 'dig-chevron' + (open ? ' dig-chevron-open' : '') }, E(Icon, { name: 'chevron', size: 10 })),
-              E('span', { className: 'dig-folder-name' }, name),
-              E('span', { className: 'dig-count' }, String(countLeaves(child)))),
+              E('span', { className: 'board-chevron' + (open ? ' board-chevron-open' : '') }, E(Icon, { name: 'chevron', size: 10 })),
+              E('span', { className: 'board-folder-name' }, name),
+              E('span', { className: 'board-count' }, String(countLeaves(child)))),
             open ? rowsOf(child, id, depth + 1) : null))
         }
         for (const leaf of node.leaves) out.push(branchRow(leaf.entry, leaf.label, depth))
@@ -13785,16 +15216,16 @@ window.__ModuleLoader__.load({
       }
       /* ns (v0.19.9) namespaces the fold ids of a grouped section ("remote/…")
          so its folders remember their state independently of the local ones. */
-      const section = (key, title, entries, decorate, grouped, ns, nameOf) => E('div', { className: 'dig-section', key: key },
+      const section = (key, title, entries, decorate, grouped, ns, nameOf) => E('div', { className: 'board-section', key: key },
         E('button', {
-          type: 'button', className: 'dig-section-head',
+          type: 'button', className: 'board-section-head',
           onClick: () => setCollapsed((previous) => Object.assign({}, previous, { [key]: !previous[key] })),
         },
-          E('span', { className: 'dig-chevron' + (collapsed[key] === true ? '' : ' dig-chevron-open') }, E(Icon, { name: 'chevron', size: 12 })),
+          E('span', { className: 'board-chevron' + (collapsed[key] === true ? '' : ' board-chevron-open') }, E(Icon, { name: 'chevron', size: 12 })),
           // No count here: a bare digit next to the section name read as another
           // column instead of a total (reported on v0.3.10).
           E('span', null, title)),
-        collapsed[key] === true ? null : E('div', { className: 'dig-section-body' },
+        collapsed[key] === true ? null : E('div', { className: 'board-section-body' },
           grouped === true
             ? rowsOf(forestOf(entries.map((entry) => decorate(entry)), nameOf), ns || '', 0)
             : entries.map((entry) => branchRow(decorate(entry), undefined, 0))))
@@ -13890,7 +15321,7 @@ window.__ModuleLoader__.load({
         }
       }
       return E('div', {
-        className: 'dig-tree',
+        className: 'board-tree',
         ref: treeHostRef,
         tabIndex: 0,
         onKeyDown: onTreeKeyDown,
@@ -13898,14 +15329,14 @@ window.__ModuleLoader__.load({
           if (isTypingTarget(event.target) === false) event.currentTarget.focus({ preventScroll: true })
         },
       },
-        E('div', { className: 'dig-search' },
+        E('div', { className: 'board-search' },
           E('input', {
-            className: 'dig-input dig-input-compact', value: filter, spellCheck: false,
+            className: 'board-input board-input-compact', value: filter, spellCheck: false,
             placeholder: t('branches.filter'),
             onChange: (event) => setFilter(event.target.value),
           })),
         E('div', {
-          className: 'dig-tree-scroll',
+          className: 'board-tree-scroll',
           ref: treeScrollRef,
           onPointerDown: treeMarquee.onPointerDown,
           onClickCapture: (event) => {
@@ -13921,8 +15352,8 @@ window.__ModuleLoader__.load({
             }
           },
         },
-          headEntry === null ? E('div', { className: 'dig-section-head dig-section-head-static' }, t('branches.head')) : E('div', {
-            className: 'dig-section-head dig-section-head-static dig-head-branch',
+          headEntry === null ? E('div', { className: 'board-section-head board-section-head-static' }, t('branches.head')) : E('div', {
+            className: 'board-section-head board-section-head-static board-head-branch',
             title: headEntry.name + ' · ' + t('branches.headHint'),
             onClick: (event) => { event.stopPropagation(); handlePick(event, headEntry, branchSelKeyOf(headEntry)) },
             onDoubleClick: () => { if (props.onBrowse !== undefined) props.onBrowse(headEntry) },
@@ -14048,7 +15479,7 @@ window.__ModuleLoader__.load({
          folder head indents one 12px step past the base 26px. */
       const depth = typeof props.depth === 'number' ? props.depth : -1
       return E('div', {
-        className: 'dig-row dig-row-file' + (props.selected === true ? ' dig-row-selected' : '') + (depth >= 0 ? ' dig-row-nested' : ''),
+        className: 'board-row board-row-file' + (props.selected === true ? ' board-row-selected' : '') + (depth >= 0 ? ' board-row-nested' : ''),
         style: depth >= 0 ? { paddingLeft: (26 + depth * 12) + 'px' } : undefined,
         title: item.origPath === undefined ? item.path : item.origPath + ' → ' + item.path,
         /* The click is handled ONE level up (ChangesPanel): plain click only
@@ -14059,20 +15490,20 @@ window.__ModuleLoader__.load({
         onContextMenu: (event) => { event.preventDefault(); props.onMenu(event, item, props.group) },
       },
         FileTypeGlyph({ path: item.path }),
-        E('span', { className: 'dig-file-status dig-file-status-' + (status === '?' ? 'U' : status) }, status),
+        E('span', { className: 'board-file-status board-file-status-' + (status === '?' ? 'U' : status) }, status),
         // An ignored DIRECTORY comes back as "dist/" (ls-files --directory), whose
         // basename is empty — show the whole path instead of a blank label.
-        E('span', { className: 'dig-row-label' }, item.path.slice(-1) === '/' ? item.path : baseName(item.path)),
+        E('span', { className: 'board-row-label' }, item.path.slice(-1) === '/' ? item.path : baseName(item.path)),
         // In dir-grouped mode the folder head already names the directory —
         // repeating the full path at the end of every nested row is what made
         // the tree read as a flat list (v0.18.5). Flat modes keep it.
-        depth >= 0 ? null : E('span', { className: 'dig-row-sub dig-row-dir' }, item.path.slice(-1) === '/' ? '' : dirName(item.path)),
-        item.additions > 0 ? E('span', { className: 'dig-stat-add' }, '+' + item.additions) : null,
-        item.deletions > 0 ? E('span', { className: 'dig-stat-del' }, '-' + item.deletions) : null,
+        depth >= 0 ? null : E('span', { className: 'board-row-sub board-row-dir' }, item.path.slice(-1) === '/' ? '' : dirName(item.path)),
+        item.additions > 0 ? E('span', { className: 'board-stat-add' }, '+' + item.additions) : null,
+        item.deletions > 0 ? E('span', { className: 'board-stat-del' }, '-' + item.deletions) : null,
         readOnly ? null : (props.group === 'staged'
-          ? E('button', { type: 'button', className: 'dig-mini', title: props.unstageLabel, onClick: (event) => { event.stopPropagation(); props.onUnstage(item) } }, E(Icon, { name: 'minus', size: 12 }))
-          : E('button', { type: 'button', className: 'dig-mini', title: props.stageLabel, onClick: (event) => { event.stopPropagation(); props.onStage(item) } }, E(Icon, { name: 'plus', size: 12 }))),
-        readOnly ? null : E('button', { type: 'button', className: 'dig-mini', title: props.discardLabel, onClick: (event) => { event.stopPropagation(); props.onDiscard(item, props.group) } }, E(Icon, { name: 'undo', size: 12 })))
+          ? E('button', { type: 'button', className: 'board-mini', title: props.unstageLabel, onClick: (event) => { event.stopPropagation(); props.onUnstage(item) } }, E(Icon, { name: 'minus', size: 12 }))
+          : E('button', { type: 'button', className: 'board-mini', title: props.stageLabel, onClick: (event) => { event.stopPropagation(); props.onStage(item) } }, E(Icon, { name: 'plus', size: 12 }))),
+        readOnly ? null : E('button', { type: 'button', className: 'board-mini', title: props.discardLabel, onClick: (event) => { event.stopPropagation(); props.onDiscard(item, props.group) } }, E(Icon, { name: 'undo', size: 12 })))
     }, (prev, next) => prev.item === next.item && prev.group === next.group && prev.t === next.t && prev.stageLabel === next.stageLabel && prev.unstageLabel === next.unstageLabel && prev.discardLabel === next.discardLabel && prev.selected === next.selected && prev.depth === next.depth && prev.onRowClick === next.onRowClick && prev.onDblClick === next.onDblClick && prev.onMenu === next.onMenu && prev.onStage === next.onStage && prev.onUnstage === next.onUnstage && prev.onDiscard === next.onDiscard)
 
     function ChangesPanel(props) {
@@ -14317,20 +15748,20 @@ window.__ModuleLoader__.load({
       const changeOffsets = useMemo(() => changeRowOffsets(changeItems), [changeItems])
       const renderChangeItem = (row) => {
         if (row.kind === 'row') return entryRow(row)
-        if (row.kind === 'group') return E('div', { className: 'dig-group-head' },
+        if (row.kind === 'group') return E('div', { className: 'board-group-head' },
           E('span', null, fill(t('counts.' + row.group), { n: row.count })),
-          row.group === 'staged' ? E('button', { type: 'button', className: 'dig-link', onClick: props.onUnstageAll }, t('changes.unstageAll')) : null,
-          row.group === 'unstaged' || row.group === 'untracked' ? E('button', { type: 'button', className: 'dig-link', onClick: () => props.onStageAll(changes[row.group]) }, t('changes.stageAll')) : null)
+          row.group === 'staged' ? E('button', { type: 'button', className: 'board-link', onClick: props.onUnstageAll }, t('changes.unstageAll')) : null,
+          row.group === 'unstaged' || row.group === 'untracked' ? E('button', { type: 'button', className: 'board-link', onClick: () => props.onStageAll(changes[row.group]) }, t('changes.stageAll')) : null)
         return E('button', {
-          type: 'button', className: 'dig-folder-head',
+          type: 'button', className: 'board-folder-head',
           style: row.dir === '' ? undefined : { paddingLeft: (4 + row.depth * 12) + 'px' },
           onClick: () => setFoldedDirs((previous) => Object.assign({}, previous, { [row.id]: previous[row.id] !== true })),
           onContextMenu: (event) => { event.preventDefault(); props.onFolderMenu(event, row.dir, row.group) },
         },
-          E('span', { className: 'dig-chevron' + (row.open ? ' dig-chevron-open' : '') }, E(Icon, { name: 'chevron', size: 10 })),
-          E('span', { className: 'dig-row-icon dig-tone-accent' }, E(Icon, { name: 'folder', size: 10 })),
-          E('span', { className: 'dig-folder-name' }, row.label === null ? t('changes.rootDir') : row.label),
-          E('span', { className: 'dig-count' }, String(row.count)))
+          E('span', { className: 'board-chevron' + (row.open ? ' board-chevron-open' : '') }, E(Icon, { name: 'chevron', size: 10 })),
+          E('span', { className: 'board-row-icon board-tone-accent' }, E(Icon, { name: 'folder', size: 10 })),
+          E('span', { className: 'board-folder-name' }, row.label === null ? t('changes.rootDir') : row.label),
+          E('span', { className: 'board-count' }, String(row.count)))
       }
       /* Render-phase mirrors: the drag-select and Shift-range logic read these
          through refs, so their callbacks keep stable identities (invariant 12:
@@ -14360,16 +15791,16 @@ window.__ModuleLoader__.load({
          so the narrow column is not silent about failures any more. */
       const aiFixedNote = aiFixed === null ? null : E('span', null, fill(t('changes.aiFixed'), { model: aiFixed }))
       const aiFollowButton = aiFixed === null ? null : E('button', {
-        type: 'button', className: 'dig-link dig-commit-ai-follow', 'data-ai-follow': '',
+        type: 'button', className: 'board-link board-commit-ai-follow', 'data-ai-follow': '',
         onClick: () => { aiFollowSession() },
       }, t('changes.aiFollow'))
       const aiNoticeRow = aiNote === null && aiFixedNote === null ? null : E('div', {
-        className: 'dig-commit-ai-note', 'data-ai-note': '',
+        className: 'board-commit-ai-note', 'data-ai-note': '',
       }, aiNote === null ? null : E('span', null, aiNote), aiFixedNote, aiFollowButton)
       const composer = props.compact === true
-        ? E('div', { className: 'dig-commit-box dig-commit-box-compact' },
+        ? E('div', { className: 'board-commit-box board-commit-box-compact' },
             E('input', {
-              className: 'dig-input dig-input-compact', value: message, spellCheck: false,
+              className: 'board-input board-input-compact', value: message, spellCheck: false,
               placeholder: t('changes.commitPlaceholder'),
               onChange: (event) => setMessage(event.target.value),
               onKeyDown: (event) => {
@@ -14377,67 +15808,67 @@ window.__ModuleLoader__.load({
               },
             }),
             E('button', {
-              type: 'button', className: 'dig-btn dig-btn-small dig-btn-ai',
+              type: 'button', className: 'board-btn board-btn-small board-btn-ai',
               disabled: aiBusy === true || props.busy === true,
               title: t('changes.aiQuota'),
               onClick: () => { if (message.trim() === '') void aiRun(); else setAiAsk(true) },
             }, aiBusy === true ? t('changes.aiBusy') : t('changes.aiWrite')),
             E(ModelRoutePicker, { sessionId: props.sessionId, t: t, ctx: props.ctx }),
             E('button', {
-              type: 'button', className: 'dig-btn dig-btn-primary dig-btn-small',
+              type: 'button', className: 'board-btn board-btn-primary board-btn-small',
               disabled: message.trim() === '' || props.busy === true,
               onClick: () => { submit(false) },
             }, t('changes.commit')),
             aiNoticeRow,
-            E('span', { className: 'dig-commit-ai-hint dig-commit-ai-hint-block' }, t('changes.aiQuota')))
-        : E('div', { className: 'dig-commit-box' },
+            E('span', { className: 'board-commit-ai-hint board-commit-ai-hint-block' }, t('changes.aiQuota')))
+        : E('div', { className: 'board-commit-box' },
             E('textarea', {
-              className: 'dig-textarea', value: message, spellCheck: false,
+              className: 'board-textarea', value: message, spellCheck: false,
               placeholder: t('changes.commitPlaceholder'),
               onChange: (event) => setMessage(event.target.value),
               onKeyDown: (event) => {
                 if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); submit() }
               },
             }),
-            E('div', { className: 'dig-commit-ai' },
+            E('div', { className: 'board-commit-ai' },
               E('button', {
-                type: 'button', className: 'dig-btn dig-btn-small dig-btn-ai',
+                type: 'button', className: 'board-btn board-btn-small board-btn-ai',
                 disabled: aiBusy === true || props.busy === true,
                 onClick: () => { if (message.trim() === '') void aiRun(); else setAiAsk(true) },
               }, aiBusy === true ? t('changes.aiBusy') : t('changes.aiWrite')),
               E(ModelRoutePicker, { sessionId: props.sessionId, t: t, ctx: props.ctx }),
-              E('span', { className: 'dig-commit-ai-hint' }, t('changes.aiQuota')),
+              E('span', { className: 'board-commit-ai-hint' }, t('changes.aiQuota')),
               aiUndo === null ? null : E('button', {
-                type: 'button', className: 'dig-link',
+                type: 'button', className: 'board-link',
                 onClick: () => { setMessage(aiUndo); setAiUndo(null); setAiNote(null) },
               }, t('changes.aiUndo'))),
             aiNoticeRow,
-            E('div', { className: 'dig-commit-actions' },
-              E('label', { className: 'dig-check' },
+            E('div', { className: 'board-commit-actions' },
+              E('label', { className: 'board-check' },
                 E('input', { type: 'checkbox', checked: amend, onChange: (event) => setAmend(event.target.checked) }),
                 E('span', null, t('changes.amend'))),
               E('button', {
-                type: 'button', className: 'dig-btn dig-btn-primary',
+                type: 'button', className: 'board-btn board-btn-primary',
                 disabled: message.trim() === '' || props.busy === true,
                 onClick: () => { submit(false) },
               }, t('changes.commit')),
               E('button', {
-                type: 'button', className: 'dig-btn',
+                type: 'button', className: 'board-btn',
                 disabled: message.trim() === '' || props.busy === true,
                 onClick: () => { submit(true) },
               }, t('changes.commitAndPush'))))
       // Folding hides the FILE LIST only. The commit box is the panel's primary
       // action and used to vanish together with the list, leaving an empty pane
       // with no way to commit anything (reported on v0.3.5).
-      const head = props.hideHeader === true ? null : E('div', { className: 'dig-section-head dig-changes-head' },
+      const head = props.hideHeader === true ? null : E('div', { className: 'board-section-head board-changes-head' },
         E('button', {
-          type: 'button', className: 'dig-section-toggle',
+          type: 'button', className: 'board-section-toggle',
           onClick: () => setCollapsed((value) => !value),
         },
-          E('span', { className: 'dig-chevron' + (collapsed ? '' : ' dig-chevron-open') }, E(Icon, { name: 'chevron', size: 12 })),
+          E('span', { className: 'board-chevron' + (collapsed ? '' : ' board-chevron-open') }, E(Icon, { name: 'chevron', size: 12 })),
           E('span', null, t('changes.title')),
-          E('span', { className: 'dig-count' }, String(total))),
-        E('span', { className: 'dig-topbar-spacer' }),
+          E('span', { className: 'board-count' }, String(total))),
+        E('span', { className: 'board-topbar-spacer' }),
         /* The four header toggles (group-by / expand / fold / ignored) moved
            INTO the ⋯ menu (v0.16.1, user request): one consistent entry point
            instead of five small buttons, same actions, same state. */
@@ -14445,26 +15876,26 @@ window.__ModuleLoader__.load({
           type: 'button',
           /* Same 24px footprint and 15px glyph as the rail buttons above — the
              user asked for one consistent size across both rows. */
-          className: 'dig-icon-btn',
+          className: 'board-icon-btn',
           title: t('toolbar.more'),
           'data-action': 'more',
           onClick: (event) => props.onMoreMenu(event),
         }, E(Icon, { name: 'more', size: 18 })))
       /* The selection action bar: visible only while a multi-select exists, so
          the mouse-only path (no right-click, no keyboard) keeps full power. */
-      const selectionBar = selection.size === 0 ? null : E('div', { className: 'dig-selection-bar', 'data-cordis-panel': '' },
-        E('span', { className: 'dig-selection-count' }, fill(t('selection.count'), { n: selection.size })),
-        props.onBulkStage === undefined ? null : E('button', { type: 'button', className: 'dig-link', onClick: () => props.onBulkStage() }, t('action.stage')),
-        props.onBulkUnstage === undefined ? null : E('button', { type: 'button', className: 'dig-link', onClick: () => props.onBulkUnstage() }, t('action.unstage')),
-        props.onBulkDiscard === undefined ? null : E('button', { type: 'button', className: 'dig-link dig-link-danger', onClick: () => props.onBulkDiscard() }, t('action.discard')),
-        props.onCopySelection === undefined ? null : E('button', { type: 'button', className: 'dig-link', onClick: () => props.onCopySelection() }, t('selection.copyPaths')),
-        E('button', { type: 'button', className: 'dig-link', onClick: () => { setSelection((previous) => selectionSetOf(previous, EMPTY_SELECTION)) } }, t('selection.clear')))
-      return E('div', { className: 'dig-changes', ref: changesHostRef },
+      const selectionBar = selection.size === 0 ? null : E('div', { className: 'board-selection-bar', 'data-cordis-panel': '' },
+        E('span', { className: 'board-selection-count' }, fill(t('selection.count'), { n: selection.size })),
+        props.onBulkStage === undefined ? null : E('button', { type: 'button', className: 'board-link', onClick: () => props.onBulkStage() }, t('action.stage')),
+        props.onBulkUnstage === undefined ? null : E('button', { type: 'button', className: 'board-link', onClick: () => props.onBulkUnstage() }, t('action.unstage')),
+        props.onBulkDiscard === undefined ? null : E('button', { type: 'button', className: 'board-link board-link-danger', onClick: () => props.onBulkDiscard() }, t('action.discard')),
+        props.onCopySelection === undefined ? null : E('button', { type: 'button', className: 'board-link', onClick: () => props.onCopySelection() }, t('selection.copyPaths')),
+        E('button', { type: 'button', className: 'board-link', onClick: () => { setSelection((previous) => selectionSetOf(previous, EMPTY_SELECTION)) } }, t('selection.clear')))
+      return E('div', { className: 'board-changes', ref: changesHostRef },
         aiConfirmDialog,
         head,
-        E('div', { className: 'dig-changes-body' },
+        E('div', { className: 'board-changes-body' },
           E('div', {
-            className: 'dig-changes-list', ref: changesScrollRef,
+            className: 'board-changes-list', ref: changesScrollRef,
             /* Focusable list: the keyboard shortcuts (Ctrl+C / Del / Ctrl+A /
                Esc) land on whichever list currently holds focus. */
             tabIndex: 0,
@@ -14477,7 +15908,7 @@ window.__ModuleLoader__.load({
               if (changeMarquee.swallowRef.current === true) { event.preventDefault(); event.stopPropagation(); return }
               /* Blank clicks report ownership even when this list is empty. */
               const target = event.target
-              if (target instanceof Element && target.closest('.dig-row,.dig-group-head,button,input,textarea,select,a') === null) {
+              if (target instanceof Element && target.closest('.board-row,.board-group-head,button,input,textarea,select,a') === null) {
                 setSelection((previous) => selectionSetOf(previous, EMPTY_SELECTION))
               }
             },
@@ -14488,7 +15919,7 @@ window.__ModuleLoader__.load({
                  arrives there is nothing to describe — that is a load, not a
                  clean tree (a cold index over a huge repository can take a
                  while, and 'no pending changes' read as a hang). */
-              total === 0 && ignored.length === 0 ? E('div', { className: 'dig-empty', key: 'empty' }, summary === null ? t('status.loading') : t('changes.empty')) : null,
+              total === 0 && ignored.length === 0 ? E('div', { className: 'board-empty', key: 'empty' }, summary === null ? t('status.loading') : t('changes.empty')) : null,
               /* Windowed slice: spacers above/below stand in for the unmounted
                  rows (fixed heights, see ITEM_HEIGHTS). */
               winFirst > 0 ? E('div', { key: 'pad-top', style: { height: String(changeOffsets[winFirst]) + 'px' } }) : null,
@@ -14537,7 +15968,7 @@ window.__ModuleLoader__.load({
        Row heights are FIXED constants — the CSS pins each row kind to an exact
        height, so a prefix-sum index plus binary search locates the first
        visible item without measuring. */
-    const HISTORY_ROW_H = 28 /* .dig-commit: height 26 + 2×1px padding */
+    const HISTORY_ROW_H = 28 /* .board-commit: height 26 + 2×1px padding */
     const ITEM_HEIGHTS = { group: 21, folder: 16, row: 24 }
     const WINDOW_OVERSCAN = 6
 
@@ -14711,7 +16142,7 @@ window.__ModuleLoader__.load({
     function MarqueeBox(props) {
       if (props.box === null) return null
       return E('div', {
-        className: 'dig-marquee',
+        className: 'board-marquee',
         style: { left: props.box.x + 'px', top: props.box.y + 'px', width: props.box.w + 'px', height: props.box.h + 'px' },
       })
     }
@@ -14780,7 +16211,7 @@ window.__ModuleLoader__.load({
            hovered row's lane into data-hover-lane, and generated CSS dims every
            graph stroke whose data-lane differs — zero React re-renders. */
         'data-lane': String(props.row.lane),
-        className: 'dig-commit' + (props.selected === true ? ' dig-commit-selected' : ''),
+        className: 'board-commit' + (props.selected === true ? ' board-commit-selected' : ''),
         /* Modifier handling lives in HistoryList (it owns the rendered row
            order the Shift-range walks); a plain click only selects and the
            DOUBLE-click opens the detail (v0.18.3, same model as the tree). */
@@ -14789,22 +16220,22 @@ window.__ModuleLoader__.load({
         onContextMenu: (event) => { event.preventDefault(); props.onMenu(event, commit) },
       },
         E('span', {
-          className: 'dig-commit-date',
+          className: 'board-commit-date',
           'data-format': absoluteDate ? 'absolute' : 'relative',
           /* The column shows one form and the tooltip carries the other, so the
              absolute reading never loses the "how long ago" it replaced. An
              unreadable timestamp keeps the cell empty and gets no tooltip. */
           title: dateTitle,
         }, dateText),
-        E('span', { className: 'dig-commit-author', title: commit.author }, commit.author),
+        E('span', { className: 'board-commit-author', title: commit.author }, commit.author),
         E(GraphCell, { row: props.row, height: 26 }),
         shown.map((decoration, index) => E('span', {
           key: decoration.kind + ':' + decoration.name + ':' + index,
-          className: 'dig-ref dig-ref-' + decoration.kind,
+          className: 'board-ref board-ref-' + decoration.kind,
           title: badgeTitle(decoration),
         }, refLabel(decoration))),
         hidden > 0 || folded.length > 0 ? E('span', {
-          className: 'dig-ref dig-ref-more',
+          className: 'board-ref board-ref-more',
           title: kept.slice(3).map(refLabel).concat(folded.map((name) => '⇅ ' + name)).join('\n'),
           onClick: (event) => {
             event.stopPropagation()
@@ -14824,8 +16255,8 @@ window.__ModuleLoader__.load({
             props.openMenuAt(event, entries)
           },
         }, '+' + String(hidden + folded.length)) : null,
-        E('span', { className: 'dig-commit-subject', title: commit.subject }, commit.subject),
-        E('span', { className: 'dig-commit-fill' }))
+        E('span', { className: 'board-commit-subject', title: commit.subject }, commit.subject),
+        E('span', { className: 'board-commit-fill' }))
     }, (prev, next) => prev.commit === next.commit && prev.row === next.row && prev.selected === next.selected && prev.t === next.t)
 
     function sinceThreshold(key) {
@@ -14884,6 +16315,11 @@ window.__ModuleLoader__.load({
       const [refName, setRefName] = useState('')
       const [since, setSince] = useState('')
       const [order, setOrder] = useState('desc')
+      /* Advanced filters stay behind a funnel toggle, the way desktop Git
+         clients (GitHub Desktop, Fork, Sourcetree) keep history toolbars to
+         search + sort at rest. The open drawer is in flow, so it never covers
+         commit rows or depends on an opaque popover surface. */
+      const [filtersOpen, setFiltersOpen] = useState(false)
       const [pathDraft, setPathDraft] = useState(props.pathFilter === undefined ? '' : props.pathFilter)
 
       useEffect(() => { setPathDraft(props.pathFilter === undefined ? '' : props.pathFilter) }, [props.pathFilter])
@@ -15099,7 +16535,8 @@ window.__ModuleLoader__.load({
         }
         if (props.onKeyDown !== undefined) props.onKeyDown(event)
       }
-      const dirtyFilter = text !== '' || author !== '' || refName !== '' || since !== '' || (props.pathFilter !== undefined && props.pathFilter !== '')
+      const scoped = props.scope !== undefined && props.scope !== '' && props.scope !== '*'
+      const dirtyFilter = text !== '' || author !== '' || refName !== '' || since !== '' || scoped || (props.pathFilter !== undefined && props.pathFilter !== '')
       const applyPath = (value) => { if (props.onPathFilter !== undefined) props.onPathFilter(value) }
       const clearAll = () => {
         setText('')
@@ -15108,6 +16545,7 @@ window.__ModuleLoader__.load({
         setSince('')
         setPathDraft('')
         applyPath('')
+        if (typeof props.onScopeChange === 'function') props.onScopeChange('')
       }
 
       /* Every filter opens the same in-panel menu; a checked row marks the active
@@ -15124,64 +16562,82 @@ window.__ModuleLoader__.load({
           })))
         }
         const allOption = { value: '', label: t('filter.all') }
-        const filterBar = props.hideSearch === true ? null : E('div', { className: 'dig-filters' },
-        E('input', {
-          className: 'dig-input dig-input-compact dig-filter-text', value: text, spellCheck: false,
-          placeholder: t('history.filter'),
-          onChange: (event) => setText(event.target.value),
-        }),
-        E(FilterSelect, {
-          label: t('history.scope'), value: props.scope === undefined ? '' : props.scope,
-          hint: t('history.scope'),
-          options: [
-            { value: '', label: t('history.scopeCurrent') },
-            { value: '*', label: t('history.scopeAll') },
-          ].concat(scopeBranches.map((name) => ({ value: name, label: name }))),
-          onOpenMenu: (event, options) => openFilterMenu(event, options, props.scope === undefined ? '' : props.scope, (value) => {
-            if (props.onScopeChange !== undefined) props.onScopeChange(value)
-          }),
-        }),
-        E(FilterSelect, {
-          label: t('filter.branch'), value: refName, hint: t('filter.branch'),
-          options: [allOption].concat(refOptions.map((name) => ({ value: name, label: name }))),
-          onOpenMenu: (event, options) => openFilterMenu(event, options, refName, setRefName),
-        }),
-        E(FilterSelect, {
-          label: t('filter.user'), value: author, hint: t('filter.user'),
-          /* "Me" first (v0.19.3): resolved from git config and offered even
-             when this branch has no commits of mine — selecting it over an
-             empty list is the answer "I never committed here". */
-          options: [allOption]
-            .concat(me !== null && me.name !== '' ? [{ value: me.name, label: t('history.me') + ' (' + me.name + ')' }] : [])
-            .concat(authors.map((name) => ({ value: name, label: name }))),
-          onOpenMenu: (event, options) => openFilterMenu(event, options, author, setAuthor),
-        }),
-        E(FilterSelect, {
-          label: t('filter.date'), value: since, hint: t('filter.date'),
-          options: [allOption,
-            { value: 'today', label: t('filter.today') },
-            { value: 'week', label: t('filter.week') },
-            { value: 'month', label: t('filter.month') },
-            { value: 'year', label: t('filter.year') }],
-          onOpenMenu: (event, options) => openFilterMenu(event, options, since, setSince),
-        }),
-        E('form', {
-          className: 'dig-filter-path',
-          onSubmit: (event) => { event.preventDefault(); applyPath(pathDraft.trim()) },
-        }, E('input', {
-          className: 'dig-input dig-input-compact', value: pathDraft, spellCheck: false,
-          placeholder: t('filter.pathPlaceholder'),
-          onChange: (event) => setPathDraft(event.target.value),
-        })),
-        E('button', {
-          type: 'button', className: 'dig-icon-btn dig-icon-btn-small',
-          title: order === 'desc' ? t('filter.sortDesc') : t('filter.sortAsc'),
-          onClick: () => setOrder(order === 'desc' ? 'asc' : 'desc'),
-        }, E(Icon, { name: order === 'desc' ? 'down' : 'up', size: 12 })),
-        dirtyFilter ? E('button', {
-          type: 'button', className: 'dig-icon-btn dig-icon-btn-small', title: t('filter.clear'),
-          onClick: clearAll,
-        }, E(Icon, { name: 'close', size: 12 })) : null)
+        /* One calm command row: search dominates, sort and filter are icon
+           verbs. Scope, branch, user, date and path live in the expandable
+           drawer below it; a tinted funnel and its count badge keep active
+           narrowing visible while the drawer is closed. */
+        const activeFilterCount = [scoped, refName !== '', author !== '', since !== '', props.pathFilter !== undefined && props.pathFilter !== ''].filter(Boolean).length
+        const filterLabels = [t('history.scope'), t('filter.branch'), t('filter.user'), t('filter.date'), t('filter.path')]
+        const filterTitle = filterLabels.join(' / ')
+        const filterBar = props.hideSearch === true ? null : E(Fragment, null,
+          E('div', { className: 'board-filters' },
+            E('input', {
+              className: 'board-input board-input-compact board-filter-text', value: text, spellCheck: false,
+              placeholder: t('history.filter'),
+              onChange: (event) => setText(event.target.value),
+            }),
+            E('button', {
+              type: 'button', className: 'board-icon-btn board-icon-btn-small',
+              title: order === 'desc' ? t('filter.sortDesc') : t('filter.sortAsc'),
+              onClick: () => setOrder(order === 'desc' ? 'asc' : 'desc'),
+            }, E(Icon, { name: order === 'desc' ? 'down' : 'up', size: 12 })),
+            E('button', {
+              type: 'button',
+              className: 'board-icon-btn board-icon-btn-small board-filter-toggle' + (filtersOpen ? ' board-filter-toggle-open' : ''),
+              title: filterTitle, 'aria-label': filterTitle,
+              'aria-expanded': filtersOpen ? 'true' : 'false',
+              'data-action': 'filters',
+              onClick: () => setFiltersOpen((value) => !value),
+            }, E(Icon, { name: 'filter', size: 13 }),
+              activeFilterCount > 0 ? E('span', { className: 'board-filter-badge' }, String(activeFilterCount)) : null),
+            dirtyFilter ? E('button', {
+              type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('filter.clear'),
+              onClick: clearAll,
+            }, E(Icon, { name: 'close', size: 12 })) : null),
+          filtersOpen === true ? E('div', { className: 'board-filter-panel', 'data-open': 'true' },
+            E(FilterSelect, {
+              label: t('history.scope'), value: props.scope === undefined ? '' : props.scope,
+              hint: t('history.scope'),
+              options: [
+                { value: '', label: t('history.scopeCurrent') },
+                { value: '*', label: t('history.scopeAll') },
+              ].concat(scopeBranches.map((name) => ({ value: name, label: name }))),
+              onOpenMenu: (event, options) => openFilterMenu(event, options, props.scope === undefined ? '' : props.scope, (value) => {
+                if (props.onScopeChange !== undefined) props.onScopeChange(value)
+              }),
+            }),
+            E(FilterSelect, {
+              label: t('filter.branch'), value: refName, hint: t('filter.branch'),
+              options: [allOption].concat(refOptions.map((name) => ({ value: name, label: name }))),
+              onOpenMenu: (event, options) => openFilterMenu(event, options, refName, setRefName),
+            }),
+            E(FilterSelect, {
+              label: t('filter.user'), value: author, hint: t('filter.user'),
+              /* "Me" first (v0.19.3): resolved from git config and offered even
+                 when this branch has no commits of mine — selecting it over an
+                 empty list is the answer "I never committed here". */
+              options: [allOption]
+                .concat(me !== null && me.name !== '' ? [{ value: me.name, label: t('history.me') + ' (' + me.name + ')' }] : [])
+                .concat(authors.map((name) => ({ value: name, label: name }))),
+              onOpenMenu: (event, options) => openFilterMenu(event, options, author, setAuthor),
+            }),
+            E(FilterSelect, {
+              label: t('filter.date'), value: since, hint: t('filter.date'),
+              options: [allOption,
+                { value: 'today', label: t('filter.today') },
+                { value: 'week', label: t('filter.week') },
+                { value: 'month', label: t('filter.month') },
+                { value: 'year', label: t('filter.year') }],
+              onOpenMenu: (event, options) => openFilterMenu(event, options, since, setSince),
+            }),
+            E('form', {
+              className: 'board-filter-path',
+              onSubmit: (event) => { event.preventDefault(); applyPath(pathDraft.trim()) },
+            }, E('input', {
+              className: 'board-input board-input-compact', value: pathDraft, spellCheck: false,
+              placeholder: t('filter.pathPlaceholder'),
+              onChange: (event) => setPathDraft(event.target.value),
+            }))) : null)
 
       /* Windowed rendering: only the visible slice (± overscan) is mounted —
          "load more" into the hundreds still scrolls at frame rate. Spacers
@@ -15193,12 +16649,12 @@ window.__ModuleLoader__.load({
       /* Ascending renders oldest-first, so load-more (older commits) lives
          at the TOP; descending keeps it at the bottom where it always was. */
       const loadMoreButton = props.hasMore === true
-        ? E('button', { ref: loadMoreRef, type: 'button', className: 'dig-load-more', disabled: props.busy === true, onClick: requestMore }, t('history.loadMore'))
+        ? E('button', { ref: loadMoreRef, type: 'button', className: 'board-load-more', disabled: props.busy === true, onClick: requestMore }, t('history.loadMore'))
         : null
 
-      return E('div', { className: 'dig-history', ref: historyHostRef }, filterBar,
+      return E('div', { className: 'board-history', ref: historyHostRef }, filterBar,
         E('div', {
-          className: 'dig-history-scroll',
+          className: 'board-history-scroll',
           ref: historyScrollRef,
           tabIndex: 0,
           onKeyDown: onListKeyDown,
@@ -15207,7 +16663,7 @@ window.__ModuleLoader__.load({
             if (historyMarquee.swallowRef.current === true) { event.preventDefault(); event.stopPropagation(); return }
             /* v0.19.4: blank click clears — see the changes/tree twins. */
             const target = event.target
-            if (target instanceof Element && target.closest('.dig-commit,button,input,textarea,select,a') === null) {
+            if (target instanceof Element && target.closest('.board-commit,button,input,textarea,select,a') === null) {
               if (props.onPicksChange !== undefined) props.onPicksChange(new Set())
             }
           },
@@ -15220,7 +16676,7 @@ window.__ModuleLoader__.load({
              alternative is re-rendering every row on each hover change. */
           onMouseOver: (event) => {
             const host = event.currentTarget
-            const row = event.target instanceof Element ? event.target.closest('.dig-commit') : null
+            const row = event.target instanceof Element ? event.target.closest('.board-commit') : null
             const lane = row === null ? null : row.getAttribute('data-lane')
             if (lane === host.getAttribute('data-hover-lane')) return
             if (lane === null) host.removeAttribute('data-hover-lane')
@@ -15229,7 +16685,7 @@ window.__ModuleLoader__.load({
           onMouseLeave: (event) => event.currentTarget.removeAttribute('data-hover-lane'),
         },
           rows.length === 0
-            ? E('div', { className: 'dig-empty' }, dirtyFilter ? t('filter.none') : commitsLoaded ? t('history.empty') : t('status.loading'))
+            ? E('div', { className: 'board-empty' }, dirtyFilter ? t('filter.none') : commitsLoaded ? t('history.empty') : t('status.loading'))
             : null,
           order === 'asc' ? loadMoreButton : null,
           winStart > 0 ? E('div', { key: 'pad-top', style: { height: String(winStart * HISTORY_ROW_H) + 'px' } }) : null,
@@ -15249,21 +16705,21 @@ window.__ModuleLoader__.load({
     function CommitDetail(props) {
       const t = props.t
       const detail = props.detail
-      if (detail === null || detail === undefined) return E('div', { className: 'dig-empty' }, t('status.loading'))
-      return E('div', { className: 'dig-detail' },
-        E('div', { className: 'dig-detail-head' },
-          E('button', { type: 'button', className: 'dig-btn dig-btn-small', autoFocus: true, onClick: props.onBack }, '← ' + t('detail.back')),
-          E('span', { className: 'dig-mono' }, detail.shortHash),
-          E('span', { className: 'dig-detail-author' }, detail.author),
-          E('span', { className: 'dig-detail-date' }, shortDate(detail.date))),
-        E('div', { className: 'dig-detail-subject' }, detail.subject),
-        detail.body === undefined || detail.body.trim() === '' ? null : E('pre', { className: 'dig-detail-body' }, detail.body.trim()),
-        E('div', { className: 'dig-detail-files-head' }, t('detail.files') + ' · ' + String(detail.files.length)),
-        E('div', { className: 'dig-detail-files' },
-          detail.files.length === 0 ? E('div', { className: 'dig-empty' }, t('detail.noFiles')) : null,
+      if (detail === null || detail === undefined) return E('div', { className: 'board-empty' }, t('status.loading'))
+      return E('div', { className: 'board-detail' },
+        E('div', { className: 'board-detail-head' },
+          E('button', { type: 'button', className: 'board-btn board-btn-small', autoFocus: true, onClick: props.onBack }, '← ' + t('detail.back')),
+          E('span', { className: 'board-mono' }, detail.shortHash),
+          E('span', { className: 'board-detail-author' }, detail.author),
+          E('span', { className: 'board-detail-date' }, shortDate(detail.date))),
+        E('div', { className: 'board-detail-subject' }, detail.subject),
+        detail.body === undefined || detail.body.trim() === '' ? null : E('pre', { className: 'board-detail-body' }, detail.body.trim()),
+        E('div', { className: 'board-detail-files-head' }, t('detail.files') + ' · ' + String(detail.files.length)),
+        E('div', { className: 'board-detail-files' },
+          detail.files.length === 0 ? E('div', { className: 'board-empty' }, t('detail.noFiles')) : null,
           detail.files.map((file) => E('div', {
             key: file.path,
-            className: 'dig-row dig-row-file' + (props.selectedPath === file.path ? ' dig-row-selected' : ''),
+            className: 'board-row board-row-file' + (props.selectedPath === file.path ? ' board-row-selected' : ''),
             title: file.path,
             /* Same click model as everywhere else (v0.18.3): plain click only
                selects, DOUBLE-click opens the diff. */
@@ -15272,10 +16728,10 @@ window.__ModuleLoader__.load({
             onContextMenu: props.onFileMenu === undefined ? undefined : (event) => { event.preventDefault(); props.onFileMenu(event, file) },
           },
             FileTypeGlyph({ path: file.path }),
-            E('span', { className: 'dig-row-label' }, baseName(file.path)),
-            E('span', { className: 'dig-row-sub dig-row-dir' }, dirName(file.path)),
-            file.additions > 0 ? E('span', { className: 'dig-stat-add' }, '+' + file.additions) : null,
-            file.deletions > 0 ? E('span', { className: 'dig-stat-del' }, '-' + file.deletions) : null))))
+            E('span', { className: 'board-row-label' }, baseName(file.path)),
+            E('span', { className: 'board-row-sub board-row-dir' }, dirName(file.path)),
+            file.additions > 0 ? E('span', { className: 'board-stat-add' }, '+' + file.additions) : null,
+            file.deletions > 0 ? E('span', { className: 'board-stat-del' }, '-' + file.deletions) : null))))
     }
 
     /* Worktrees view (v0.22.0): the repository's real working trees, read from
@@ -15295,63 +16751,63 @@ window.__ModuleLoader__.load({
       }
       const badgesOf = (item) => {
         const badges = []
-        if (item.current === true) badges.push({ key: 'current', className: 'dig-wt-badge-current', label: t('worktrees.current'), title: undefined })
-        if (item.primary === true) badges.push({ key: 'primary', className: 'dig-wt-badge-primary', label: t('worktrees.primary'), title: undefined })
-        if (item.locked === true) badges.push({ key: 'locked', className: 'dig-wt-badge-locked', label: t('worktrees.locked'), title: item.lockReason === '' || item.lockReason === undefined ? t('worktrees.locked') : item.lockReason })
-        if (item.prunable === true) badges.push({ key: 'prunable', className: 'dig-wt-badge-prunable', label: t('worktrees.prunable'), title: item.pruneReason === '' || item.pruneReason === undefined ? t('worktrees.prunable') : item.pruneReason })
+        if (item.current === true) badges.push({ key: 'current', className: 'board-wt-badge-current', label: t('worktrees.current'), title: undefined })
+        if (item.primary === true) badges.push({ key: 'primary', className: 'board-wt-badge-primary', label: t('worktrees.primary'), title: undefined })
+        if (item.locked === true) badges.push({ key: 'locked', className: 'board-wt-badge-locked', label: t('worktrees.locked'), title: item.lockReason === '' || item.lockReason === undefined ? t('worktrees.locked') : item.lockReason })
+        if (item.prunable === true) badges.push({ key: 'prunable', className: 'board-wt-badge-prunable', label: t('worktrees.prunable'), title: item.pruneReason === '' || item.pruneReason === undefined ? t('worktrees.prunable') : item.pruneReason })
         return badges
       }
       const removable = (item) => item.current !== true && item.primary !== true && item.locked !== true && item.prunable !== true
-      return E('div', { className: 'dig-wt' },
-        E('div', { className: 'dig-wt-head' },
-          E('span', { className: 'dig-wt-title' }, t('worktrees.title')),
-          E('span', { className: 'dig-wt-count' }, String(items.length)),
-          E('span', { className: 'dig-topbar-spacer' }),
+      return E('div', { className: 'board-wt' },
+        E('div', { className: 'board-wt-head' },
+          E('span', { className: 'board-wt-title' }, t('worktrees.title')),
+          E('span', { className: 'board-wt-count' }, String(items.length)),
+          E('span', { className: 'board-topbar-spacer' }),
           E('button', {
-            type: 'button', className: 'dig-icon-btn', title: t('worktrees.new'), disabled: busy,
+            type: 'button', className: 'board-icon-btn', title: t('worktrees.new'), disabled: busy,
             onClick: props.onCreate,
           }, E(Icon, { name: 'branchCreate', size: 14 })),
           E('button', {
-            type: 'button', className: 'dig-icon-btn', title: t('worktrees.prune'), disabled: busy || hasPrunable !== true,
+            type: 'button', className: 'board-icon-btn', title: t('worktrees.prune'), disabled: busy || hasPrunable !== true,
             onClick: props.onPrune,
           }, E(Icon, { name: 'trash', size: 14 })),
           E('button', {
-            type: 'button', className: 'dig-icon-btn', title: t('worktrees.back'),
+            type: 'button', className: 'board-icon-btn', title: t('worktrees.back'),
             onClick: props.onBack,
           }, E(Icon, { name: 'chevron', size: 14 }))),
         items.length === 0
-          ? E('div', { className: 'dig-empty' }, t('worktrees.empty'))
-          : E('div', { className: 'dig-wt-scroll' }, items.map((item) => {
+          ? E('div', { className: 'board-empty' }, t('worktrees.empty'))
+          : E('div', { className: 'board-wt-scroll' }, items.map((item) => {
             const badges = badgesOf(item)
             const label = item.detached === true ? t('worktrees.detached') : String(item.branch === undefined || item.branch === '' ? t('worktrees.detached') : item.branch)
             return E('div', {
               key: item.path,
-              className: 'dig-wt-row' + (item.current === true ? ' dig-wt-row-current' : ''),
+              className: 'board-wt-row' + (item.current === true ? ' board-wt-row-current' : ''),
               onDoubleClick: () => open(item),
             },
-              E('div', { className: 'dig-wt-row-main' },
-                E('div', { className: 'dig-wt-top' },
+              E('div', { className: 'board-wt-row-main' },
+                E('div', { className: 'board-wt-top' },
                   E(Icon, { name: item.detached === true ? 'commit' : 'branch', size: 13 }),
-                  E('span', { className: 'dig-wt-branch', title: label }, label),
-                  badges.length === 0 ? null : E('span', { className: 'dig-wt-badges' }, badges.map((badge) => E('span', {
-                    key: badge.key, className: 'dig-wt-badge ' + badge.className, title: badge.title === undefined ? badge.label : badge.title,
+                  E('span', { className: 'board-wt-branch', title: label }, label),
+                  badges.length === 0 ? null : E('span', { className: 'board-wt-badges' }, badges.map((badge) => E('span', {
+                    key: badge.key, className: 'board-wt-badge ' + badge.className, title: badge.title === undefined ? badge.label : badge.title,
                   }, badge.label)))),
-                E('div', { className: 'dig-wt-path dig-mono', title: item.path }, String(item.path)),
-                E('div', { className: 'dig-wt-meta' },
-                  item.head === undefined || item.head === null || item.head === '' ? null : E('span', { className: 'dig-wt-hash dig-mono' }, String(item.head).slice(0, 8)),
-                  item.pruneReason === '' || item.pruneReason === undefined ? null : E('span', { className: 'dig-wt-reason', title: item.pruneReason }, item.pruneReason))),
-              E('div', { className: 'dig-wt-row-actions' },
+                E('div', { className: 'board-wt-path board-mono', title: item.path }, String(item.path)),
+                E('div', { className: 'board-wt-meta' },
+                  item.head === undefined || item.head === null || item.head === '' ? null : E('span', { className: 'board-wt-hash board-mono' }, String(item.head).slice(0, 8)),
+                  item.pruneReason === '' || item.pruneReason === undefined ? null : E('span', { className: 'board-wt-reason', title: item.pruneReason }, item.pruneReason))),
+              E('div', { className: 'board-wt-row-actions' },
                 E('button', {
-                  type: 'button', className: 'dig-icon-btn dig-icon-btn-small', title: t('worktrees.open'),
+                  type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('worktrees.open'),
                   disabled: busy || item.current === true || item.prunable === true,
                   onClick: () => open(item),
                 }, E(Icon, { name: 'checkout', size: 13 })),
                 E('button', {
-                  type: 'button', className: 'dig-icon-btn dig-icon-btn-small', title: t('action.copyPath'),
+                  type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('action.copyPath'),
                   onClick: () => props.onCopy(item.path),
                 }, E(Icon, { name: 'copy', size: 13 })),
                 E('button', {
-                  type: 'button', className: 'dig-icon-btn dig-icon-btn-small', title: t('worktrees.remove'),
+                  type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('worktrees.remove'),
                   disabled: busy || removable(item) !== true,
                   onClick: () => props.onRemove(item),
                 }, E(Icon, { name: 'trash', size: 13 }))))
@@ -15564,12 +17020,12 @@ window.__ModuleLoader__.load({
       const changeMenu = (event, item, group) => {
         if (typeof props.onMenu !== 'function') return
         const items = [
-          { id: 'dig-diff', icon: 'diff', tone: 'primary', label: t('action.showDiff'), run: () => { void openDiff(item, group) } },
+          { id: 'board-diff', icon: 'diff', tone: 'primary', label: t('action.showDiff'), run: () => { void openDiff(item, group) } },
           group === 'staged'
-            ? { id: 'dig-unstage', icon: 'minus', tone: 'warn', label: t('action.unstage'), run: () => { void run('unstage', { paths: [item.path] }) } }
-            : { id: 'dig-stage', icon: 'plus', tone: 'success', label: t('action.stage'), run: () => { void run('stage', { paths: [item.path] }) } },
-          group === 'ignored' ? null : { id: 'dig-discard', icon: 'undo', tone: 'warn', danger: true, label: t('action.discard'), run: () => setDialog({ kind: 'discard', item: item, group: group }) },
-          { id: 'dig-copy', icon: 'copy', tone: 'secondary', label: t('action.copyPath'), run: () => { if (typeof props.onCopy === 'function') props.onCopy([item.path]) } },
+            ? { id: 'board-unstage', icon: 'minus', tone: 'warn', label: t('action.unstage'), run: () => { void run('unstage', { paths: [item.path] }) } }
+            : { id: 'board-stage', icon: 'plus', tone: 'success', label: t('action.stage'), run: () => { void run('stage', { paths: [item.path] }) } },
+          group === 'ignored' ? null : { id: 'board-discard', icon: 'undo', tone: 'warn', danger: true, label: t('action.discard'), run: () => setDialog({ kind: 'discard', item: item, group: group }) },
+          { id: 'board-copy', icon: 'copy', tone: 'secondary', label: t('action.copyPath'), run: () => { if (typeof props.onCopy === 'function') props.onCopy([item.path]) } },
         ]
         props.onMenu(event, items)
       }
@@ -15579,17 +17035,17 @@ window.__ModuleLoader__.load({
         /* Folder heads already fold on click (ChangesPanel's own head button);
            the menu only carries verbs that need a target. */
         const items = [
-          { id: 'dig-copy-folder', icon: 'copy', tone: 'secondary', label: t('menu.copyFolder'), run: () => { if (typeof props.onCopy === 'function') props.onCopy([dir]) } },
+          { id: 'board-copy-folder', icon: 'copy', tone: 'secondary', label: t('menu.copyFolder'), run: () => { if (typeof props.onCopy === 'function') props.onCopy([dir]) } },
         ]
         if (summary !== null) {
           if (group === 'staged') {
             const paths = summary.changes.staged.filter((entry) => entry.path === dir || entry.path.indexOf(dir + '/') === 0).map((entry) => entry.path)
-            if (paths.length > 0) items.push({ id: 'dig-unstage-folder', icon: 'minus', tone: 'warn', label: fill(t('menu.unstageFolderN'), { n: paths.length }), run: () => { void run('unstage', { paths: paths }) } })
+            if (paths.length > 0) items.push({ id: 'board-unstage-folder', icon: 'minus', tone: 'warn', label: fill(t('menu.unstageFolderN'), { n: paths.length }), run: () => { void run('unstage', { paths: paths }) } })
           } else {
             const paths = summary.changes.unstaged.concat(summary.changes.untracked)
               .filter((entry) => entry.path === dir || entry.path.indexOf(dir + '/') === 0)
               .map((entry) => entry.path)
-            if (paths.length > 0) items.push({ id: 'dig-stage-folder', icon: 'plus', tone: 'success', label: fill(t('menu.stageFolderN'), { n: paths.length }), run: () => { void run('stage', { paths: paths }) } })
+            if (paths.length > 0) items.push({ id: 'board-stage-folder', icon: 'plus', tone: 'success', label: fill(t('menu.stageFolderN'), { n: paths.length }), run: () => { void run('stage', { paths: paths }) } })
           }
         }
         props.onMenu(event, items)
@@ -15628,22 +17084,22 @@ window.__ModuleLoader__.load({
         onCancel: () => setDialog(null),
       })
 
-      const diffPane = diff === null ? null : E('div', { className: 'dig-all-diff' },
-        E('div', { className: 'dig-all-diff-head' },
-          E('span', { className: 'dig-all-diff-path', title: diff.path }, diff.path),
+      const diffPane = diff === null ? null : E('div', { className: 'board-all-diff' },
+        E('div', { className: 'board-all-diff-head' },
+          E('span', { className: 'board-all-diff-path', title: diff.path }, diff.path),
           E('button', {
-            type: 'button', className: 'dig-icon-btn dig-icon-btn-small', title: t('toast.close'),
+            type: 'button', className: 'board-icon-btn board-icon-btn-small', title: t('toast.close'),
             onClick: () => setDiff(null),
           }, E(Icon, { name: 'close', size: 12 }))),
         E(LineDiff, { t: t, patch: diff.patch, loading: diff.loading }),
-        diff.error === null ? null : E('div', { className: 'dig-all-card-error' }, diff.error))
+        diff.error === null ? null : E('div', { className: 'board-all-card-error' }, diff.error))
 
-      const notice = error === null && writeError === null ? null : E('div', { className: 'dig-all-card-error', role: 'alert' },
-        E('span', { className: 'dig-all-error-text' }, error === null ? writeError : error),
-        error === null ? null : E('button', { type: 'button', className: 'dig-link', onClick: () => props.onReload(repo) }, t('all.retry')))
+      const notice = error === null && writeError === null ? null : E('div', { className: 'board-all-card-error', role: 'alert' },
+        E('span', { className: 'board-all-error-text' }, error === null ? writeError : error),
+        error === null ? null : E('button', { type: 'button', className: 'board-link', onClick: () => props.onReload(repo) }, t('all.retry')))
 
       const body = summary === null
-        ? (error === null ? E('div', { className: 'dig-empty' }, t('status.loading')) : null)
+        ? (error === null ? E('div', { className: 'board-empty' }, t('status.loading')) : null)
         : E(ChangesPanel, {
             t: t, ctx: props.ctx, summary: summary, busy: busy, compact: props.compact === true, hideHeader: true,
             groupBy: groupBy, onGroupBy: setGroupBy,
@@ -15668,28 +17124,29 @@ window.__ModuleLoader__.load({
             onCopySelection: () => { const groups = selectionGroups(); if (typeof props.onCopy === 'function') props.onCopy(groups.staged.concat(groups.other)) },
           })
 
-      return E('div', { className: 'dig-all-card', 'data-repo': repo.path },
-        E('div', { className: 'dig-all-card-head' },
-          E('span', { className: 'dig-all-card-name', title: repo.path }, repo.name),
-          repo.branch === undefined || repo.branch === null ? null : E('span', { className: 'dig-all-card-branch', title: repo.branch },
+      return E('div', { className: 'board-all-card', 'data-repo': repo.path },
+        E('div', { className: 'board-all-card-head' },
+          E('span', { className: 'board-all-card-icon', 'aria-hidden': 'true' }, E(Icon, { name: 'repo', size: 14 })),
+          E('span', { className: 'board-all-card-name', title: repo.path }, repo.name),
+          repo.branch === undefined || repo.branch === null ? null : E('span', { className: 'board-all-card-branch', title: repo.branch },
             E(Icon, { name: 'branch', size: 11 }),
             E('span', null, repo.branch)),
-          E('span', { className: 'dig-topbar-spacer' }),
-          summary === null ? null : E('span', { className: 'dig-count' }, String(total)),
+          E('span', { className: 'board-topbar-spacer' }),
+          summary === null ? null : E('span', { className: 'board-count' }, String(total)),
           E('button', {
-            type: 'button', className: 'dig-icon-btn dig-icon-btn-small',
+            type: 'button', className: 'board-icon-btn board-icon-btn-small',
             title: t('toolbar.refresh'), 'data-card-refresh': repo.path,
             onClick: () => props.onReload(repo),
           }, E(Icon, { name: 'refresh', size: 12 })),
           E('button', {
-            type: 'button', className: 'dig-icon-btn dig-icon-btn-small',
+            type: 'button', className: 'board-all-open',
             title: t('all.open'), 'data-card-open': repo.path,
             onClick: () => props.onPick(repo),
-          }, E(Icon, { name: 'checkout', size: 12 }))),
-        loading === true ? E('span', { className: 'dig-all-card-loading' }, t('status.loading')) : null,
+          }, E(Icon, { name: 'checkout', size: 12 }), E('span', null, t('all.open')))),
+        loading === true ? E('span', { className: 'board-all-card-loading' }, t('status.loading')) : null,
         notice,
         diffPane,
-        E('div', { className: 'dig-all-card-body' }, body),
+        E('div', { className: 'board-all-card-body' }, body),
         discardDialog)
     }
 
@@ -15801,26 +17258,310 @@ window.__ModuleLoader__.load({
         }))
       }
 
-      return E('div', { className: 'dig-all' },
-        E('div', { className: 'dig-all-head' },
-          E('span', { className: 'dig-all-note' }, stats.loading > 0 ? t('status.loading') : ''),
-          E('span', { className: 'dig-topbar-spacer' }),
+      return E('div', { className: 'board-all' },
+        E('div', { className: 'board-all-head' },
+          E('span', { className: 'board-all-title' }, t('all.show')),
+          E('span', { className: 'board-all-note' }, stats.loading > 0 ? t('status.loading') : ''),
+          E('span', { className: 'board-topbar-spacer' }),
           E('button', {
-            type: 'button', className: 'dig-icon-btn dig-icon-btn-small',
+            type: 'button', className: 'board-icon-btn board-icon-btn-small',
             title: t('toolbar.refresh'), 'data-all-refresh': '',
             onClick: refreshAll,
           }, E(Icon, { name: 'refresh', size: 13 }))),
         repos.length === 0
-          ? E('div', { className: 'dig-empty' }, t('repo.empty'))
-          : E('div', { className: 'dig-all-list' },
-              E('div', { className: 'dig-all-grid' }, cardsOut),
-              cleanOut.length === 0 ? null : E('div', { className: 'dig-all-clean-list' },
-                cleanOut.map((repo) => E('div', { className: 'dig-all-clean', key: 'clean-' + repo.path },
+          ? E('div', { className: 'board-empty' }, t('repo.empty'))
+          : E('div', { className: 'board-all-list' },
+              /* Clean repositories share the same grid as dirty ones, as
+                 compact cards: one repository must never stretch to the full
+                 row just because it is the only card left in a section. */
+              E('div', { className: 'board-all-grid' }, cardsOut, cleanOut.map((repo) => E('div', { className: 'board-all-clean', key: 'clean-' + repo.path },
                   E(Icon, { name: 'check', size: 12 }),
-                  E('span', { className: 'dig-all-clean-name', title: repo.path }, repo.name),
-                  repo.branch === undefined || repo.branch === null ? null : E('span', { className: 'dig-all-clean-branch' }, repo.branch),
-                  E('span', { className: 'dig-all-clean-note' }, t('changes.empty')),
-                  E('button', { type: 'button', className: 'dig-link', onClick: () => props.onPick(repo) }, t('all.open')))))))
+                  E('span', { className: 'board-all-clean-name', title: repo.path }, repo.name),
+                  repo.branch === undefined || repo.branch === null ? null : E('span', { className: 'board-all-clean-branch' }, repo.branch),
+                  E('span', { className: 'board-all-clean-note' }, t('changes.empty')),
+                  E('button', { type: 'button', className: 'board-link', onClick: () => props.onPick(repo) }, t('all.open')))))))
+    }
+
+    /* ====================== three-way conflict resolver ====================== */
+
+    const CX_OP_KEYS = {
+      merge: 'cx.op.merge',
+      rebase: 'cx.op.rebase',
+      'cherry-pick': 'cx.op.cherry-pick',
+      revert: 'cx.op.revert',
+      bisect: 'cx.op.bisect',
+    }
+
+    function cxOpName(t, operation) {
+      return t(CX_OP_KEYS[operation] || 'cx.op.other')
+    }
+
+    function cxJoinParts(first, second) {
+      if (first === '') return second
+      if (second === '') return first
+      return first + (/\n$/.test(first) ? '' : '\n') + second
+    }
+
+    function cxChoiceText(segment, choice) {
+      if (choice === 'ours') return segment.ours
+      if (choice === 'theirs') return segment.theirs
+      if (choice === 'both-ot') return cxJoinParts(segment.ours, segment.theirs)
+      if (choice === 'both-to') return cxJoinParts(segment.theirs, segment.ours)
+      return null
+    }
+
+    function cxConflictMarkers(segment) {
+      return '<<<<<<< ours\n' + cxJoinParts(segment.ours, '=======\n' + segment.theirs) + '\n>>>>>>> theirs\n'
+    }
+
+    /** Materialize the result. Unchosen blocks keep standard editable markers. */
+    function cxBuildResult(segments, choices) {
+      let out = ''
+      let ordinal = 0
+      for (const segment of segments) {
+        if (segment.type === 'text') { out += segment.text; continue }
+        const chosen = cxChoiceText(segment, choices[ordinal])
+        out += chosen === null ? cxConflictMarkers(segment) : chosen
+        ordinal += 1
+      }
+      return out
+    }
+
+    const CX_MARKER_LINE = /^(?:<{7}|>{7}|\|{7}|={7})(?:\s|$)/m
+
+    function ConflictEditor(props) {
+      const t = props.t
+      const path = props.path
+      const base = props.base
+      const [reloadTick, setReloadTick] = useState(0)
+      const [data, setData] = useState(null)
+      const [loading, setLoading] = useState(true)
+      const [loadError, setLoadError] = useState(null)
+      const [choices, setChoices] = useState({})
+      const [mode, setMode] = useState('hunks')
+      const [manualText, setManualText] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [error, setError] = useState(null)
+      const seqRef = useRef(0)
+      const manualSigRef = useRef(null)
+
+      useEffect(() => {
+        seqRef.current += 1
+        const ticket = seqRef.current
+        setLoading(true)
+        setLoadError(null)
+        setError(null)
+        setData(null)
+        setChoices({})
+        setMode('hunks')
+        setManualText('')
+        manualSigRef.current = null
+        void (async () => {
+          try {
+            const result = await props.request('conflictGet', Object.assign({}, base, { path: path }))
+            if (seqRef.current !== ticket) return
+            setData(result)
+          } catch (caught) {
+            if (seqRef.current !== ticket) return
+            setLoadError(caught instanceof Error ? caught.message : String(caught))
+          } finally {
+            if (seqRef.current === ticket) setLoading(false)
+          }
+        })()
+        return () => { seqRef.current += 1 }
+      }, [path, base, reloadTick])
+
+      const textMode = data !== null && data.mode === 'text'
+      const conflictCount = textMode ? data.conflicts : 0
+      let chosenCount = 0
+      for (const key of Object.keys(choices)) if (choices[key] !== undefined && choices[key] !== null) chosenCount += 1
+      const missing = Math.max(0, conflictCount - chosenCount)
+      const manualHasMarkers = mode === 'manual' && CX_MARKER_LINE.test(manualText)
+
+      const enterManual = () => {
+        if (!textMode) return
+        const signature = JSON.stringify(choices)
+        if (manualSigRef.current !== signature) {
+          setManualText(cxBuildResult(data.segments, choices))
+          manualSigRef.current = signature
+        }
+        setMode('manual')
+        setError(null)
+      }
+
+      const leaveManual = () => {
+        setMode('hunks')
+        setError(null)
+      }
+
+      const choose = (ordinal, choice) => {
+        setChoices((previous) => Object.assign({}, previous, { [ordinal]: choice }))
+        setError(null)
+      }
+
+      const finishAndClose = async () => {
+        if (typeof props.onResolved === 'function') await props.onResolved()
+        if (typeof props.onClose === 'function') props.onClose()
+      }
+
+      const commitText = async (content) => {
+        if (busy) return
+        setBusy(true)
+        setError(null)
+        try {
+          await props.request('conflictSave', Object.assign({}, base, { path: path, content: content }))
+          await finishAndClose()
+        } catch (caught) {
+          setError(caught instanceof Error ? caught.message : String(caught))
+          setBusy(false)
+        }
+      }
+
+      const save = () => {
+        if (!textMode || busy) return
+        if (mode === 'manual') {
+          if (manualHasMarkers) { setError(t('cx.manualMarkers')); return }
+          void commitText(manualText)
+          return
+        }
+        if (missing > 0) { setError(fill(t('cx.pendingCount'), { n: missing })); return }
+        void commitText(cxBuildResult(data.segments, choices))
+      }
+
+      const takeWhole = async (side) => {
+        if (busy) return
+        setBusy(true)
+        setError(null)
+        try {
+          await props.request('conflictTake', Object.assign({}, base, { path: path, side: side }))
+          await finishAndClose()
+        } catch (caught) {
+          setError(caught instanceof Error ? caught.message : String(caught))
+          setBusy(false)
+        }
+      }
+
+      const operation = data !== null && data.operation !== null ? data.operation : props.operation
+      const header = E('div', { className: 'dsp-cx-head' },
+        E('div', { className: 'dsp-cx-headtext' },
+          E('strong', null, t('cx.title')),
+          E('span', { className: 'dsp-cx-path', title: path }, path),
+          E('span', { className: 'dsp-cx-sub' }, fill(t('cx.subtitle'), { operation: cxOpName(t, operation) }))),
+        E('button', {
+          type: 'button', className: 'board-icon-btn', title: t('cx.close'), 'aria-label': t('cx.close'),
+          disabled: busy, onClick: props.onClose,
+        }, E(Icon, { name: 'close', size: 14 })))
+
+      let tools = null
+      if (data !== null && loading === false) {
+        const versions = data.versions || {}
+        tools = E('div', { className: 'dsp-cx-tools' },
+          textMode ? E('div', { className: 'board-seg dsp-cx-tabs' },
+            E('button', {
+              type: 'button', className: 'board-seg-item', 'data-active': mode === 'hunks' ? 'true' : 'false',
+              onClick: leaveManual,
+            }, t('cx.mode.hunks')),
+            E('button', {
+              type: 'button', className: 'board-seg-item', 'data-active': mode === 'manual' ? 'true' : 'false',
+              onClick: enterManual,
+            }, t('cx.mode.manual'))) : null,
+          E('div', { className: 'dsp-cx-whole' },
+            E('button', {
+              type: 'button', className: 'board-btn board-btn-small', disabled: busy,
+              onClick: () => { void takeWhole('ours') },
+            }, versions.ours === false ? t('cx.takeOursDeleted') : t('cx.takeOurs')),
+            E('button', {
+              type: 'button', className: 'board-btn board-btn-small', disabled: busy,
+              onClick: () => { void takeWhole('theirs') },
+            }, versions.theirs === false ? t('cx.takeTheirsDeleted') : t('cx.takeTheirs'))))
+      }
+
+      let body = null
+      if (loading === true) {
+        body = E('div', { className: 'dsp-cx-center' }, t('cx.loading'))
+      } else if (loadError !== null) {
+        body = E('div', { className: 'dsp-cx-center' },
+          E('div', { className: 'dsp-cx-error', role: 'alert' }, t('cx.loadFailed') + ': ' + loadError),
+          E('button', { type: 'button', className: 'board-btn board-btn-small', onClick: () => setReloadTick((value) => value + 1) }, t('cx.retry')))
+      } else if (!textMode) {
+        const reason = data.reason || data.mode
+        const message = reason === 'binary' ? t('cx.binary')
+          : reason === 'too-large' ? t('cx.tooLarge')
+            : reason === 'delete-modify' ? t('cx.deleteModify') : t('cx.unsupported')
+        body = E('div', { className: 'dsp-cx-regions' }, E('div', { className: 'dsp-cx-notice', 'data-cx-reason': reason }, message))
+      } else if (mode === 'manual') {
+        body = E('div', { className: 'dsp-cx-manualwrap' },
+          E('textarea', {
+            className: 'dsp-cx-manual', value: manualText, spellCheck: false, 'aria-label': t('cx.mode.manual'),
+            disabled: busy,
+            onChange: (event) => { setManualText(event.target.value); setError(null) },
+          }),
+          E('div', { className: 'dsp-cx-manual-hint' + (manualHasMarkers ? ' dsp-cx-warn' : '') },
+            manualHasMarkers ? t('cx.manualMarkers') : t('cx.manualHint')))
+      } else {
+        const rendered = []
+        let ordinal = 0
+        for (let index = 0; index < data.segments.length; index += 1) {
+          const segment = data.segments[index]
+          if (segment.type === 'text') {
+            rendered.push(E('pre', { key: 't' + index, className: 'dsp-cx-auto', 'aria-label': t('cx.empty') }, segment.text))
+            continue
+          }
+          const cid = ordinal
+          ordinal += 1
+          const choice = choices[cid]
+          const panes = [
+            { id: 'base', label: t('cx.base'), hint: t('cx.baseHint'), text: segment.base },
+            { id: 'ours', label: t('cx.ours'), hint: t('cx.oursHint'), text: segment.ours },
+            { id: 'theirs', label: t('cx.theirs'), hint: t('cx.theirsHint'), text: segment.theirs },
+          ]
+          const options = [
+            ['ours', t('cx.acceptOurs')],
+            ['theirs', t('cx.acceptTheirs')],
+            ['both-ot', t('cx.acceptBothOursFirst')],
+            ['both-to', t('cx.acceptBothTheirsFirst')],
+          ]
+          rendered.push(E('section', { key: 'c' + index, className: 'dsp-cx-block', 'data-cx-choice': choice || '' },
+            E('div', { className: 'dsp-cx-block-head' },
+              E('strong', null, fill(t('cx.regionLabel'), { n: cid + 1 })),
+              E('span', { className: 'dsp-cx-choice-status' }, choice === undefined ? t('cx.unselected') : t('cx.choice.' + choice))),
+            E('div', { className: 'dsp-cx-panes' }, panes.map((pane) => E('div', { key: pane.id, className: 'dsp-cx-pane', 'data-side': pane.id },
+              E('div', { className: 'dsp-cx-pane-label', title: pane.hint },
+                E('span', null, pane.label), E('small', null, pane.id)),
+              E('pre', null, pane.text === '' ? t('cx.empty') : pane.text)))),
+            E('div', { className: 'dsp-cx-choices' }, options.map((option) => E('button', {
+              key: option[0], type: 'button', 'data-cx-option': option[0],
+              className: 'board-btn board-btn-small' + (choice === option[0] ? ' board-btn-primary' : ''),
+              'aria-pressed': choice === option[0] ? 'true' : 'false',
+              disabled: busy, onClick: () => choose(cid, option[0]),
+            }, option[1])))))
+        }
+        body = E('div', { className: 'dsp-cx-regions' }, rendered)
+      }
+
+      let footer = null
+      if (data !== null && loading === false && textMode) {
+        const status = busy ? t('cx.saving')
+          : mode === 'manual' ? (manualHasMarkers ? t('cx.manualMarkers') : t('cx.manualHint'))
+            : (missing > 0 ? fill(t('cx.pendingCount'), { n: missing }) : t('cx.ready'))
+        const saveDisabled = busy || (mode === 'manual' ? manualHasMarkers : missing > 0)
+        footer = E('div', { className: 'dsp-cx-foot' },
+          E('div', { className: 'dsp-cx-status' + (manualHasMarkers ? ' dsp-cx-warn' : '') }, status),
+          E('div', { className: 'dsp-cx-foot-actions' },
+            E('button', { type: 'button', className: 'board-btn', disabled: busy, onClick: props.onClose }, t('confirm.cancel')),
+            E('button', {
+              type: 'button', className: 'board-btn board-btn-primary', disabled: saveDisabled, 'data-cx-save': '',
+              onClick: save,
+            }, mode === 'manual' ? t('cx.saveManual') : t('cx.applyStage'))))
+      }
+
+      return E('div', {
+        className: 'dsp-cx-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('cx.title'),
+        onKeyDown: (event) => { if (event.key === 'Escape' && busy !== true) { event.stopPropagation(); props.onClose() } },
+      }, E('div', { className: 'dsp-cx-modal', 'data-cx-mode': data === null ? '' : data.mode },
+        header, tools,
+        error === null ? null : E('div', { className: 'dsp-cx-error', role: 'alert' }, error),
+        body, footer))
     }
 
     function Panel(props) {
@@ -15964,6 +17705,7 @@ window.__ModuleLoader__.load({
          same anchored surface through its `body` prop. */
       const [picker, setPicker] = useState(null)
       const [dialog, setDialog] = useState(null)
+      const [conflictPath, setConflictPath] = useState(null)
       const [tick, setTick] = useState(0)
       const [favTick, setFavTick] = useState(0)
       const [pathFilter, setPathFilter] = useState('')
@@ -16032,7 +17774,7 @@ window.__ModuleLoader__.load({
       const [immersiveSeat, setImmersiveSeat] = useState(false)
       useMeasureLayoutEffect(() => {
         const node = hostRef.current
-        const holder = node === null || typeof node.closest !== 'function' ? null : node.closest('.dig-conversation-seat[data-immersive="1"]')
+        const holder = node === null || typeof node.closest !== 'function' ? null : node.closest('.board-conversation-seat[data-immersive="1"]')
         if (gateNestedLoop() === false) return
         setImmersiveSeat(holder !== null)
       })
@@ -16670,7 +18412,7 @@ window.__ModuleLoader__.load({
            or a merge that landed before the push was rejected), so refresh on
            those failures too — otherwise the Changes list hides the conflict
            files the banner is asking the user to resolve. */
-        if (result !== undefined || method === 'pull' || method === 'push') {
+        if (result !== undefined || method === 'pull' || method === 'push' || method === 'conflictContinue' || method === 'conflictAbort') {
           await refresh()
           /* v0.21.2: the composer pill is a separate tree; without this it only
              learned about an in-panel checkout/commit at the next 30s poll. The
@@ -16716,6 +18458,7 @@ window.__ModuleLoader__.load({
         headRef.current = null
         setDetail(null)
         setSelectedHash(null)
+        setConflictPath(null)
         resetDiff()
         setView('history')
         setPathFilter('')
@@ -17997,51 +19740,51 @@ window.__ModuleLoader__.load({
       }
       const viewModeButton = E('button', {
         type: 'button',
-        className: 'dig-icon-btn dig-icon-btn-small dig-viewmode' + (allMode === true ? ' dig-viewmode-on' : ''),
+        className: 'board-icon-btn board-icon-btn-small board-viewmode' + (allMode === true ? ' board-viewmode-on' : ''),
         title: t(allMode === true ? 'all.back' : 'all.show'),
         'data-view-mode': allMode === true ? 'all' : 'repo',
         onClick: toggleViewMode,
       },
         E(Icon, { name: 'grid', size: 13 }),
-        E('span', { className: 'dig-viewmode-label' }, t(allMode === true ? 'all.back' : 'all.show')))
+        E('span', { className: 'board-viewmode-label' }, t(allMode === true ? 'all.back' : 'all.show')))
 
-      const repoTopBar = E('div', { className: 'dig-topbar' },
+      const repoTopBar = E('div', { className: 'board-topbar' },
         viewModeButton,
         E(RepoSelect, {
           t: t, repos: headerRepos, value: repoRoot,
           loading: repoState === null,
           onOpenMenu: openRepoMenu,
         }),
-        branches === null || branches.local.length === 0 ? null : E('span', { className: 'dig-select-wrap', title: branches.branch },
+        branches === null || branches.local.length === 0 ? null : E('span', { className: 'board-select-wrap', title: branches.branch },
           E(Icon, { name: 'branch', size: 12 }),
           E('button', {
             type: 'button',
-            className: 'dig-select dig-select-btn dig-select-branch',
+            className: 'board-select board-select-btn board-select-branch',
             onClick: openBranchSwitchMenu,
           },
-            E('span', { className: 'dig-repo-name' }, branches.branch),
+            E('span', { className: 'board-repo-name' }, branches.branch),
             E(Icon, { name: 'chevron', size: 12 }))),
-        summary === null || summary.upstream === null ? null : E('span', { className: 'dig-track' },
-          summary.ahead > 0 ? E('span', { className: 'dig-track-ahead' }, '↑' + summary.ahead) : null,
-          summary.behind > 0 ? E('span', { className: 'dig-track-behind' }, (summary.ahead > 0 ? ' ' : '') + '↓' + summary.behind) : null),
-        operation === null ? null : E('span', { className: 'dig-opchip', title: t('operation.hint') }, t('operation.' + operation)),
+        summary === null || summary.upstream === null ? null : E('span', { className: 'board-track' },
+          summary.ahead > 0 ? E('span', { className: 'board-track-ahead' }, '↑' + summary.ahead) : null,
+          summary.behind > 0 ? E('span', { className: 'board-track-behind' }, (summary.ahead > 0 ? ' ' : '') + '↓' + summary.behind) : null),
+        operation === null ? null : E('span', { className: 'board-opchip', title: t('operation.hint') }, t('operation.' + operation)),
         E('button', {
-          type: 'button', className: 'dig-icon-btn dig-icon-btn-small',
+          type: 'button', className: 'board-icon-btn board-icon-btn-small',
           title: t('undo.menu'),
           onClick: (event) => { void openUndoMenu(event) },
         }, E(Icon, { name: 'recent', size: 13 })),
-        E('span', { className: 'dig-topbar-spacer' }),
-        busy ? E('span', { className: 'dig-busy' }, t('status.busy')) : null)
+        E('span', { className: 'board-topbar-spacer' }),
+        busy ? E('span', { className: 'board-busy' }, t('status.busy')) : null)
 
       /* Overview header: the same toggle plus the roll-up count. Every control
          that acts on "the current repository" (switcher, branch, tracking,
          operation, undo) is gone here — those verbs belong to the cards. */
-      const allTopBar = E('div', { className: 'dig-topbar dig-topbar-all' },
+      const allTopBar = E('div', { className: 'board-topbar board-topbar-all' },
         viewModeButton,
-        E('span', { className: 'dig-all-count' },
+        E('span', { className: 'board-all-count' },
           fill(t('all.summary'), { repos: String(allStats.repos), changes: String(allStats.changes) })),
-        E('span', { className: 'dig-topbar-spacer' }),
-        busy ? E('span', { className: 'dig-busy' }, t('status.busy')) : null)
+        E('span', { className: 'board-topbar-spacer' }),
+        busy ? E('span', { className: 'board-busy' }, t('status.busy')) : null)
 
       const topBar = allMode === true ? allTopBar : repoTopBar
 
@@ -18062,16 +19805,44 @@ window.__ModuleLoader__.load({
           if (pulled !== undefined) await run('push', { confirm: true })
         })()
       }
-      const banner = error === null ? null : E('div', { className: 'dig-banner' },
-        E('span', { className: 'dig-banner-text', title: errorHint === null ? undefined : error }, errorHint === null ? error : errorHint),
+      const banner = error === null ? null : E('div', { className: 'board-banner' },
+        E('span', { className: 'board-banner-text', title: errorHint === null ? undefined : error }, errorHint === null ? error : errorHint),
         errorHint !== null && (errorCode === 'push-rejected' || errorCode === 'pull-diverged')
-          ? E('button', { type: 'button', className: 'dig-link', onClick: syncFromBanner }, t('more.sync'))
+          ? E('button', { type: 'button', className: 'board-link', onClick: syncFromBanner }, t('more.sync'))
           : null,
-        E('button', { type: 'button', className: 'dig-link', onClick: () => { setError(null); setErrorCode(null) } }, t('error.dismiss')))
+        E('button', { type: 'button', className: 'board-link', onClick: () => { setError(null); setErrorCode(null) } }, t('error.dismiss')))
 
-      const noteBanner = note === null ? null : E('div', { className: 'dig-note' },
-        E('span', { className: 'dig-banner-text' }, note),
-        E('button', { type: 'button', className: 'dig-link', onClick: () => setNote(null) }, t('error.dismiss')))
+      const noteBanner = note === null ? null : E('div', { className: 'board-note' },
+        E('span', { className: 'board-banner-text' }, note),
+        E('button', { type: 'button', className: 'board-link', onClick: () => setNote(null) }, t('error.dismiss')))
+
+      /* A multi-step Git operation owns the worktree until it is finished or
+         aborted. Keep that state visible even after an editor is closed, and
+         enable Continue only once every unmerged path has been staged. */
+      const activeOp = summary === null || summary.operation === undefined || summary.operation === null ? null : summary.operation
+      const cxCanContinue = activeOp === 'merge' || activeOp === 'rebase' || activeOp === 'cherry-pick' || activeOp === 'revert'
+      const activeConflicts = summary === null || summary.changes === undefined || !Array.isArray(summary.changes.conflicted) ? [] : summary.changes.conflicted
+      const continueOperation = async () => {
+        const operationName = cxOpName(t, activeOp)
+        const data = await run('conflictContinue', {})
+        if (data !== undefined) pushToast({ text: fill(t('cx.continueDone'), { operation: operationName }), icon: 'check', tone: 'ok', ttl: 6000 })
+      }
+      const opbar = activeOp === null || !cxCanContinue ? null : E('div', { className: 'dsp-opbar', 'data-git-operation': activeOp },
+        E('span', { className: 'dsp-opbar-text' },
+          fill(t(activeConflicts.length > 0 ? 'cx.opPending' : 'cx.opReady'), { operation: cxOpName(t, activeOp), n: activeConflicts.length })),
+        activeConflicts.length > 0 ? E('button', {
+          type: 'button', className: 'board-btn board-btn-small', disabled: busy,
+          onClick: () => setConflictPath(activeConflicts[0].path),
+        }, fill(t('cx.openConflicts'), { n: activeConflicts.length })) : null,
+        E('button', {
+          type: 'button', className: 'board-btn board-btn-small board-btn-primary', disabled: busy || activeConflicts.length > 0,
+          title: activeConflicts.length > 0 ? fill(t('cx.pendingCount'), { n: activeConflicts.length }) : undefined,
+          onClick: () => { void continueOperation() },
+        }, fill(t('cx.continue'), { operation: cxOpName(t, activeOp) })),
+        E('button', {
+          type: 'button', className: 'board-btn board-btn-small', disabled: busy,
+          onClick: () => setDialog({ kind: 'conflictAbort', operation: activeOp }),
+        }, t('cx.abort')))
 
 
       const historyPane = E(HistoryList, {
@@ -18101,9 +19872,9 @@ window.__ModuleLoader__.load({
          rendered is what preserves its filters, sort order and scroll offset
          when the drawer closes. */
       const detailOverlay = view === 'detail'
-        ? E('div', { className: 'dig-detail-overlay' },
+        ? E('div', { className: 'board-detail-overlay' },
             E('div', {
-              className: 'dig-detail-drawer',
+              className: 'board-detail-drawer',
               role: 'dialog',
               'aria-label': t('action.details'),
               onKeyDown: (event) => {
@@ -18153,27 +19924,27 @@ window.__ModuleLoader__.load({
         diffPrefix = diffPrefix === '' ? segment : diffPrefix + '/' + segment
         const prefix = diffPrefix
         const isFolder = index < diffSegments.length - 1
-        if (index > 0) diffPathCrumbs.push(E('span', { className: 'dig-diff-sep' }, '/'))
+        if (index > 0) diffPathCrumbs.push(E('span', { className: 'board-diff-sep' }, '/'))
         diffPathCrumbs.push(E('span', {
-          className: 'dig-diff-seg',
+          className: 'board-diff-seg',
           title: prefix,
           onContextMenu: (event) => { event.preventDefault(); diffPathMenu(event, prefix, isFolder) },
         }, segment))
       }
-      const diffPaneOf = (fill) => patch === '' && patchLoading === false ? null : E('div', { className: 'dig-diff-pane' + (fill === true ? ' dig-diff-pane-fill' : ''), 'data-pane': 'diff', style: fill === true ? null : paneStyle('diff'), onContextMenu: onDiffPaneContextMenu },
-        E('div', { className: 'dig-diff-head' },
-          E('span', { className: 'dig-mono dig-diff-path' }, diffPathCrumbs),
-          E('span', { className: 'dig-diff-action', title: sidebarBlocked === null ? t('diff.sidebar.open') : sidebarBlocked },
+      const diffPaneOf = (fill) => patch === '' && patchLoading === false ? null : E('div', { className: 'board-diff-pane' + (fill === true ? ' board-diff-pane-fill' : ''), 'data-pane': 'diff', style: fill === true ? null : paneStyle('diff'), onContextMenu: onDiffPaneContextMenu },
+        E('div', { className: 'board-diff-head' },
+          E('span', { className: 'board-mono board-diff-path' }, diffPathCrumbs),
+          E('span', { className: 'board-diff-action', title: sidebarBlocked === null ? t('diff.sidebar.open') : sidebarBlocked },
             E('button', {
               type: 'button',
-              className: 'dig-icon-btn',
+              className: 'board-icon-btn',
               'aria-label': sidebarBlocked === null ? t('diff.sidebar.open') : sidebarBlocked,
               disabled: sidebarBlocked !== null,
               onClick: () => { openDiffInSidebar() },
             }, E(Icon, { name: 'panelRight', size: 14 }))),
           E('button', {
             type: 'button',
-            className: 'dig-icon-btn',
+            className: 'board-icon-btn',
             title: t('toast.close'),
             onClick: () => { resetDiff(); setSelectedPath(null); setSplitTab('history') },
           }, E(Icon, { name: 'close', size: 12 }))),
@@ -18332,7 +20103,7 @@ window.__ModuleLoader__.load({
           ] },
           null,
           /* —— top-level sync (VS Code header row) —— */
-          { id: 'mm-pull', icon: 'pull', tone: 'accent', label: t('toolbar.pull'), disabled: remoteReady !== true || tracked !== true || blocked, reason, run: () => { void run('pull', { mode: 'merge' }) } },
+        { id: 'mm-pull', icon: 'pull', tone: 'accent', label: t('toolbar.pull'), disabled: remoteReady !== true || tracked !== true || blocked, reason, run: () => setDialog({ kind: 'pull' }) },
           { id: 'mm-push', icon: 'push', tone: 'success', label: t('toolbar.push'), disabled: remoteReady !== true || blocked, reason, run: () => setDialog({ kind: 'push' }) },
           { id: 'mm-clone', icon: 'plus', tone: 'secondary', label: t('more.clone'), run: () => setDialog({ kind: 'clone' }) },
           { id: 'mm-checkout', icon: 'checkout', tone: 'accent', label: t('action.checkout') + '...', disabled: otherBranches.length === 0 || blocked, reason, run: (ev) => pickBranchMenu(ev, 'checkout') },
@@ -18365,7 +20136,7 @@ window.__ModuleLoader__.load({
             { id: 'pp-sync', label: t('more.sync'), disabled: remoteReady !== true || tracked !== true || blocked, reason, run: () => { void (async () => { await run('pull', { mode: 'merge' }); await run('push', { confirm: true }) })() } },
             { id: 'pp-sync-rebase', label: t('more.syncRebase'), disabled: remoteReady !== true || tracked !== true || blocked, reason, run: () => { void (async () => { await run('pull', { mode: 'rebase' }); await run('push', { confirm: true }) })() } },
             null,
-            { id: 'pp-pull', label: t('toolbar.pull'), disabled: remoteReady !== true || tracked !== true || blocked, reason, run: () => { void run('pull', { mode: 'merge' }) } },
+        { id: 'pp-pull', label: t('toolbar.pull'), disabled: remoteReady !== true || tracked !== true || blocked, reason, run: () => setDialog({ kind: 'pull' }) },
             { id: 'pp-pull-rebase', label: t('more.pullRebase'), disabled: remoteReady !== true || tracked !== true || blocked, reason, run: () => { void run('pull', { mode: 'rebase' }) } },
             { id: 'pp-pull-from', label: t('more.pullFrom'), disabled: remoteNames.length === 0, reason, run: pickRemote((name) => { void run('pull', { mode: 'merge', remote: name }) }) },
             null,
@@ -18453,7 +20224,10 @@ window.__ModuleLoader__.load({
         onStageAll: (entries) => { void run('stage', { paths: entries.map((entry) => entry.path) }) },
         onUnstageAll: () => { void run('unstage', { paths: (summary === null ? [] : summary.changes.staged).map((entry) => entry.path) }) },
         onDiscard: (item, group) => setDialog({ kind: 'discard', item: item, group: group }),
-        onDiff: (item, group) => { showDiff({ path: item.path, staged: group === 'staged', untracked: group === 'untracked' }) },
+        onDiff: (item, group) => {
+          if (group === 'conflicted') { setConflictPath(item.path); return }
+          showDiff({ path: item.path, staged: group === 'staged', untracked: group === 'untracked' })
+        },
         onChangeMenu: changeMenu,
         onFolderMenu: folderMenu,
         /* ---- multi-select (issue #13) ---- */
@@ -18552,7 +20326,7 @@ window.__ModuleLoader__.load({
         }
         else if (spec.id === 'pull') {
           if (railPickedLocals.length > 0) { entry.label = fill(t('toolbar.pullPicked'), { n: railPickedLocals.length }); entry.disabled = blocked; entry.run = () => { void pullPickedBranches(railPickedLocals) } }
-          else { entry.disabled = remoteReady !== true || tracked !== true || blocked; entry.run = () => { void run('pull', { mode: 'merge' }) } }
+          else { entry.disabled = remoteReady !== true || tracked !== true || blocked; entry.run = () => setDialog({ kind: 'pull' }) }
         }
         else if (spec.id === 'push') {
           if (railPickedLocals.length > 0) { entry.label = fill(t('toolbar.pushPicked'), { n: railPickedLocals.length }); entry.disabled = blocked; entry.run = () => setDialog({ kind: 'pushMany', items: railPickedLocals.map((item) => ({ name: item.name, upstream: item.entry.upstream })) }) }
@@ -18660,7 +20434,7 @@ window.__ModuleLoader__.load({
         const children = railVisible.slice(0, slots).map((action) => E('button', {
           key: action.id,
           type: 'button',
-          className: 'dig-rail-btn dig-tone-' + action.tone + (action.active === true ? ' dig-rail-btn-active' : '') + (action.spinning === true ? ' dig-spin' : ''),
+          className: 'board-rail-btn board-tone-' + action.tone + (action.active === true ? ' board-rail-btn-active' : '') + (action.spinning === true ? ' board-spin' : ''),
           'data-action': action.id,
           'aria-pressed': action.active === true ? 'true' : 'false',
           title: action.disabled === true ? action.label + ' · ' + reason : action.label,
@@ -18671,7 +20445,7 @@ window.__ModuleLoader__.load({
           children.push(E('button', {
             key: 'more',
             type: 'button',
-            className: 'dig-rail-btn dig-rail-more',
+            className: 'board-rail-btn board-rail-more',
             title: t('rail.more'),
             onClick: (event) => openMenuAt(event, railActions.map((action) => ({
               id: 'rail:' + action.id,
@@ -18685,16 +20459,16 @@ window.__ModuleLoader__.load({
             }))),
           }, E(Icon, { name: 'more', size: 18 })))
         }
-        children.push(E('span', { key: 'gap', className: vertical ? 'dig-rail-gap' : 'dig-rail-gap-x' }))
+        children.push(E('span', { key: 'gap', className: vertical ? 'board-rail-gap' : 'board-rail-gap-x' }))
         children.push(E('button', {
           key: 'settings',
           type: 'button',
-          className: 'dig-rail-btn dig-rail-settings',
+          className: 'board-rail-btn board-rail-settings',
           'data-action': 'settings',
           title: t('rail.settings'),
           onClick: () => setRailSettings(true),
         }, E(Icon, { name: 'settings', size: 18 })))
-        return E('div', { className: vertical ? 'dig-rail' : 'dig-rail-row', ref: railHostRef }, children)
+        return E('div', { className: vertical ? 'board-rail' : 'board-rail-row', ref: railHostRef }, children)
       }
 
       /* ---------- body per chrome ---------- */
@@ -18714,28 +20488,28 @@ window.__ModuleLoader__.load({
          adds the tree toggle that chrome has no other way to reach. */
       const noDiff = patch === '' && patchLoading === false
       const fillDiff = diffPaneOf(true)
-      const splitTabs = (withCount, withTree) => E('div', { className: 'dig-split-tabs' },
-        withCount === true ? E('span', { className: 'dig-compact-count' }, fill(t('seg.changes'), { n: dirty })) : null,
+      const splitTabs = (withCount, withTree) => E('div', { className: 'board-split-tabs' },
+        withCount === true ? E('span', { className: 'board-compact-count' }, fill(t('seg.changes'), { n: dirty })) : null,
         E('button', {
           type: 'button',
-          className: 'dig-tab',
+          className: 'board-tab',
           'data-active': splitTab === 'history' ? 'true' : 'false',
           'data-action': 'history-tab',
           onClick: () => setSplitTab('history'),
         }, t('seg.history')),
         E('button', {
           type: 'button',
-          className: 'dig-tab',
+          className: 'board-tab',
           'data-active': splitTab === 'diff' ? 'true' : 'false',
           'data-action': 'diff-tab',
           disabled: noDiff,
           title: noDiff ? t('diff.empty') : t('diff.codeLabel'),
           onClick: () => setSplitTab('diff'),
         }, t('diff.codeLabel')),
-        E('span', { className: 'dig-topbar-spacer' }),
+        E('span', { className: 'board-topbar-spacer' }),
         withTree === true ? E('button', {
           type: 'button',
-          className: 'dig-icon-btn' + (treeOpen ? ' dig-icon-btn-active' : ''),
+          className: 'board-icon-btn' + (treeOpen ? ' board-icon-btn-active' : ''),
           'data-action': 'tree',
           'aria-pressed': treeOpen ? 'true' : 'false',
           title: t('toolbar.tree'),
@@ -18750,20 +20524,20 @@ window.__ModuleLoader__.load({
          is dropped by measurePanes' `live > 0` filter, so pane geometry stays
          honest. */
       const diffActive = splitTab === 'diff' && fillDiff !== null
-      const tabPane = (active, node) => node === null ? null : E('div', { className: 'dig-tab-pane' + (active === true ? '' : ' dig-tab-pane-hidden') }, node)
+      const tabPane = (active, node) => node === null ? null : E('div', { className: 'board-tab-pane' + (active === true ? '' : ' board-tab-pane-hidden') }, node)
 
       let body
       if (repoState === null) {
         /* The scan is still running: a neutral loading state, never the
            "no repository found" verdict (that text is reserved for a scan
            that actually came back empty). */
-        body = E('div', { className: 'dig-body', ref: bodyRef }, E('div', { className: 'dig-empty' }, t('status.loading')))
+        body = E('div', { className: 'board-body', ref: bodyRef }, E('div', { className: 'board-empty' }, t('status.loading')))
       } else if (allMode === true) {
         /* Issue #37: the overview owns the whole body. Each card talks to the
            host with its own { cwd, repoRoot }, so this branch never touches the
            session's repository binding; it works even with no repository bound,
            which is exactly the multi-repository case the issue describes. */
-        body = E('div', { className: 'dig-body dig-body-all', ref: bodyRef }, E(AllRepos, {
+        body = E('div', { className: 'board-body board-body-all', ref: bodyRef }, E(AllRepos, {
           t: t, ctx: props.ctx, sessionId: sessionId, repos: headerRepos, compact: compact,
           commitSettings: commitSettings,
           onStats: setAllStats,
@@ -18788,11 +20562,11 @@ window.__ModuleLoader__.load({
           },
         }))
       } else if (repoRoot === null) {
-        body = E('div', { className: 'dig-body', ref: bodyRef }, E(RepoPicker, {
+        body = E('div', { className: 'board-body', ref: bodyRef }, E(RepoPicker, {
           t: t, cwd: cwd === undefined ? '' : cwd, repos: repoOptions, onPick: pickRepo, onOpenRepo: openManualRepo,
         }))
       } else if (view === 'worktrees') {
-        body = E('div', { className: 'dig-body dig-body-worktrees', ref: bodyRef }, E(WorktreesPane, {
+        body = E('div', { className: 'board-body board-body-worktrees', ref: bodyRef }, E(WorktreesPane, {
           t: t,
           worktrees: worktrees,
           busy: busy,
@@ -18808,32 +20582,32 @@ window.__ModuleLoader__.load({
            pair (history | diff) instead of a split — opening a file no longer
            takes the history list away, and the changes list never disappears.
            The diff tab only exists while there is a patch to show. */
-        body = E('div', { className: 'dig-body dig-body-compact', ref: bodyRef },
-          treeOpen ? E('div', { className: 'dig-compact-tree', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
+        body = E('div', { className: 'board-body board-body-compact', ref: bodyRef },
+          treeOpen ? E('div', { className: 'board-compact-tree', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
           treeOpen ? gutter('tree', 'prev') : null,
-          E('div', { className: 'dig-pane dig-pane-changes-stack', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane),
+          E('div', { className: 'board-pane board-pane-changes-stack', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane),
           gutter('changes', 'prev'),
-          E('div', { className: 'dig-pane dig-pane-main' },
+          E('div', { className: 'board-pane board-pane-main' },
             splitTabs(true, true),
             tabPane(diffActive === false, historyPane),
             fillDiff === null ? null : tabPane(diffActive, fillDiff)))
       } else if (columns) {
-        body = E('div', { className: 'dig-body dig-body-columns', ref: bodyRef },
-          treeOpen ? E('div', { className: 'dig-pane dig-pane-tree', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
+        body = E('div', { className: 'board-body board-body-columns', ref: bodyRef },
+          treeOpen ? E('div', { className: 'board-pane board-pane-tree', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
           treeOpen ? gutter('tree', 'prev') : null,
-          E('div', { className: 'dig-pane dig-pane-main' }, historyPane, diffGutter, diffPane),
+          E('div', { className: 'board-pane board-pane-main' }, historyPane, diffGutter, diffPane),
           gutter('changes', 'next'),
-          E('div', { className: 'dig-pane dig-pane-changes', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane))
+          E('div', { className: 'board-pane board-pane-changes', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane))
       } else {
-        body = E('div', { className: 'dig-body dig-body-stack', ref: bodyRef },
-          treeOpen ? E('div', { className: 'dig-pane dig-pane-tree-stack', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
+        body = E('div', { className: 'board-body board-body-stack', ref: bodyRef },
+          treeOpen ? E('div', { className: 'board-pane board-pane-tree-stack', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
           treeOpen ? gutter('tree', 'prev') : null,
-          E('div', { className: 'dig-pane dig-pane-changes-stack', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane),
+          E('div', { className: 'board-pane board-pane-changes-stack', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane),
           gutter('changes', 'prev'),
           /* v0.26.1: below the commit box the history list and the diff share
              one tabbed window — a click on a changed file flips to the diff tab
              and leaves the list (and its scroll position) alone. */
-          E('div', { className: 'dig-pane dig-pane-main' },
+          E('div', { className: 'board-pane board-pane-main' },
             splitTabs(false, false),
             tabPane(diffActive === false, historyPane),
             fillDiff === null ? null : tabPane(diffActive, fillDiff)))
@@ -18930,6 +20704,32 @@ window.__ModuleLoader__.load({
           key: 'merge', t: t, branch: dialog.branch, current: headBranch,
           onCancel: () => setDialog(null),
           onSubmit: (mode) => { setDialog(null); mergeWithMode(dialog.branch, mode) },
+        }))
+      }
+      if (dialog !== null && dialog.kind === 'pull') {
+        const pullTarget = summary === null || summary.upstream === null || summary.upstream === undefined
+          ? (remoteNames[0] === undefined ? 'origin' : remoteNames[0])
+          : summary.upstream
+        overlays.push(E(PullDialog, {
+          key: 'pull', t: t, target: pullTarget,
+          onCancel: () => setDialog(null),
+          onSubmit: (mode) => { setDialog(null); void run('pull', { mode: mode }) },
+        }))
+      }
+      if (dialog !== null && dialog.kind === 'conflictAbort') {
+        const operationName = cxOpName(t, dialog.operation)
+        overlays.push(E(ConfirmDialog, {
+          key: 'conflictAbort', t: t,
+          title: t('cx.abortTitle'), text: t('cx.abortText'),
+          okLabel: t('cx.abort'), cancelLabel: t('confirm.cancel'),
+          onCancel: () => setDialog(null),
+          onConfirm: () => {
+            setDialog(null)
+            void (async () => {
+              const data = await run('conflictAbort', {})
+              if (data !== undefined) pushToast({ text: fill(t('cx.abortDone'), { operation: operationName }), icon: 'check', tone: 'ok', ttl: 6000 })
+            })()
+          },
         }))
       }
       if (dialog !== null && dialog.kind === 'worktreeAdd') {
@@ -19231,17 +21031,17 @@ window.__ModuleLoader__.load({
       // While a divider is being dragged the whole panel stops selecting text and
       // keeps the resize cursor, even though the pointer has left the 8px gutter.
       return E('div', {
-        className: 'dig-root'
-          + (compact ? ' dig-root-narrow' : '')
-          + (paneDragging === null ? '' : ' dig-pane-dragging' + (paneByWidth ? '-v' : '-h')),
+        className: 'board-root'
+          + (compact ? ' board-root-narrow' : '')
+          + (paneDragging === null ? '' : ' board-pane-dragging' + (paneByWidth ? '-v' : '-h')),
         ref: hostRef,
       }, topBar,
         /* The rail acts on the bound repository, so the overview hides both
            orientations of it (issue #37); every card carries its own verbs. */
         columns === true || repoRoot === null || allMode === true ? null : renderRail(false),
-        banner, noteBanner,
+        banner, noteBanner, opbar,
         E(LoadTrace, { t: t, trace: traceRef.current, tick: traceTick, request: request, cwd: cwd, repoRoot: repoRoot }),
-        E('div', { className: 'dig-shell' },
+        E('div', { className: 'board-shell' },
           columns === true && repoRoot !== null && allMode !== true ? renderRail(true) : null,
           body),
         detailOverlay,
@@ -19251,6 +21051,14 @@ window.__ModuleLoader__.load({
           onClose: () => setGitOutput(null),
         }),
         overlays,
+        conflictPath === null ? null : E(ConflictEditor, {
+          key: repoRoot + ':' + conflictPath, t: t, base: base, path: conflictPath, request: request, operation: activeOp,
+          onResolved: async () => {
+            await refresh()
+            if (repoRoot !== null) notifyBranchSwitched(sessionId, repoRoot, 'panel')
+          },
+          onClose: () => setConflictPath(null),
+        }),
         E(ToastStack, { t: t, toasts: toasts }))
     }
 
@@ -19272,106 +21080,104 @@ window.__ModuleLoader__.load({
     const LANE_TRACE_RULES = []
     for (let lane = 0; lane < GRAPH_MAX_LANES; lane += 1) {
       LANE_TRACE_RULES.push(
-        '.dig-history-scroll[data-hover-lane="' + lane + '"] .dig-graph line:not([data-lane="' + lane + '"])'
-        + ',.dig-history-scroll[data-hover-lane="' + lane + '"] .dig-graph path:not([data-lane="' + lane + '"])'
-        + ',.dig-history-scroll[data-hover-lane="' + lane + '"] .dig-graph circle:not([data-lane="' + lane + '"])'
+        '.board-history-scroll[data-hover-lane="' + lane + '"] .board-graph line:not([data-lane="' + lane + '"])'
+        + ',.board-history-scroll[data-hover-lane="' + lane + '"] .board-graph path:not([data-lane="' + lane + '"])'
+        + ',.board-history-scroll[data-hover-lane="' + lane + '"] .board-graph circle:not([data-lane="' + lane + '"])'
         + '{stroke-opacity:.18;fill-opacity:.18}',
       )
     }
-    LANE_TRACE_RULES.push('.dig-graph line,.dig-graph path,.dig-graph circle{transition:stroke-opacity .15s,fill-opacity .15s}')
+    LANE_TRACE_RULES.push('.board-graph line,.board-graph path,.board-graph circle{transition:stroke-opacity .15s,fill-opacity .15s}')
     /* The rail refresh button spins while its fetch+refresh round-trip runs. */
-    LANE_TRACE_RULES.push('.dig-spin svg{animation:dig-spin-rotate .9s linear infinite}')
-    LANE_TRACE_RULES.push('@keyframes dig-spin-rotate{to{transform:rotate(360deg)}}')
+    LANE_TRACE_RULES.push('.board-spin svg{animation:board-spin-rotate .9s linear infinite}')
+    LANE_TRACE_RULES.push('@keyframes board-spin-rotate{to{transform:rotate(360deg)}}')
 
     const CSS = [
-      '.dig-root{position:relative;display:flex;flex-direction:column;height:100%;min-height:0;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,system-ui,sans-serif);font-size:13px;line-height:1.5;font-weight:600;overflow:hidden}',
-      '.dig-topbar{display:flex;align-items:center;gap:6px;padding:4px 6px;flex:none;min-width:0;border-bottom:1px solid var(--dsw-alias-border-l2);overflow:hidden}',
-      '.dig-topbar-spacer{flex:1;min-width:4px}',
-      '.dig-busy{color:var(--dsw-alias-label-tertiary);flex:none;white-space:nowrap}',
-      '.dig-track{color:var(--dsw-alias-label-secondary);flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}',
-      '.dig-select-wrap{display:inline-flex;align-items:center;gap:4px;min-width:0;flex:0 1 auto;max-width:90%;color:var(--dsw-alias-label-secondary)}',
-      '.dig-select{appearance:none;-webkit-appearance:none;background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;padding:1px 6px;height:22px;max-width:min(280px,42%);min-width:0;cursor:pointer;text-overflow:ellipsis}',
-      '.dig-select:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-select:focus-visible{outline:1px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}',
-      '.dig-select-btn{display:inline-flex;align-items:center;gap:4px;text-align:left;white-space:nowrap;overflow:hidden}',
-      '.dig-select-btn .dig-repo-name{flex:1;min-width:0;max-width:none}',
-      '.dig-select-repo{max-width:none}',
-      '.dig-select option,.dig-filter-select option{background:var(--dsw-alias-bg-layer-1,#22262e);color:var(--dsw-alias-label-primary,#e6e8ee)}',
+      '.board-root{position:relative;display:flex;flex-direction:column;height:100%;min-height:0;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,system-ui,sans-serif);font-size:13px;line-height:1.45;font-weight:400;overflow:hidden}',
+      '.board-topbar{display:flex;align-items:center;gap:6px;padding:4px 6px;flex:none;min-width:0;border-bottom:1px solid var(--dsw-alias-border-l2);overflow:hidden}',
+      '.board-topbar-spacer{flex:1;min-width:4px}',
+      '.board-busy{color:var(--dsw-alias-label-tertiary);flex:none;white-space:nowrap}',
+      '.board-track{color:var(--dsw-alias-label-secondary);flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}',
+      '.board-select-wrap{display:inline-flex;align-items:center;gap:4px;min-width:0;flex:0 1 auto;max-width:90%;color:var(--dsw-alias-label-secondary)}',
+      '.board-select{appearance:none;-webkit-appearance:none;background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;padding:1px 6px;height:22px;max-width:min(280px,42%);min-width:0;cursor:pointer;text-overflow:ellipsis}',
+      '.board-select:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-select:focus-visible{outline:1px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}',
+      '.board-select-btn{display:inline-flex;align-items:center;gap:4px;text-align:left;white-space:nowrap;overflow:hidden}',
+      '.board-select-btn .board-repo-name{flex:1;min-width:0;max-width:none}',
+      '.board-select-repo{max-width:none}',
+      '.board-select option,.board-filter-select option{background:var(--dsw-alias-bg-layer-1,#22262e);color:var(--dsw-alias-label-primary,#e6e8ee)}',
       /* Long branch names (the topbar picker): the cap lives on the WRAP (a
          direct topbar child, so the percentage resolves against the bar). The
          button grows a SECOND LINE instead of ellipsising — a sidebar is
          ~400px wide, and a 600px branch name simply cannot fit on one line,
          but two lines hold it (the user-facing rule: show the WHOLE name).
          The full name also rides on the wrapper's title. */
-      '.dig-select-branch{max-width:none;height:auto;min-height:22px;align-items:center}',
-      '.dig-select-branch .dig-repo-name{white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.3}',
-      '.dig-repo-static{display:inline-flex;align-items:center;gap:5px;min-width:0;color:var(--dsw-alias-label-secondary)}',
-      '.dig-repo-name{color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:none}',
-      '.dig-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:0;flex:none}',
+      '.board-select-branch{max-width:none;height:auto;min-height:22px;align-items:center}',
+      '.board-select-branch .board-repo-name{white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.3}',
+      '.board-repo-static{display:inline-flex;align-items:center;gap:5px;min-width:0;color:var(--dsw-alias-label-secondary)}',
+      '.board-repo-name{color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:none}',
+      '.board-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:0;flex:none}',
       // The native right-sidebar chip renders the title's children directly in
       // dockkit's flex row; pin the leading glyph so a long label cannot
       // shrink it (the row's own 5px gap supplies the spacing).
-      '.dig-tab-title-icon{display:inline-flex;align-items:center;flex:none}',
-      '.dig-icon-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.dig-icon-btn:disabled{opacity:.4;cursor:default}',
-      '.dig-icon-btn-active{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary)}',
-      '.dig-banner{display:flex;align-items:center;gap:8px;padding:4px 8px;flex:none;color:var(--dsw-alias-state-error-primary)}',
-      '.dig-note{display:flex;align-items:center;gap:8px;padding:4px 8px;flex:none;color:var(--dsw-alias-label-secondary)}',
+      '.board-tab-title-icon{display:inline-flex;align-items:center;flex:none}',
+      '.board-icon-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-icon-btn:disabled{opacity:.4;cursor:default}',
+      '.board-icon-btn-active{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary)}',
+      '.board-banner{display:flex;align-items:center;gap:8px;padding:4px 8px;flex:none;color:var(--dsw-alias-state-error-primary)}',
+      '.board-note{display:flex;align-items:center;gap:8px;padding:4px 8px;flex:none;color:var(--dsw-alias-label-secondary)}',
       /* ---- cross-repository overview (issue #37) ---- */
-      '.dig-icon-btn.dig-viewmode{gap:4px;width:auto;padding:0 6px;flex:none;color:var(--dsw-alias-label-secondary)}',
-      '.dig-viewmode:hover{color:var(--dsw-alias-label-primary)}',
-      '.dig-viewmode-on{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary)}',
-      '.dig-viewmode-label{font-size:12px;white-space:nowrap}',
-      '.dig-root-narrow .dig-viewmode-label{display:none}',
-      '.dig-topbar-all{gap:8px}',
-      '.dig-all-count{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}',
-      '.dig-body-all{padding:8px;overflow:auto}',
-      '.dig-all{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}',
-      '.dig-all-head{display:flex;align-items:center;gap:8px;flex:none;min-height:20px}',
-      '.dig-all-note{color:var(--dsw-alias-label-tertiary);font-size:12px;white-space:nowrap}',
-      '.dig-all-list{display:flex;flex-direction:column;gap:8px;min-height:0}',
-      '.dig-all-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px;align-items:start}',
-      '.dig-root-narrow .dig-all-grid{grid-template-columns:1fr}',
-      '.dig-all-card{position:relative;display:flex;flex-direction:column;min-width:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1,#22262e);overflow:hidden}',
-      '.dig-all-card-head{display:flex;align-items:center;gap:6px;padding:4px 6px;flex:none;min-width:0;border-bottom:1px solid var(--dsw-alias-border-l2)}',
-      '.dig-all-card-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--dsw-alias-label-primary)}',
-      '.dig-all-card-branch{display:inline-flex;align-items:center;gap:3px;flex:none;max-width:40%;overflow:hidden;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-secondary)}',
-      '.dig-all-card-branch > span{overflow:hidden;text-overflow:ellipsis}',
-      '.dig-all-card-loading{padding:4px 8px;flex:none;font-size:12px;color:var(--dsw-alias-label-tertiary)}',
-      '.dig-all-card-body{display:flex;flex-direction:column;min-height:0;max-height:420px}',
-      '.dig-all-card-error{display:flex;align-items:center;gap:8px;padding:4px 8px;flex:none;font-size:12px;color:var(--dsw-alias-state-error-primary)}',
-      '.dig-all-error-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dig-all-diff{display:flex;flex-direction:column;min-height:0;max-height:340px;border-bottom:1px solid var(--dsw-alias-border-l2)}',
-      '.dig-all-diff-head{display:flex;align-items:center;gap:6px;padding:2px 6px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
-      '.dig-all-diff-path{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-secondary)}',
-      '.dig-all-diff .dig-lf-body{max-height:300px}',
-      '.dig-all-clean-list{display:flex;flex-direction:column;gap:2px;padding:2px 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px)}',
-      '.dig-all-clean{display:flex;align-items:center;gap:6px;padding:3px 2px;min-width:0;color:var(--dsw-alias-label-secondary)}',
-      '.dig-all-clean-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary)}',
-      '.dig-all-clean-branch{max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-tertiary)}',
-      '.dig-all-clean-note{font-size:12px;white-space:nowrap;color:var(--dsw-alias-label-tertiary)}',
+      '.board-icon-btn.board-viewmode{gap:4px;width:auto;padding:0 6px;flex:none;color:var(--dsw-alias-label-secondary)}',
+      '.board-viewmode:hover{color:var(--dsw-alias-label-primary)}',
+      '.board-viewmode-on{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary)}',
+      '.board-viewmode-label{font-size:12px;white-space:nowrap}',
+      '.board-root-narrow .board-viewmode-label{display:none}',
+      '.board-topbar-all{gap:8px}',
+      '.board-all-count{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}',
+      '.board-body-all{padding:8px;overflow:auto}',
+      '.board-all{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}',
+      '.board-all-head{display:flex;align-items:center;gap:8px;flex:none;min-height:20px}',
+      '.board-all-note{color:var(--dsw-alias-label-tertiary);font-size:12px;white-space:nowrap}',
+      '.board-all-list{display:flex;flex-direction:column;gap:8px;min-height:0}',
+      '.board-all-grid{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:flex-start;gap:14px}',
+      '.board-all-card{position:relative;display:flex;flex-direction:column;min-width:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1,#22262e);overflow:hidden}',
+      '.board-all-card-head{display:flex;align-items:center;gap:6px;padding:4px 6px;flex:none;min-width:0;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-all-card-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--dsw-alias-label-primary)}',
+      '.board-all-card-branch{display:inline-flex;align-items:center;gap:3px;flex:none;max-width:40%;overflow:hidden;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.board-all-card-branch > span{overflow:hidden;text-overflow:ellipsis}',
+      '.board-all-card-loading{padding:4px 8px;flex:none;font-size:12px;color:var(--dsw-alias-label-tertiary)}',
+      '.board-all-card-body{display:flex;flex-direction:column;min-height:0;max-height:420px}',
+      '.board-all-card-error{display:flex;align-items:center;gap:8px;padding:4px 8px;flex:none;font-size:12px;color:var(--dsw-alias-state-error-primary)}',
+      '.board-all-error-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.board-all-diff{display:flex;flex-direction:column;min-height:0;max-height:340px;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-all-diff-head{display:flex;align-items:center;gap:6px;padding:2px 6px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-all-diff-path{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.board-all-diff .board-lf-body{max-height:300px}',
+      '.board-all-clean{display:flex;align-items:center;gap:6px;padding:3px 2px;min-width:0;color:var(--dsw-alias-label-secondary)}',
+      '.board-all-clean-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary)}',
+      '.board-all-clean-branch{max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-tertiary)}',
+      '.board-all-clean-note{font-size:12px;white-space:nowrap;color:var(--dsw-alias-label-tertiary)}',
 
-      '.dig-banner-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}',
-      '.dig-shell{flex:1;min-height:0;display:flex;overflow:hidden}',
-      '.dig-rail{width:32px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;overflow:hidden;border-right:1px solid var(--dsw-alias-border-l2)}',
-      '.dig-rail-gap{flex:1;min-height:2px}',
-      '.dig-rail-gap-x{flex:1;min-width:2px}',
-      '.dig-rail-row{display:flex;align-items:center;gap:2px;padding:3px 6px;flex:none;overflow:hidden;border-bottom:1px solid var(--dsw-alias-border-l2)}',
-      '.dig-rail-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:0;flex:none}',
-      '.dig-rail-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.dig-rail-btn:disabled{opacity:.28;cursor:default}',
-      '.dig-rail-btn-active{background:color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent)}',
-      '.dig-rail-more,.dig-rail-settings{color:var(--dsw-alias-label-tertiary)}',
-      '.dig-rail-more:hover,.dig-rail-settings:hover{color:var(--dsw-alias-label-primary)}',
-      '.dig-tone-primary{color:var(--dsw-alias-label-primary)}',
-      '.dig-tone-secondary{color:var(--dsw-alias-label-secondary)}',
-      '.dig-tone-accent{color:var(--dsw-alias-brand-primary)}',
-      '.dig-tone-success{color:var(--dsw-alias-state-success-primary)}',
-      '.dig-tone-warn{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
-      '.dig-tone-danger{color:var(--dsw-alias-state-error-primary)}',
-      '.dig-tone-violet{color:#b083f0}',
-      '.dig-tone-cyan{color:#59b0d6}',
-      '.dig-icon-btn-small{width:20px;height:20px;border-radius:var(--dsw-radius-xs,4px)}',
+      '.board-banner-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}',
+      '.board-shell{flex:1;min-height:0;display:flex;overflow:hidden}',
+      '.board-rail{width:32px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;overflow:hidden;border-right:1px solid var(--dsw-alias-border-l2)}',
+      '.board-rail-gap{flex:1;min-height:2px}',
+      '.board-rail-gap-x{flex:1;min-width:2px}',
+      '.board-rail-row{display:flex;align-items:center;gap:2px;padding:3px 6px;flex:none;overflow:hidden;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-rail-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:0;flex:none}',
+      '.board-rail-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-rail-btn:disabled{opacity:.28;cursor:default}',
+      '.board-rail-btn-active{background:color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent)}',
+      '.board-rail-more,.board-rail-settings{color:var(--dsw-alias-label-tertiary)}',
+      '.board-rail-more:hover,.board-rail-settings:hover{color:var(--dsw-alias-label-primary)}',
+      '.board-tone-primary{color:var(--dsw-alias-label-primary)}',
+      '.board-tone-secondary{color:var(--dsw-alias-label-secondary)}',
+      '.board-tone-accent{color:var(--dsw-alias-brand-primary)}',
+      '.board-tone-success{color:var(--dsw-alias-state-success-primary)}',
+      '.board-tone-warn{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
+      '.board-tone-danger{color:var(--dsw-alias-state-error-primary)}',
+      '.board-tone-violet{color:#b083f0}',
+      '.board-tone-cyan{color:#59b0d6}',
+      '.board-icon-btn-small{width:20px;height:20px;border-radius:var(--dsw-radius-xs,4px)}',
       // A panel dragged narrower than COMPACT_MAX_WIDTH (the compact chrome) is the
       // case where 'nowrap + ellipsis' stops being readable: the overlays clamp
       // their own width, and their text wraps inside that box instead of clipping.
@@ -19379,133 +21185,133 @@ window.__ModuleLoader__.load({
       // section): one row per rail action, themed entirely by tokens.
       // The card shell below is the visual twin of the pc-card / dl-card /
       // gb-card pattern the sibling plugins draw.
-      '.dig-card{list-style:none;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-3);transition:border-color .16s,background .16s}',
-      '.dig-card:hover{border-color:var(--dsw-alias-label-dimmed)}',
-      '.dig-card-header{width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:var(--dsw-radius-md,12px)}',
-      '.dig-card-head-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}',
-      '.dig-card-name{font-size:15px;font-weight:600;line-height:1.4;color:var(--dsw-alias-label-primary)}',
-      '.dig-card-desc{font-size:13px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}',
-      '.dig-card-body{padding:8px 16px 16px}',
-      '.dig-card-page{max-width:640px}',
-      '.dig-settings{display:flex;flex-direction:column;gap:8px;min-width:0}',
-      '.dig-settings-head{display:flex;flex-direction:column;gap:2px}',
-      '.dig-settings-title{font-weight:600;color:var(--dsw-alias-label-primary)}',
-      '.dig-settings-hint{color:var(--dsw-alias-label-tertiary);font-weight:400}',
-      '.dig-settings-note{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-weight:400}',
-      '.dig-settings-note-hidden{display:none}',
-      '.dig-settings-error{color:var(--dsw-alias-state-error-primary);font-weight:400}',
-      '.dig-settings-subnote{color:var(--dsw-alias-label-tertiary);font-weight:400;font-size:12px}',
-      '.dig-settings-sub{margin-top:6px;font-weight:600;color:var(--dsw-alias-label-primary)}',
-      '.dig-settings-text{display:flex;flex-direction:column;gap:3px;min-width:0}',
-      '.dig-settings-text-label{color:var(--dsw-alias-label-secondary);font-weight:400}',
-      '.dig-settings-input{width:100%;box-sizing:border-box;font:inherit}',
-      '.dig-commit-ai{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}',
-      '.dig-commit-ai-hint{color:var(--dsw-alias-label-tertiary);font-size:11px}',
-      '.dig-commit-ai-hint-block{flex:1 0 100%;font-size:11px}',
-      '.dig-commit-ai-note{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-size:11px;margin-bottom:4px;word-break:break-word}',
-      '.dig-commit-ai-follow{margin-left:0;color:var(--dsw-alias-brand-primary);text-decoration:underline;white-space:nowrap}',
-      '.dig-commit-box-compact .dig-commit-ai-note{flex:1 0 100%;margin-bottom:0}',
-      '.dig-settings-list{display:flex;flex-direction:column;gap:2px;max-height:min(46vh,360px);overflow:auto;padding:2px;border:1px solid var(--dsw-alias-hairline,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-sm,8px)}',
-      '.dig-settings-row{display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:calc(var(--dsw-radius-sm,8px) - 2px);cursor:pointer;min-width:0}',
-      '.dig-settings-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-settings-check{flex:none;accent-color:var(--dsw-alias-brand-primary)}',
-      '.dig-settings-glyph{display:inline-flex;flex:none;color:var(--dsw-alias-label-secondary)}',
-      '.dig-settings-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}',
-      '.dig-root-narrow .dig-settings-label{white-space:normal}',
+      '.board-card{list-style:none;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-3);transition:border-color .16s,background .16s}',
+      '.board-card:hover{border-color:var(--dsw-alias-label-dimmed)}',
+      '.board-card-header{width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:var(--dsw-radius-md,12px)}',
+      '.board-card-head-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}',
+      '.board-card-name{font-size:15px;font-weight:600;line-height:1.4;color:var(--dsw-alias-label-primary)}',
+      '.board-card-desc{font-size:13px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}',
+      '.board-card-body{padding:8px 16px 16px}',
+      '.board-card-page{max-width:640px}',
+      '.board-settings{display:flex;flex-direction:column;gap:8px;min-width:0}',
+      '.board-settings-head{display:flex;flex-direction:column;gap:2px}',
+      '.board-settings-title{font-weight:600;color:var(--dsw-alias-label-primary)}',
+      '.board-settings-hint{color:var(--dsw-alias-label-tertiary);font-weight:400}',
+      '.board-settings-note{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-weight:400}',
+      '.board-settings-note-hidden{display:none}',
+      '.board-settings-error{color:var(--dsw-alias-state-error-primary);font-weight:400}',
+      '.board-settings-subnote{color:var(--dsw-alias-label-tertiary);font-weight:400;font-size:12px}',
+      '.board-settings-sub{margin-top:6px;font-weight:600;color:var(--dsw-alias-label-primary)}',
+      '.board-settings-text{display:flex;flex-direction:column;gap:3px;min-width:0}',
+      '.board-settings-text-label{color:var(--dsw-alias-label-secondary);font-weight:400}',
+      '.board-settings-input{width:100%;box-sizing:border-box;font:inherit}',
+      '.board-commit-ai{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}',
+      '.board-commit-ai-hint{color:var(--dsw-alias-label-tertiary);font-size:11px}',
+      '.board-commit-ai-hint-block{flex:1 0 100%;font-size:11px}',
+      '.board-commit-ai-note{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-size:11px;margin-bottom:4px;word-break:break-word}',
+      '.board-commit-ai-follow{margin-left:0;color:var(--dsw-alias-brand-primary);text-decoration:underline;white-space:nowrap}',
+      '.board-commit-box-compact .board-commit-ai-note{flex:1 0 100%;margin-bottom:0}',
+      '.board-settings-list{display:flex;flex-direction:column;gap:2px;max-height:min(46vh,360px);overflow:auto;padding:2px;border:1px solid var(--dsw-alias-hairline,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-sm,8px)}',
+      '.board-settings-row{display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:calc(var(--dsw-radius-sm,8px) - 2px);cursor:pointer;min-width:0}',
+      '.board-settings-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-settings-check{flex:none;accent-color:var(--dsw-alias-brand-primary)}',
+      '.board-settings-glyph{display:inline-flex;flex:none;color:var(--dsw-alias-label-secondary)}',
+      '.board-settings-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}',
+      '.board-root-narrow .board-settings-label{white-space:normal}',
       /* Collapsible setting sections (hand-drawn, same pattern as dsh-gitbash-shell v0.38.4). */
-      '.dig-fold{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);padding:4px 12px 12px;background:var(--dsw-alias-bg-layer-1,transparent)}',
-      '.dig-fold .dig-stack{padding-top:10px}',
-      '.dig-foldHead{display:flex;align-items:center;gap:8px;width:100%;appearance:none;background:none;border:0;padding:6px 0;font:inherit;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-secondary);cursor:pointer;text-align:left}',
-      '.dig-foldHead:hover{color:var(--dsw-alias-label-primary)}',
-      '.dig-foldChevron{flex:none;display:inline-block;color:var(--dsw-alias-label-tertiary);transition:transform .16s}',
-      '.dig-foldChevron.dig-foldChevronOpen{transform:rotate(90deg)}',
-      '.dig-foldTitle{min-width:0;overflow-wrap:anywhere}',
-      '.dig-root-narrow .dig-menu-item{white-space:normal}',
-      '.dig-root-narrow .dig-toast-text{white-space:normal}',
-      '.dig-toasts{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;z-index:80;max-width:min(340px,92%)}',
-      '.dig-toast{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));border:0;box-shadow:var(--dsw-elevation-prominent,0 8px 22px rgba(0,0,0,.32))}',
-      '.dig-toast-icon{display:inline-flex;flex:none;color:var(--dsw-alias-label-secondary)}',
-      '.dig-toast-warn .dig-toast-icon{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
-      '.dig-toast-ok .dig-toast-icon{color:var(--dsw-alias-state-success-primary)}',
-      '.dig-toast-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}',
-      '.dig-toast-action{border:none;background:transparent;color:var(--dsw-alias-brand-primary);font:inherit;font-weight:600;cursor:pointer;padding:0 2px;flex:none}',
-      '.dig-toast-action:hover{text-decoration:underline}',
-      '.dig-opchip{flex:none;padding:0 6px;border-radius:999px;corner-shape:round;background:color-mix(in srgb, var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 20%, transparent);color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-weight:500;white-space:nowrap}',
-      '.dig-rail-list{display:flex;flex-direction:column;gap:2px;max-height:min(50vh,300px);overflow:auto;padding:2px;border:1px solid var(--dsw-alias-hairline,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-sm,8px)}',
-      '.dig-rail-item{display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:calc(var(--dsw-radius-sm,8px) - 2px)}',
-      '.dig-rail-item:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-rail-item-off{opacity:.5}',
-      '.dig-rail-item-drag{outline:1px solid var(--dsw-alias-brand-primary)}',
-      '.dig-rail-grip{display:inline-flex;color:var(--dsw-alias-label-dimmed,var(--dsw-alias-label-tertiary));cursor:grab;flex:none}',
-      '.dig-rail-item-icon{display:inline-flex;flex:none}',
-      '.dig-rail-item-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}',
-      '.dig-body{flex:1;min-height:0;display:flex;overflow:hidden}',
-      '.dig-body-columns{flex-direction:row}',
-      '.dig-body-stack{flex-direction:column}',
-      '.dig-body-compact{flex-direction:column}',
-      '.dig-pane{display:flex;flex-direction:column;min-height:0;min-width:0}',
-      '.dig-pane-tree{width:200px;flex:none;border-right:1px solid var(--dsw-alias-border-l2)}',
-      '.dig-pane-tree-stack{max-height:36%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
-      '.dig-pane-main{flex:1;min-width:0}',
-      '.dig-pane-changes{width:290px;flex:none;border-left:1px solid var(--dsw-alias-border-l2)}',
-      '.dig-pane-changes-stack{max-height:46%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-fold{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);padding:4px 12px 12px;background:var(--dsw-alias-bg-layer-1,transparent)}',
+      '.board-fold .board-stack{padding-top:10px}',
+      '.board-foldHead{display:flex;align-items:center;gap:8px;width:100%;appearance:none;background:none;border:0;padding:6px 0;font:inherit;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-secondary);cursor:pointer;text-align:left}',
+      '.board-foldHead:hover{color:var(--dsw-alias-label-primary)}',
+      '.board-foldChevron{flex:none;display:inline-block;color:var(--dsw-alias-label-tertiary);transition:transform .16s}',
+      '.board-foldChevron.board-foldChevronOpen{transform:rotate(90deg)}',
+      '.board-foldTitle{min-width:0;overflow-wrap:anywhere}',
+      '.board-root-narrow .board-menu-item{white-space:normal}',
+      '.board-root-narrow .board-toast-text{white-space:normal}',
+      '.board-toasts{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;z-index:80;max-width:min(340px,92%)}',
+      '.board-toast{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));border:0;box-shadow:var(--dsw-elevation-prominent,0 8px 22px rgba(0,0,0,.32))}',
+      '.board-toast-icon{display:inline-flex;flex:none;color:var(--dsw-alias-label-secondary)}',
+      '.board-toast-warn .board-toast-icon{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
+      '.board-toast-ok .board-toast-icon{color:var(--dsw-alias-state-success-primary)}',
+      '.board-toast-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}',
+      '.board-toast-action{border:none;background:transparent;color:var(--dsw-alias-brand-primary);font:inherit;font-weight:600;cursor:pointer;padding:0 2px;flex:none}',
+      '.board-toast-action:hover{text-decoration:underline}',
+      '.board-opchip{flex:none;padding:0 6px;border-radius:999px;corner-shape:round;background:color-mix(in srgb, var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 20%, transparent);color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-weight:500;white-space:nowrap}',
+      '.board-rail-list{display:flex;flex-direction:column;gap:2px;max-height:min(50vh,300px);overflow:auto;padding:2px;border:1px solid var(--dsw-alias-hairline,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-sm,8px)}',
+      '.board-rail-item{display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:calc(var(--dsw-radius-sm,8px) - 2px)}',
+      '.board-rail-item:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-rail-item-off{opacity:.5}',
+      '.board-rail-item-drag{outline:1px solid var(--dsw-alias-brand-primary)}',
+      '.board-rail-grip{display:inline-flex;color:var(--dsw-alias-label-dimmed,var(--dsw-alias-label-tertiary));cursor:grab;flex:none}',
+      '.board-rail-item-icon{display:inline-flex;flex:none}',
+      '.board-rail-item-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}',
+      '.board-body{flex:1;min-height:0;display:flex;overflow:hidden}',
+      '.board-body-columns{flex-direction:row}',
+      '.board-body-stack{flex-direction:column}',
+      '.board-body-compact{flex-direction:column}',
+      '.board-pane{display:flex;flex-direction:column;min-height:0;min-width:0}',
+      '.board-pane-tree{width:200px;flex:none;border-right:1px solid var(--dsw-alias-border-l2)}',
+      '.board-pane-tree-stack{max-height:20%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-pane-main{flex:1;min-width:0}',
+      '.board-pane-changes{width:290px;flex:none;border-left:1px solid var(--dsw-alias-border-l2)}',
+      '.board-pane-changes-stack{max-height:36%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       /* v0.26.1: both stacked chromes show history and diff in one tabbed
          window; the strip is the window's tab bar (the compact chrome also
          hosts the changes count and the tree toggle in it). */
-      '.dig-split-tabs{display:flex;align-items:center;gap:4px;padding:4px 6px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-split-tabs{display:flex;align-items:center;gap:4px;padding:4px 6px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       /* v0.26.3: the tabbed window's bodies stay mounted; the inactive one is
          hidden so the history list keeps its scroll position and the detail
          keeps its expanded state. */
-      '.dig-tab-pane{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}',
-      '.dig-tab-pane-hidden{display:none}',
-      '.dig-compact-count{color:var(--dsw-alias-label-secondary);font-weight:500;font-size:11px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}',
-      '.dig-tab{border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;font-weight:500;padding:2px 10px;border-radius:var(--dsw-radius-sm,8px);cursor:pointer;white-space:nowrap;flex:none}',
-      '.dig-tab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.dig-tab[data-active="true"]{background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary)}',
-      '.dig-tab:disabled{opacity:.45;cursor:default}',
-      '.dig-tab:disabled:hover{background:transparent;color:var(--dsw-alias-label-secondary)}',
-      '.dig-compact-tree{max-height:42%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-tab-pane{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}',
+      '.board-tab-pane-hidden{display:none}',
+      '.board-compact-count{color:var(--dsw-alias-label-secondary);font-weight:500;font-size:11px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}',
+      '.board-tab{border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;font-weight:500;padding:2px 10px;border-radius:var(--dsw-radius-sm,8px);cursor:pointer;white-space:nowrap;flex:none}',
+      '.board-tab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-tab[data-active="true"]{background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary)}',
+      '.board-tab:disabled{opacity:.45;cursor:default}',
+      '.board-tab:disabled:hover{background:transparent;color:var(--dsw-alias-label-secondary)}',
+      '.board-compact-tree{max-height:22%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       // A divider: an 8px hit area (a fingertip needs it) painted as a 1px hairline
       // that lights up on hover, focus or while dragging. touch-action:none is what
       // makes a touch drag resize the pane instead of scrolling the panel.
-      '.dig-gutter{flex:none;align-self:stretch;position:relative;z-index:1;touch-action:none;background:transparent;border:0;padding:0;cursor:col-resize}',
-      '.dig-gutter-v{width:8px}',
-      '.dig-gutter-h{height:8px;cursor:row-resize}',
-      '.dig-gutter::after{content:"";position:absolute;background:var(--dsw-alias-hairline,var(--dsw-alias-border-l1));transition:background .12s ease}',
-      '.dig-gutter-v::after{top:0;bottom:0;left:50%;width:1px;margin-left:-.5px}',
-      '.dig-gutter-h::after{left:0;right:0;top:50%;height:1px;margin-top:-.5px}',
-      '.dig-gutter:hover::after,.dig-gutter:focus-visible::after,.dig-gutter-active::after{background:var(--dsw-alias-brand-primary)}',
-      '.dig-gutter:focus-visible{outline:1px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}',
-      '.dig-pane-dragging,.dig-pane-dragging *{user-select:none}',
-      '.dig-pane-dragging-v{cursor:col-resize}',
-      '.dig-pane-dragging-h{cursor:row-resize}',
-      '.dig-seg{display:inline-flex;gap:2px;padding:2px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-interactive-bg-hover);flex:none}',
-      '.dig-seg-item{border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-weight:500;padding:2px 10px;border-radius:calc(var(--dsw-radius-sm,8px) - 2px);cursor:pointer;white-space:nowrap}',
-      '.dig-seg-item:hover{color:var(--dsw-alias-label-primary)}',
-      '.dig-seg-item[data-active="true"]{background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary)}',
+      '.board-gutter{flex:none;align-self:stretch;position:relative;z-index:1;touch-action:none;background:transparent;border:0;padding:0;cursor:col-resize}',
+      '.board-gutter-v{width:8px}',
+      '.board-gutter-h{height:8px;cursor:row-resize}',
+      '.board-gutter::after{content:"";position:absolute;background:var(--dsw-alias-hairline,var(--dsw-alias-border-l1));transition:background .12s ease}',
+      '.board-gutter-v::after{top:0;bottom:0;left:50%;width:1px;margin-left:-.5px}',
+      '.board-gutter-h::after{left:0;right:0;top:50%;height:1px;margin-top:-.5px}',
+      '.board-gutter:hover::after,.board-gutter:focus-visible::after,.board-gutter-active::after{background:var(--dsw-alias-brand-primary)}',
+      '.board-gutter:focus-visible{outline:1px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}',
+      '.board-pane-dragging,.board-pane-dragging *{user-select:none}',
+      '.board-pane-dragging-v{cursor:col-resize}',
+      '.board-pane-dragging-h{cursor:row-resize}',
+      '.board-seg{display:inline-flex;gap:2px;padding:2px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-interactive-bg-hover);flex:none}',
+      '.board-seg-item{border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-weight:500;padding:2px 10px;border-radius:calc(var(--dsw-radius-sm,8px) - 2px);cursor:pointer;white-space:nowrap}',
+      '.board-seg-item:hover{color:var(--dsw-alias-label-primary)}',
+      '.board-seg-item[data-active="true"]{background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary)}',
       /* Issue #25: four flags do not fit on one line in every dictionary. */
-      '.dig-merge-dialog .dig-seg{display:flex;flex-wrap:wrap}',
-      '.dig-merge-hint{font-size:12px;line-height:1.5}',
-      '.dig-search{padding:4px 6px;flex:none}',
-      '.dig-input{width:100%;box-sizing:border-box;padding:4px 6px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;outline:none}',
-      '.dig-input::placeholder{color:var(--dsw-alias-label-tertiary)}',
-      '.dig-input:focus{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary))}',
-      '.dig-input-compact{padding:3px 6px}',
-      '.dig-picker{display:flex;flex-direction:column;gap:2px;padding:12px;overflow:auto;flex:1;min-height:0}',
-      '.dig-picker-title{color:var(--dsw-alias-label-primary);font-weight:600;margin-bottom:2px}',
-      '.dig-picker-sub{color:var(--dsw-alias-label-tertiary);margin-bottom:8px;word-break:break-all}',
-      '.dig-picker-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;padding:6px 8px;border-radius:var(--dsw-radius-sm,8px);cursor:pointer}',
-      '.dig-picker-row:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-brand-primary)}',
-      '.dig-picker-icon{display:inline-flex;color:var(--dsw-alias-label-secondary);flex:none}',
-      '.dig-picker-name{flex:none;font-weight:600}',
-      '.dig-picker-kind{color:var(--dsw-alias-label-tertiary);flex:none}',
-      '.dig-picker-path{color:var(--dsw-alias-label-tertiary);margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%}',
+      '.board-merge-dialog .board-seg{display:flex;flex-wrap:wrap}',
+      '.board-merge-hint{font-size:12px;line-height:1.5}',
+      '.board-search{padding:4px 6px;flex:none}',
+      '.board-input{width:100%;box-sizing:border-box;padding:4px 6px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;outline:none}',
+      '.board-input::placeholder{color:var(--dsw-alias-label-tertiary)}',
+      '.board-input:focus{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary))}',
+      '.board-input-compact{padding:3px 6px}',
+      '.board-picker{display:flex;flex-direction:column;gap:2px;padding:12px;overflow:auto;flex:1;min-height:0}',
+      '.board-picker-title{color:var(--dsw-alias-label-primary);font-weight:600;margin-bottom:2px}',
+      '.board-picker-sub{color:var(--dsw-alias-label-tertiary);margin-bottom:8px;word-break:break-all}',
+      '.board-picker-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;padding:6px 8px;border-radius:var(--dsw-radius-sm,8px);cursor:pointer}',
+      '.board-picker-row:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-brand-primary)}',
+      '.board-picker-icon{display:inline-flex;color:var(--dsw-alias-label-secondary);flex:none}',
+      '.board-picker-name{flex:none;font-weight:600}',
+      '.board-picker-kind{color:var(--dsw-alias-label-tertiary);flex:none}',
+      '.board-picker-path{color:var(--dsw-alias-label-tertiary);margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%}',
       /* v0.27 searchable repo / branch picker (panel header + composer pill).
          The list scrolls, the search field stays pinned on top.
          v0.27.1: the composer popover follows dsh-any-background's input
          opacity (--dsh-any-op-menu-cordis) instead of pinning a solid layer.
          v0.27.2: the search strip and input are transparent on purpose. They
-         used to inherit a pinned --dsw-alias-bg-layer-* from .dig-cs-menu,
+         used to inherit a pinned --dsw-alias-bg-layer-* from .board-cs-menu,
          which stacked a second solid surface over the menu and ignored the
          plugin's alpha (white field, wallpaper nowhere in sight).
          The popover itself stacks the plugin fill one extra time: 37% alpha
@@ -19514,75 +21320,75 @@ window.__ModuleLoader__.load({
          unconditional (the plugin may keep input blur at 0, so there is no
          html.dab-input-frost marker); without the plugin the extra layer is
          transparent over the stock opaque fallback. */
-      '.dig-pick{display:flex;flex-direction:column;gap:2px;width:300px;max-width:100%;min-height:0;color:var(--dsw-alias-label-primary)}',
+      '.board-pick{display:flex;flex-direction:column;gap:2px;width:300px;max-width:100%;min-height:0;color:var(--dsw-alias-label-primary)}',
       /* Reserve the 2px focus outline plus its 2px offset inside the menu's
          scrollport; keep this strip from shrinking when the list is tall. */
-      '.dig-pick-search{position:sticky;top:0;z-index:1;flex:none;padding:4px 4px 6px;background:transparent}',
+      '.board-pick-search{position:sticky;top:0;z-index:1;flex:none;padding:4px 4px 6px;background:transparent}',
       /* v0.27.2: the search field never paints its own fill. It sits directly on
          the popover surface, so it fades and frosts with the menu instead of
          stacking a second opaque layer over it (the old layer pin made this
          field solid white while the Git panel's commit box stayed transparent). */
-      '.dig-pick-input{background:transparent}',
-      '.dig-pick-list{display:flex;flex-direction:column;gap:1px;overflow:auto;min-height:0;max-height:300px;overscroll-behavior:contain}',
-      '.dig-pick-row{display:flex;align-items:center;gap:6px;width:100%;padding:4px 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;min-width:0}',
-      '.dig-pick-row:hover:not(:disabled),.dig-pick-folder:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-pick-row-active{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-pick-row-current{color:var(--dsw-alias-brand-primary)}',
-      '.dig-pick-row-disabled{opacity:.45;cursor:default}',
-      '.dig-pick-row-head{font-weight:600}',
-      '.dig-pick-folder{display:flex;align-items:center;gap:5px;width:100%;padding:3px 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;text-align:left;cursor:pointer;min-width:0}',
-      '.dig-pick-chevron{display:inline-flex;flex:none;transition:transform .12s ease;opacity:.6}',
-      '.dig-pick-chevron-open{transform:rotate(90deg)}',
-      '.dig-pick-main{display:flex;flex-direction:column;min-width:0;flex:1}',
-      '.dig-pick-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dig-pick-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:12px}',
-      '.dig-pick-icon{display:inline-flex;flex:none}',
-      '.dig-pick-badge{margin-left:auto;flex:none;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary);font-size:10px;line-height:16px}',
-      '.dig-pick-note{flex:none;color:var(--dsw-alias-label-tertiary);font-size:11px}',
-      '.dig-pick-count{margin-left:auto;flex:none;color:var(--dsw-alias-label-tertiary);font-size:11px;font-variant-numeric:tabular-nums}',
-      '.dig-pick-empty{padding:10px 8px;color:var(--dsw-alias-label-tertiary);font-size:12px}',
+      '.board-pick-input{background:transparent}',
+      '.board-pick-list{display:flex;flex-direction:column;gap:1px;overflow:auto;min-height:0;max-height:300px;overscroll-behavior:contain}',
+      '.board-pick-row{display:flex;align-items:center;gap:6px;width:100%;padding:4px 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;min-width:0}',
+      '.board-pick-row:hover:not(:disabled),.board-pick-folder:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-pick-row-active{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-pick-row-current{color:var(--dsw-alias-brand-primary)}',
+      '.board-pick-row-disabled{opacity:.45;cursor:default}',
+      '.board-pick-row-head{font-weight:600}',
+      '.board-pick-folder{display:flex;align-items:center;gap:5px;width:100%;padding:3px 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;text-align:left;cursor:pointer;min-width:0}',
+      '.board-pick-chevron{display:inline-flex;flex:none;transition:transform .12s ease;opacity:.6}',
+      '.board-pick-chevron-open{transform:rotate(90deg)}',
+      '.board-pick-main{display:flex;flex-direction:column;min-width:0;flex:1}',
+      '.board-pick-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.board-pick-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:12px}',
+      '.board-pick-icon{display:inline-flex;flex:none}',
+      '.board-pick-badge{margin-left:auto;flex:none;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary);font-size:10px;line-height:16px}',
+      '.board-pick-note{flex:none;color:var(--dsw-alias-label-tertiary);font-size:11px}',
+      '.board-pick-count{margin-left:auto;flex:none;color:var(--dsw-alias-label-tertiary);font-size:11px;font-variant-numeric:tabular-nums}',
+      '.board-pick-empty{padding:10px 8px;color:var(--dsw-alias-label-tertiary);font-size:12px}',
       /* v0.31 manual checkout entry: one collapsed button, then a small form
          pinned under the scrolling list. */
-      '.dig-pick-manual{margin-top:4px;padding-top:6px;border-top:1px solid var(--dsw-alias-border-l2);flex:none}',
-      '.dig-pick-manual-open{display:flex;align-items:center;gap:6px;width:100%;padding:4px 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;text-align:left;cursor:pointer}',
-      '.dig-pick-manual-open:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.dig-pick-manual-form{display:flex;align-items:center;gap:4px;min-width:0}',
-      '.dig-pick-manual-input{flex:1;min-width:0}',
-      '.dig-pick-manual-error{margin-top:4px;color:var(--dsw-alias-state-error-primary,var(--dsw-alias-state-warn-primary));font-size:11px;overflow-wrap:anywhere}',
-      '.dig-cs-menu.dig-cs-picker{width:300px;min-width:260px;max-width:340px;max-height:360px;padding:4px;overflow:hidden;background-color:var(--dsh-any-op-menu-cordis,var(--dsw-static-neutral-bluish-00,#fff));background-image:linear-gradient(var(--dsh-any-op-menu-cordis,transparent),var(--dsh-any-op-menu-cordis,transparent))}',
+      '.board-pick-manual{margin-top:4px;padding-top:6px;border-top:1px solid var(--dsw-alias-border-l2);flex:none}',
+      '.board-pick-manual-open{display:flex;align-items:center;gap:6px;width:100%;padding:4px 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;text-align:left;cursor:pointer}',
+      '.board-pick-manual-open:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-pick-manual-form{display:flex;align-items:center;gap:4px;min-width:0}',
+      '.board-pick-manual-input{flex:1;min-width:0}',
+      '.board-pick-manual-error{margin-top:4px;color:var(--dsw-alias-state-error-primary,var(--dsw-alias-state-warn-primary));font-size:11px;overflow-wrap:anywhere}',
+      '.board-cs-menu.board-cs-picker{width:300px;min-width:260px;max-width:340px;max-height:360px;padding:4px;overflow:hidden;background-color:var(--dsh-any-op-menu-cordis,var(--dsw-static-neutral-bluish-00,#fff));background-image:linear-gradient(var(--dsh-any-op-menu-cordis,transparent),var(--dsh-any-op-menu-cordis,transparent))}',
       /* position:relative: the marquee box paints against this wrapper (the
          scroll container is offset by the search field — same rule as
-         .dig-history above). */
-      '.dig-tree{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}',
-      '.dig-tree-scroll{flex:1;overflow:auto;padding-bottom:6px}',
-      '.dig-section{display:flex;flex-direction:column}',
+         .board-history above). */
+      '.board-tree{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}',
+      '.board-tree-scroll{flex:1;overflow:auto;padding-bottom:6px}',
+      '.board-section{display:flex;flex-direction:column}',
       // Section headers can be buttons or divs; include padding in their 100% width.
-      '.dig-section-head{display:flex;align-items:center;gap:4px;box-sizing:border-box;width:100%;padding:3px 8px;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-weight:600;cursor:pointer;text-align:left}',
-      '.dig-section-head-static{cursor:default;padding-left:20px}',
-      '.dig-section-head:hover{color:var(--dsw-alias-label-primary)}',
-      '.dig-changes-head{cursor:default;gap:2px}',
-      '.dig-section-toggle{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:0;border:none;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer;text-align:left}',
-      '.dig-folder{display:flex;flex-direction:column}',
-      '.dig-branch-folder{display:flex;flex-direction:column}',
-      '.dig-row-picked{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary);box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary)}',
-      '.dig-folder-head{display:flex;align-items:center;gap:6px;width:100%;padding:1px 8px 1px 4px;height:14px;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer;text-align:left}',
-      '.dig-folder-head:hover{color:var(--dsw-alias-label-primary)}',
-      '.dig-folder-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dig-count{margin-left:auto;opacity:.6;font-weight:400}',
+      '.board-section-head{display:flex;align-items:center;gap:4px;box-sizing:border-box;width:100%;padding:3px 8px;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-weight:600;cursor:pointer;text-align:left}',
+      '.board-section-head-static{cursor:default;padding-left:20px}',
+      '.board-section-head:hover{color:var(--dsw-alias-label-primary)}',
+      '.board-changes-head{cursor:default;gap:2px}',
+      '.board-section-toggle{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:0;border:none;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer;text-align:left}',
+      '.board-folder{display:flex;flex-direction:column}',
+      '.board-branch-folder{display:flex;flex-direction:column}',
+      '.board-row-picked{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary);box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary)}',
+      '.board-folder-head{display:flex;align-items:center;gap:6px;width:100%;padding:1px 8px 1px 4px;height:14px;border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer;text-align:left}',
+      '.board-folder-head:hover{color:var(--dsw-alias-label-primary)}',
+      '.board-folder-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.board-count{margin-left:auto;opacity:.6;font-weight:400}',
       /* v0.26.2: the changes head is the one count that belongs to the WORD, not
-         to the right edge — .dig-count pushes itself to the far right (fine for the
+         to the right edge — .board-count pushes itself to the far right (fine for the
          branch groups), so the changes header opts back in to sitting right after
          its title (user report: the number floated in the middle of the row). */
-      '.dig-changes-head .dig-count{margin-left:0}',
-      '.dig-chevron{display:inline-flex;transform:rotate(-90deg);transition:transform .12s ease}',
-      '.dig-chevron-open{transform:rotate(0deg)}',
-      '.dig-row{display:flex;align-items:center;gap:5px;padding:2px 8px;cursor:pointer;white-space:nowrap;overflow:hidden}',
-      '.dig-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-changes-head .board-count{margin-left:0}',
+      '.board-chevron{display:inline-flex;transform:rotate(-90deg);transition:transform .12s ease}',
+      '.board-chevron-open{transform:rotate(0deg)}',
+      '.board-row{display:flex;align-items:center;gap:5px;padding:2px 8px;cursor:pointer;white-space:nowrap;overflow:hidden}',
+      '.board-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
       /* v0.19.3: the HEAD section row behaves like a branch row (click
          selects, double-click browses, right-click menus) — same hover cue. */
-      '.dig-head-branch{cursor:pointer;transition:background .12s}',
-      '.dig-head-branch:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-row-head{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
+      '.board-head-branch{cursor:pointer;transition:background .12s}',
+      '.board-head-branch:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-row-head{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
       /* v0.19.5: the v0.19.4 mix folded the row's own TEXT color in, and on
          the dark theme that text is near-white — 42% of it whitewashed the
          fill over bright wallpapers (user report). Keep the mix SHAPE (58%
@@ -19593,103 +21399,103 @@ window.__ModuleLoader__.load({
          tone), dark theme mixes charcoal (bluish-800 — the dark hover-solid
          tone) via the host's body[data-ds-dark-theme] switch. Selection reads
          as gray on both themes, wallpaper/frost stays visible, never white. */
-      '.dig-row-selected{background:color-mix(in srgb,var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover)) 58%,var(--dsw-static-neutral-bluish-75,var(--dsw-alias-bg-layer-3)) 42%);color:var(--dsw-alias-label-primary);box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary)}',
+      '.board-row-selected{background:color-mix(in srgb,var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover)) 58%,var(--dsw-static-neutral-bluish-75,var(--dsw-alias-bg-layer-3)) 42%);color:var(--dsw-alias-label-primary);box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary)}',
       /* v0.21.2: the checked-out row is amber; selecting it must not wash that
          out to primary — the selection is a frame, not a recolour. */
-      '.dig-row-head.dig-row-selected{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
+      '.board-row-head.board-row-selected{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
       /* v0.21.2 (user): on the dark theme the 58/42 charcoal mix still read as
          a bright frame over a wallpaper — the selection should be a BLACK frame
          that the wallpaper shows through, not a lit one. rgba(0,0,0,.55) is
          opaque enough to hold the amber/primary label, transparent enough to
          stay in the any-background story. The light theme keeps the host gray. */
-      'body[data-ds-dark-theme] .dig-row-selected{background:rgba(0,0,0,.55)}',
-      '.dig-row-remote .dig-row-label{color:var(--dsw-alias-label-secondary);font-weight:500}',
-      '.dig-row-tag .dig-row-label{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-weight:500}',
-      '.dig-row-head .dig-row-label{font-weight:600}',
-      '.dig-row-icon{display:inline-flex;flex:none;opacity:.9}',
-      '.dig-row-label{overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;font-weight:600}',
+      'body[data-ds-dark-theme] .board-row-selected{background:rgba(0,0,0,.55)}',
+      '.board-row-remote .board-row-label{color:var(--dsw-alias-label-secondary);font-weight:500}',
+      '.board-row-tag .board-row-label{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-weight:500}',
+      '.board-row-head .board-row-label{font-weight:600}',
+      '.board-row-icon{display:inline-flex;flex:none;opacity:.9}',
+      '.board-row-label{overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;font-weight:600}',
       // Inline tracking target (issue #18): flex:none so it never starves the
       // label, capped and ellipsised so a long origin/… cannot push the badges.
-      '.dig-row-sub{color:var(--dsw-alias-label-tertiary);font-size:11px;flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}',
-      '.dig-row-dir{margin-left:auto;opacity:.75}',
-      '.dig-badge{font-size:10px;padding:0 5px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);flex:none}',
+      '.board-row-sub{color:var(--dsw-alias-label-tertiary);font-size:11px;flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}',
+      '.board-row-dir{margin-left:auto;opacity:.75}',
+      '.board-badge{font-size:10px;padding:0 5px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);flex:none}',
       /* Ahead/behind colours + size (user request): pending pushes read green,
          pending pulls read blue — the same semantics in the tree rows and the
          top bar. 12px/600 keeps the counts legible at a glance. */
-      '.dig-badge-ahead,.dig-track-ahead{color:var(--dsw-alias-state-success-primary);font-size:12px;font-weight:600}',
-      '.dig-badge-behind,.dig-track-behind{color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));font-size:12px;font-weight:600}',
-      '.dig-badge.dig-badge-ahead,.dig-badge.dig-badge-behind{padding:0 6px}',
-      '.dig-badge-muted{opacity:.8}',
-      '.dig-badge-worktree{padding:0 3px;display:inline-flex;align-items:center;height:14px}',
+      '.board-badge-ahead,.board-track-ahead{color:var(--dsw-alias-state-success-primary);font-size:12px;font-weight:600}',
+      '.board-badge-behind,.board-track-behind{color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));font-size:12px;font-weight:600}',
+      '.board-badge.board-badge-ahead,.board-badge.board-badge-behind{padding:0 6px}',
+      '.board-badge-muted{opacity:.8}',
+      '.board-badge-worktree{padding:0 3px;display:inline-flex;align-items:center;height:14px}',
       /* position:relative: the marquee box (rubber-band selection) paints
          against this wrapper — the scroll container below is offset by the
          filter bar, and painting from the wrong rect was the v0.19.2 drift. */
-      '.dig-history{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}',
-      '.dig-history-scroll{flex:1;overflow:auto}',
+      '.board-history{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}',
+      '.board-history-scroll{flex:1;overflow:auto}',
       // The row's left edge follows the bars above it (filter row / compact
       // switch: 4px 6px padding), so the time column and the graph start on the
       // same inset as the input box instead of flush against the pane edge.
-      '.dig-commit{display:flex;align-items:center;gap:6px;padding:1px 8px 1px 6px;cursor:pointer;height:26px;overflow:hidden}',
-      '.dig-commit:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-      /* Same theme-aware gray mix as .dig-row-selected (see it). */
-      '.dig-commit-selected{background:color-mix(in srgb,var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover)) 58%,var(--dsw-static-neutral-bluish-75,var(--dsw-alias-bg-layer-3)) 42%);color:var(--dsw-alias-label-primary);box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary)}',
-      'body[data-ds-dark-theme] .dig-commit-selected{background:color-mix(in srgb,var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover)) 58%,var(--dsw-static-neutral-bluish-800,var(--dsw-alias-bg-layer-3)) 42%)}',
+      '.board-commit{display:flex;align-items:center;gap:6px;padding:1px 8px 1px 6px;cursor:pointer;height:26px;overflow:hidden}',
+      '.board-commit:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      /* Same theme-aware gray mix as .board-row-selected (see it). */
+      '.board-commit-selected{background:color-mix(in srgb,var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover)) 58%,var(--dsw-static-neutral-bluish-75,var(--dsw-alias-bg-layer-3)) 42%);color:var(--dsw-alias-label-primary);box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary)}',
+      'body[data-ds-dark-theme] .board-commit-selected{background:color-mix(in srgb,var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover)) 58%,var(--dsw-static-neutral-bluish-800,var(--dsw-alias-bg-layer-3)) 42%)}',
       // A favorited branch renders its star SOLID (BranchRow adds this class
       // and flips the tone to warn) — the hollow green HEAD star read as
       // "not favorited" (v0.18.5).
-      '.dig-star-filled svg path{fill:currentColor}',
+      '.board-star-filled svg path{fill:currentColor}',
       // Rows nested under a dir-group folder head are indented and drop the
       // trailing directory repeat, so the grouping reads as a tree.
       /* Nested rows indent inline (26px base + 12px per tree depth) — the CSS
          class only marks them for tests/probes. */
-      '.dig-graph{flex:none}',
-      '.dig-commit-date{color:var(--dsw-alias-label-tertiary);flex:none;width:54px;font-variant-numeric:tabular-nums;font-weight:500}',
+      '.board-graph{flex:none}',
+      '.board-commit-date{color:var(--dsw-alias-label-tertiary);flex:none;width:54px;font-variant-numeric:tabular-nums;font-weight:500}',
       /* Absolute mode (#26): `YYYY/MM/DD HH:mm` is the widest shape, and a fixed
          width keeps every row's author/graph columns aligned. */
-      '.dig-commit-date[data-format="absolute"]{width:116px}',
-      '.dig-commit-author{color:var(--dsw-alias-label-secondary);flex:none;width:96px;overflow:hidden;text-overflow:ellipsis;font-weight:500}',
-      '.dig-commit-subject{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}',
-      '.dig-commit-fill{flex:1 1 0;min-width:0}',
-      '.dig-ref{font-size:10px;padding:0 5px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);flex:none;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}',
-      '.dig-ref-head{color:var(--dsw-alias-state-success-primary)}',
-      '.dig-ref-local{color:var(--dsw-alias-brand-primary)}',
-      '.dig-ref-remote{color:#b083f0}',
-      '.dig-ref-tag{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
-      '.dig-ref-more{color:var(--dsw-alias-label-tertiary);cursor:pointer}',
-      '.dig-filters{display:flex;align-items:center;gap:4px;padding:4px 6px;flex:none;min-width:0;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--dsw-alias-border-l2)}',
-      '.dig-filter-text{flex:1 1 90px;min-width:80px;width:auto}',
-      '.dig-filter-select{flex:none;max-width:118px;appearance:none;-webkit-appearance:none;background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);font:inherit;font-weight:500;height:22px;padding:0 4px;cursor:pointer;text-overflow:ellipsis}',
-      '.dig-filter-select:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.dig-filter-select{display:inline-flex;align-items:center;gap:3px}',
-      '.dig-filter-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:96px}',
-      '.dig-filter-on{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}',
-      '.dig-filter-path{flex:0 1 112px;min-width:70px;display:flex}',
-      '.dig-load-more{margin:6px auto;display:block;padding:3px 12px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}',
-      '.dig-load-more:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.dig-empty{padding:14px;text-align:center;color:var(--dsw-alias-label-tertiary);font-weight:500}',
+      '.board-commit-date[data-format="absolute"]{width:116px}',
+      '.board-commit-author{color:var(--dsw-alias-label-secondary);flex:none;width:96px;overflow:hidden;text-overflow:ellipsis;font-weight:500}',
+      '.board-commit-subject{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}',
+      '.board-commit-fill{flex:1 1 0;min-width:0}',
+      '.board-ref{font-size:10px;padding:0 5px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);flex:none;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}',
+      '.board-ref-head{color:var(--dsw-alias-state-success-primary)}',
+      '.board-ref-local{color:var(--dsw-alias-brand-primary)}',
+      '.board-ref-remote{color:#b083f0}',
+      '.board-ref-tag{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
+      '.board-ref-more{color:var(--dsw-alias-label-tertiary);cursor:pointer}',
+      '.board-filters{display:flex;align-items:center;gap:4px;padding:4px 6px;flex:none;min-width:0;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-filter-text{flex:1 1 90px;min-width:80px;width:auto}',
+      '.board-filter-select{flex:none;max-width:118px;appearance:none;-webkit-appearance:none;background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);font:inherit;font-weight:500;height:22px;padding:0 4px;cursor:pointer;text-overflow:ellipsis}',
+      '.board-filter-select:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-filter-select{display:inline-flex;align-items:center;gap:3px}',
+      '.board-filter-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:96px}',
+      '.board-filter-on{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}',
+      '.board-filter-path{flex:0 1 112px;min-width:70px;display:flex}',
+      '.board-load-more{margin:6px auto;display:block;padding:3px 12px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}',
+      '.board-load-more:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-empty{padding:14px;text-align:center;color:var(--dsw-alias-label-tertiary);font-weight:500}',
       /* Slow-load diagnostics: only the first load of a cold repository is
          traced, and the strip itself waits LOAD_TRACE_SLOW_MS, so a normal
          sub-second open never sees it. Segments are the progress bar. */
-      '.dig-loadtrace{display:flex;flex-direction:column;gap:4px;padding:6px 8px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,transparent);color:var(--dsw-alias-label-secondary);font-weight:500}',
-      '.dig-loadtrace-head{display:flex;align-items:center;gap:8px;min-width:0}',
-      '.dig-loadtrace-title{color:var(--dsw-alias-label-primary);font-weight:600;white-space:nowrap}',
-      '.dig-loadtrace-elapsed{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;white-space:nowrap}',
-      '.dig-loadtrace-copy{flex:none}',
-      '.dig-loadbar{display:flex;gap:2px;height:4px;border-radius:var(--dsw-radius-xs,4px);overflow:hidden;background:var(--dsw-alias-border-subtle,var(--dsw-alias-border-l2))}',
-      '.dig-loadseg{flex:1;min-width:4px;background:var(--dsw-alias-border-l2);transition:background .2s}',
-      '.dig-loadseg[data-state="waiting"],.dig-loadseg[data-state="skipped"]{background:var(--dsw-alias-border-l2)}',
-      '.dig-loadseg[data-state="active"]{background:var(--dsw-alias-brand-primary);animation:dig-load-pulse 1.2s ease-in-out infinite}',
-      '.dig-loadseg[data-state="done"]{background:var(--dsw-alias-state-success-primary)}',
-      '.dig-loadseg[data-state="error"]{background:var(--dsw-alias-state-error-primary)}',
-      '.dig-loadtrace-detail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
-      '@keyframes dig-load-pulse{0%,100%{opacity:.45}50%{opacity:1}}',
-      '.dig-changes{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}',
-      '.dig-changes-body{display:flex;flex-direction:column;min-height:0;flex:1}',
-      '.dig-changes-list{flex:1;overflow:auto;min-height:0}',
+      '.board-loadtrace{display:flex;flex-direction:column;gap:4px;padding:6px 8px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,transparent);color:var(--dsw-alias-label-secondary);font-weight:500}',
+      '.board-loadtrace-head{display:flex;align-items:center;gap:8px;min-width:0}',
+      '.board-loadtrace-title{color:var(--dsw-alias-label-primary);font-weight:600;white-space:nowrap}',
+      '.board-loadtrace-elapsed{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;white-space:nowrap}',
+      '.board-loadtrace-copy{flex:none}',
+      '.board-loadbar{display:flex;gap:2px;height:4px;border-radius:var(--dsw-radius-xs,4px);overflow:hidden;background:var(--dsw-alias-border-subtle,var(--dsw-alias-border-l2))}',
+      '.board-loadseg{flex:1;min-width:4px;background:var(--dsw-alias-border-l2);transition:background .2s}',
+      '.board-loadseg[data-state="waiting"],.board-loadseg[data-state="skipped"]{background:var(--dsw-alias-border-l2)}',
+      '.board-loadseg[data-state="active"]{background:var(--dsw-alias-brand-primary);animation:board-load-pulse 1.2s ease-in-out infinite}',
+      '.board-loadseg[data-state="done"]{background:var(--dsw-alias-state-success-primary)}',
+      '.board-loadseg[data-state="error"]{background:var(--dsw-alias-state-error-primary)}',
+      '.board-loadtrace-detail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
+      '@keyframes board-load-pulse{0%,100%{opacity:.45}50%{opacity:1}}',
+      '.board-changes{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}',
+      '.board-changes-body{display:flex;flex-direction:column;min-height:0;flex:1}',
+      '.board-changes-list{flex:1;overflow:auto;min-height:0}',
       /* Multi-select chrome (issue #13). The marquee box is anchored to the
-         VIEWPORT-space .dig-changes (invariant 13: position:fixed would be
+         VIEWPORT-space .board-changes (invariant 13: position:fixed would be
          captured by the workbench's contain:layout and flung off-panel). */
-      '.dig-marquee{position:absolute;border:1px solid var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent);pointer-events:none;z-index:6}',
+      '.board-marquee{position:absolute;border:1px solid var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent);pointer-events:none;z-index:6}',
       /* The selection action bar (v0.19.1 redesign). It used to FLOAT over the
          top of the list (absolute, v0.18.3): that covered the group head and
          the first rows, and on transparency skins (dsh-any-background) its
@@ -19712,124 +21518,124 @@ window.__ModuleLoader__.load({
          same aliases to the dark theme's own sources (layer-1→bluish-875,
          layer-2→bluish-850). Without that override every dark theme renders
          white surfaces under light text here (issue #15, 1.13:1). */
-      '.dig-selection-bar{--dsw-alias-bg-layer-1:var(--dsw-static-neutral-bluish-00,#fff);--dsw-alias-bg-layer-2:var(--dsw-static-neutral-bluish-00,#fff);display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:5px 10px;margin:6px 0;font-size:11px;line-height:16px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsh-any-op-menu-cordis,var(--dsw-alias-bg-layer-2));border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-subtle,transparent));box-shadow:var(--dsw-elevation-prominent,0 4px 14px rgba(0,0,0,.25))}',
-      'body[data-ds-dark-theme] .dig-selection-bar{--dsw-alias-bg-layer-1:var(--dsw-static-neutral-bluish-875,#232324);--dsw-alias-bg-layer-2:var(--dsw-static-neutral-bluish-850,#2c2c2e)}',
-      '.dig-selection-bar .dig-link{margin-left:0;padding:2px 0}',
-      '.dig-selection-bar .dig-link-danger{color:var(--dsw-alias-state-error-primary)}',
-      '.dig-selection-count{color:var(--dsw-alias-label-secondary);white-space:nowrap}',
+      '.board-selection-bar{--dsw-alias-bg-layer-1:var(--dsw-static-neutral-bluish-00,#fff);--dsw-alias-bg-layer-2:var(--dsw-static-neutral-bluish-00,#fff);display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:5px 10px;margin:6px 0;font-size:11px;line-height:16px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsh-any-op-menu-cordis,var(--dsw-alias-bg-layer-2));border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-subtle,transparent));box-shadow:var(--dsw-elevation-prominent,0 4px 14px rgba(0,0,0,.25))}',
+      'body[data-ds-dark-theme] .board-selection-bar{--dsw-alias-bg-layer-1:var(--dsw-static-neutral-bluish-875,#232324);--dsw-alias-bg-layer-2:var(--dsw-static-neutral-bluish-850,#2c2c2e)}',
+      '.board-selection-bar .board-link{margin-left:0;padding:2px 0}',
+      '.board-selection-bar .board-link-danger{color:var(--dsw-alias-state-error-primary)}',
+      '.board-selection-count{color:var(--dsw-alias-label-secondary);white-space:nowrap}',
       /* Focusable lists keep their own selection highlight as the focus
          indicator, so the container ring is suppressed. */
-      '.dig-changes-list:focus-visible,.dig-tree:focus-visible,.dig-history-scroll:focus-visible{outline:none}',
-      '.dig-group{display:flex;flex-direction:column}',
-      '.dig-group-head{display:flex;align-items:center;gap:8px;padding:2px 8px;height:17px;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600}',
-      '.dig-link{margin-left:auto;border:none;background:transparent;color:var(--dsw-alias-brand-primary);font:inherit;cursor:pointer;padding:0;flex:none}',
-      '.dig-link:hover{text-decoration:underline}',
-      '.dig-row-file{gap:6px;height:20px}',
-      '.dig-file-status{flex:none;width:14px;text-align:center;font-weight:700;font-size:10px;color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-label-secondary))}',
-      '.dig-file-status-A{color:var(--dsw-alias-state-success-primary)}',
-      '.dig-file-status-D{color:var(--dsw-alias-state-error-primary)}',
-      '.dig-file-status-R{color:var(--dsw-alias-brand-primary)}',
-      '.dig-file-status-U{color:var(--dsw-alias-label-tertiary)}',
-      '.dig-file-status-I{color:var(--dsw-alias-label-tertiary)}',
-      '.dig-stat-add{color:var(--dsw-alias-state-success-primary);flex:none;font-variant-numeric:tabular-nums}',
-      '.dig-stat-del{color:var(--dsw-alias-state-error-primary);flex:none;font-variant-numeric:tabular-nums}',
-      '.dig-mini{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:none;border-radius:var(--dsw-radius-xs,4px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;opacity:0;flex:none;padding:0}',
-      '.dig-row:hover .dig-mini{opacity:1}',
-      '.dig-mini:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.dig-commit-box{flex:none;padding:6px;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--dsw-alias-border-l2)}',
-      '.dig-commit-box-compact{flex-direction:row;align-items:center;gap:6px;padding:4px 6px;flex-wrap:wrap}',
-      '.dig-textarea{width:100%;box-sizing:border-box;min-height:50px;resize:vertical;padding:5px 6px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;outline:none}',
-      '.dig-textarea::placeholder{color:var(--dsw-alias-label-tertiary)}',
-      '.dig-textarea:focus{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary))}',
-      '.dig-commit-actions{display:flex;align-items:center;gap:8px}',
-      '.dig-check{display:inline-flex;align-items:center;gap:4px;color:var(--dsw-alias-label-secondary);cursor:pointer}',
-      '.dig-btn{padding:3px 10px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;cursor:pointer;flex:none}',
-      '.dig-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-btn:disabled{opacity:.45;cursor:default}',
-      '.dig-btn-small{padding:2px 8px;font-size:11px}',
-      '.dig-btn-primary{margin-left:auto;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));border-color:transparent;color:var(--dsw-alias-label-primary-inverted,#fff)}',
-      '.dig-btn-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary))}',
-      '.dig-btn-danger{background:var(--dsw-alias-state-error-primary);border-color:transparent;color:var(--dsw-alias-label-primary-inverted,#fff)}',
+      '.board-changes-list:focus-visible,.board-tree:focus-visible,.board-history-scroll:focus-visible{outline:none}',
+      '.board-group{display:flex;flex-direction:column}',
+      '.board-group-head{display:flex;align-items:center;gap:8px;padding:2px 8px;height:17px;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600}',
+      '.board-link{margin-left:auto;border:none;background:transparent;color:var(--dsw-alias-brand-primary);font:inherit;cursor:pointer;padding:0;flex:none}',
+      '.board-link:hover{text-decoration:underline}',
+      '.board-row-file{gap:6px;height:20px}',
+      '.board-file-status{flex:none;width:14px;text-align:center;font-weight:700;font-size:10px;color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-label-secondary))}',
+      '.board-file-status-A{color:var(--dsw-alias-state-success-primary)}',
+      '.board-file-status-D{color:var(--dsw-alias-state-error-primary)}',
+      '.board-file-status-R{color:var(--dsw-alias-brand-primary)}',
+      '.board-file-status-U{color:var(--dsw-alias-label-tertiary)}',
+      '.board-file-status-I{color:var(--dsw-alias-label-tertiary)}',
+      '.board-stat-add{color:var(--dsw-alias-state-success-primary);flex:none;font-variant-numeric:tabular-nums}',
+      '.board-stat-del{color:var(--dsw-alias-state-error-primary);flex:none;font-variant-numeric:tabular-nums}',
+      '.board-mini{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:none;border-radius:var(--dsw-radius-xs,4px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;opacity:0;flex:none;padding:0}',
+      '.board-row:hover .board-mini{opacity:1}',
+      '.board-mini:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-commit-box{flex:none;padding:6px;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.board-commit-box-compact{flex-direction:row;align-items:center;gap:6px;padding:4px 6px;flex-wrap:wrap}',
+      '.board-textarea{width:100%;box-sizing:border-box;min-height:50px;resize:vertical;padding:5px 6px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;outline:none}',
+      '.board-textarea::placeholder{color:var(--dsw-alias-label-tertiary)}',
+      '.board-textarea:focus{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary))}',
+      '.board-commit-actions{display:flex;align-items:center;gap:8px}',
+      '.board-check{display:inline-flex;align-items:center;gap:4px;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.board-btn{padding:3px 10px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;cursor:pointer;flex:none}',
+      '.board-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-btn:disabled{opacity:.45;cursor:default}',
+      '.board-btn-small{padding:2px 8px;font-size:11px}',
+      '.board-btn-primary{margin-left:auto;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));border-color:transparent;color:var(--dsw-alias-label-primary-inverted,#fff)}',
+      '.board-btn-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary))}',
+      '.board-btn-danger{background:var(--dsw-alias-state-error-primary);border-color:transparent;color:var(--dsw-alias-label-primary-inverted,#fff)}',
       /* Issue #43: the commit detail is a non-modal side drawer over the
          history list. The wrapper is pointer-transparent so the list behind it
          keeps its own clicks, scroll and filters; only the drawer takes input. */
-      '.dig-detail-overlay{position:absolute;inset:0;z-index:50;display:flex;justify-content:flex-end;pointer-events:none}',
-      '.dig-detail-drawer{pointer-events:auto;box-sizing:border-box;width:min(480px,94%);height:100%;display:flex;flex-direction:column;min-height:0;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));border-left:1px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-elevation-prominent,-12px 0 28px rgba(0,0,0,.3));outline:none}',
-      '.dig-detail-drawer .dig-detail{flex:1;min-height:0}',
-      '.dig-detail{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto;padding:6px 8px;gap:6px}',
-      '.dig-detail-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
-      '.dig-detail-author,.dig-detail-date{color:var(--dsw-alias-label-tertiary)}',
-      '.dig-detail-subject{font-weight:600;white-space:pre-wrap}',
-      '.dig-detail-body{margin:0;white-space:pre-wrap;color:var(--dsw-alias-label-secondary);font:inherit}',
-      '.dig-detail-files-head{font-weight:600;margin-top:4px}',
-      '.dig-detail-files{display:flex;flex-direction:column}',
-      '.dig-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}',
-      '.dig-diff-pane{flex:none;max-height:55%;display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--dsw-alias-border-l2)}',
-      '.dig-diff-pane-fill{flex:1;max-height:none;border-top:none}',
-      '.dig-diff-head{display:flex;align-items:center;gap:8px;padding:3px 8px;color:var(--dsw-alias-label-tertiary);flex:none;min-width:0}',
-      '.dig-diff-path{display:flex;align-items:center;overflow:hidden;flex:1;min-width:0}',
-      '.dig-diff-seg{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 3px;border-radius:var(--dsw-radius-sm,5px);cursor:default}',
-      '.dig-diff-seg:hover{background:var(--dsw-alias-interactive-bg-hover);text-decoration:underline}',
-      '.dig-diff-sep{flex:none;opacity:.5;padding:0 1px}',
-      '.dig-diff-action{display:inline-flex;flex:none;align-items:center}',
-      '.dig-diff{flex:1;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:calc(12px + var(--dsh-code-font-delta, 0px));line-height:1.5;font-weight:500;min-height:0}',
-      '.dig-diff-line{display:flex;gap:8px;padding:0 6px;white-space:pre}',
-      '.dig-diff-gutter{width:32px;flex:none;text-align:right;color:var(--dsw-alias-label-dimmed,var(--dsw-alias-label-tertiary));user-select:none}',
-      '.dig-diff-text{white-space:pre-wrap;word-break:break-word;flex:1;min-width:0}',
-      '.dig-diff-add{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 16%, transparent)}',
-      '.dig-diff-del{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 16%, transparent)}',
-      '.dig-diff-hunk{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent)}',
-      '.dig-diff-meta{color:var(--dsw-alias-label-tertiary)}',
+      '.board-detail-overlay{position:absolute;inset:0;z-index:50;display:flex;justify-content:flex-end;pointer-events:none}',
+      '.board-detail-drawer{pointer-events:auto;box-sizing:border-box;width:min(480px,94%);height:100%;display:flex;flex-direction:column;min-height:0;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));border-left:1px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-elevation-prominent,-12px 0 28px rgba(0,0,0,.3));outline:none}',
+      '.board-detail-drawer .board-detail{flex:1;min-height:0}',
+      '.board-detail{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto;padding:6px 8px;gap:6px}',
+      '.board-detail-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.board-detail-author,.board-detail-date{color:var(--dsw-alias-label-tertiary)}',
+      '.board-detail-subject{font-weight:600;white-space:pre-wrap}',
+      '.board-detail-body{margin:0;white-space:pre-wrap;color:var(--dsw-alias-label-secondary);font:inherit}',
+      '.board-detail-files-head{font-weight:600;margin-top:4px}',
+      '.board-detail-files{display:flex;flex-direction:column}',
+      '.board-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}',
+      '.board-diff-pane{flex:none;max-height:55%;display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.board-diff-pane-fill{flex:1;max-height:none;border-top:none}',
+      '.board-diff-head{display:flex;align-items:center;gap:8px;padding:3px 8px;color:var(--dsw-alias-label-tertiary);flex:none;min-width:0}',
+      '.board-diff-path{display:flex;align-items:center;overflow:hidden;flex:1;min-width:0}',
+      '.board-diff-seg{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 3px;border-radius:var(--dsw-radius-sm,5px);cursor:default}',
+      '.board-diff-seg:hover{background:var(--dsw-alias-interactive-bg-hover);text-decoration:underline}',
+      '.board-diff-sep{flex:none;opacity:.5;padding:0 1px}',
+      '.board-diff-action{display:inline-flex;flex:none;align-items:center}',
+      '.board-diff{flex:1;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:calc(12px + var(--dsh-code-font-delta, 0px));line-height:1.5;font-weight:500;min-height:0}',
+      '.board-diff-line{display:flex;gap:8px;padding:0 6px;white-space:pre}',
+      '.board-diff-gutter{width:32px;flex:none;text-align:right;color:var(--dsw-alias-label-dimmed,var(--dsw-alias-label-tertiary));user-select:none}',
+      '.board-diff-text{white-space:pre-wrap;word-break:break-word;flex:1;min-width:0}',
+      '.board-diff-add{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 16%, transparent)}',
+      '.board-diff-del{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 16%, transparent)}',
+      '.board-diff-hunk{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent)}',
+      '.board-diff-meta{color:var(--dsw-alias-label-tertiary)}',
       /* Host-rendered diff (ui-primitives DiffBlock): the host box keeps the
          pane's scroll contract (everything renders, the pane scrolls), and the
          card's own 16px vertical margin is tightened to the panel rhythm. */
-      '.dig-diff-host{flex:1;overflow:auto;min-height:0}',
-      '.dig-diff-card{margin:4px 6px 8px;font-size:calc(12px + var(--dsh-code-font-delta, 0px))}',
+      '.board-diff-host{flex:1;overflow:auto;min-height:0}',
+      '.board-diff-card{margin:4px 6px 8px;font-size:calc(12px + var(--dsh-code-font-delta, 0px))}',
       /* File-type glyphs lead every change row (v0.14); a transparent-theme
          host still tints them through the component's own category colors. */
-      '.dig-file-icon{flex:none;opacity:.95}',
-      '.dig-overlay{position:absolute;inset:0;padding:8px;box-sizing:border-box;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.42));-webkit-backdrop-filter:var(--dsw-mask-blur,none);backdrop-filter:var(--dsw-mask-blur,none);display:flex;align-items:center;justify-content:center;z-index:60}',
-      '.dig-dialog{box-sizing:border-box;min-width:min(240px,100%);max-width:min(420px,94%);max-height:100%;overflow:auto;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));border:0;border-radius:var(--dsw-radius-panel,28px);padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.35))}',
+      '.board-file-icon{flex:none;opacity:.95}',
+      '.board-overlay{position:absolute;inset:0;padding:8px;box-sizing:border-box;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.42));-webkit-backdrop-filter:var(--dsw-mask-blur,none);backdrop-filter:var(--dsw-mask-blur,none);display:flex;align-items:center;justify-content:center;z-index:60}',
+      '.board-dialog{box-sizing:border-box;min-width:min(240px,100%);max-width:min(420px,94%);max-height:100%;overflow:auto;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));border:0;border-radius:var(--dsw-radius-panel,28px);padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.35))}',
       /* Git-output drawer (VS Code showOutput): panel-internal absolute bottom
          sheet (invariant 13). */
-      '.dig-gitlog{position:absolute;left:0;right:0;bottom:0;z-index:55;height:46%;min-height:132px;display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));border-radius:var(--dsw-radius-panel,28px) var(--dsw-radius-panel,28px) 0 0;box-shadow:var(--dsw-elevation-prominent,0 -8px 28px rgba(0,0,0,.3))}',
-      '.dig-gitlog-head{display:flex;align-items:center;gap:4px;padding:8px 14px 6px;flex:none}',
-      '.dig-gitlog-title{font-weight:600}',
-      '.dig-gitlog-empty{padding:10px 14px;color:var(--dsw-alias-label-tertiary)}',
-      '.dig-gitlog-body{flex:1;min-height:0;overflow:auto;padding:0 14px 10px;font-weight:400}',
-      '.dig-gitlog-row{padding:6px 0;border-top:1px solid var(--dsw-alias-border-l1,transparent)}',
-      '.dig-gitlog-row-bad .dig-gitlog-code{color:var(--dsw-alias-state-danger,#e5484d);font-weight:700}',
-      '.dig-gitlog-meta{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}',
-      '.dig-gitlog-code{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
-      '.dig-gitlog-ms{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
-      '.dig-gitlog-at{color:var(--dsw-alias-label-tertiary);font-size:calc(11px + var(--dsh-content-font-delta-secondary, 0px))}',
-      '.dig-gitlog-argv{font-weight:600;word-break:break-all}',
-      '.dig-gitlog-pre{margin:4px 0 0;padding:6px 8px;border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2));overflow:auto;max-height:160px;white-space:pre-wrap;word-break:break-all;font-size:calc(11px + var(--dsh-code-font-delta, 0px))}',
-      '.dig-dialog-wide{min-width:min(360px,92%)}',
-      '.dig-dialog-title{font-weight:600}',
-      '.dig-dialog-text{color:var(--dsw-alias-label-secondary);white-space:pre-wrap}',
-      '.dig-dialog-actions{display:flex;justify-content:flex-end;gap:8px}',
-      '.dig-dialog-actions .dig-btn-primary{margin-left:0}',
+      '.board-gitlog{position:absolute;left:0;right:0;bottom:0;z-index:55;height:46%;min-height:132px;display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));border-radius:var(--dsw-radius-panel,28px) var(--dsw-radius-panel,28px) 0 0;box-shadow:var(--dsw-elevation-prominent,0 -8px 28px rgba(0,0,0,.3))}',
+      '.board-gitlog-head{display:flex;align-items:center;gap:4px;padding:8px 14px 6px;flex:none}',
+      '.board-gitlog-title{font-weight:600}',
+      '.board-gitlog-empty{padding:10px 14px;color:var(--dsw-alias-label-tertiary)}',
+      '.board-gitlog-body{flex:1;min-height:0;overflow:auto;padding:0 14px 10px;font-weight:400}',
+      '.board-gitlog-row{padding:6px 0;border-top:1px solid var(--dsw-alias-border-l1,transparent)}',
+      '.board-gitlog-row-bad .board-gitlog-code{color:var(--dsw-alias-state-danger,#e5484d);font-weight:700}',
+      '.board-gitlog-meta{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}',
+      '.board-gitlog-code{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
+      '.board-gitlog-ms{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
+      '.board-gitlog-at{color:var(--dsw-alias-label-tertiary);font-size:calc(11px + var(--dsh-content-font-delta-secondary, 0px))}',
+      '.board-gitlog-argv{font-weight:600;word-break:break-all}',
+      '.board-gitlog-pre{margin:4px 0 0;padding:6px 8px;border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2));overflow:auto;max-height:160px;white-space:pre-wrap;word-break:break-all;font-size:calc(11px + var(--dsh-code-font-delta, 0px))}',
+      '.board-dialog-wide{min-width:min(360px,92%)}',
+      '.board-dialog-title{font-weight:600}',
+      '.board-dialog-text{color:var(--dsw-alias-label-secondary);white-space:pre-wrap}',
+      '.board-dialog-actions{display:flex;justify-content:flex-end;gap:8px}',
+      '.board-dialog-actions .board-btn-primary{margin-left:0}',
       /* The wrapper carries the panel-relative anchor and the outside-click ref,
-         plus the ONLY percentage widths (its containing block is .dig-root, so
+         plus the ONLY percentage widths (its containing block is .board-root, so
          `max-width` resolves against the panel — on the card it would resolve
          against the shrink-to-fit wrapper and collapse the menu, cutting labels).
          The submenu is a second card offset to the parent card's edge, flipping
          left when the panel runs out of room (see ContextMenu.openSub). */
-      '.dig-menu-wrap{position:absolute;z-index:70;width:max-content;max-width:calc(100% - 8px)}',
-      '.dig-menu{box-sizing:border-box;min-width:200px;max-height:calc(100% - 8px);padding:4px;border:0;border-radius:var(--dsw-radius-md,12px);background:transparent;box-shadow:var(--dsw-elevation-prominent,0 10px 28px rgba(0,0,0,.35));--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);isolation:isolate;display:flex;flex-direction:column}',
-      '.dig-menu-sub{position:absolute;min-width:180px;max-width:300px;z-index:71}',
-      '.dig-menu::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)));-webkit-backdrop-filter:var(--dsw-menu-backdrop-filter,blur(14px) saturate(1.2));backdrop-filter:var(--dsw-menu-backdrop-filter,blur(14px) saturate(1.2));pointer-events:none}',
-      '.dig-menu-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column}',
-      '.dig-menu-item{display:flex;align-items:center;gap:8px;padding:4px 8px;border:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;text-align:left;border-radius:var(--dsw-radius-sm,8px);cursor:pointer;white-space:nowrap;overflow:hidden}',
-      '.dig-menu-chevron{margin-left:auto;opacity:.6;flex:none;display:inline-flex}',
-      '.dig-menu-icon{display:inline-flex;flex:none}',
-      '.dig-menu-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}',
-      '.dig-menu-item:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-menu-item-active{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
-      '.dig-menu-danger,.dig-menu-danger .dig-menu-label{color:var(--dsw-alias-state-error-primary)}',
-      '.dig-menu-disabled{opacity:.38;cursor:default}',
-      '.dig-menu-sep{height:1px;margin:3px 6px;background:var(--dsw-alias-hairline,var(--dsw-alias-border-l1))}',
+      '.board-menu-wrap{position:absolute;z-index:70;width:max-content;max-width:calc(100% - 8px)}',
+      '.board-menu{box-sizing:border-box;min-width:200px;max-height:calc(100% - 8px);padding:4px;border:0;border-radius:var(--dsw-radius-md,12px);background:transparent;box-shadow:var(--dsw-elevation-prominent,0 10px 28px rgba(0,0,0,.35));--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);isolation:isolate;display:flex;flex-direction:column}',
+      '.board-menu-sub{position:absolute;min-width:180px;max-width:300px;z-index:71}',
+      '.board-menu::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)));-webkit-backdrop-filter:var(--dsw-menu-backdrop-filter,blur(14px) saturate(1.2));backdrop-filter:var(--dsw-menu-backdrop-filter,blur(14px) saturate(1.2));pointer-events:none}',
+      '.board-menu-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column}',
+      '.board-menu-item{display:flex;align-items:center;gap:8px;padding:4px 8px;border:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;text-align:left;border-radius:var(--dsw-radius-sm,8px);cursor:pointer;white-space:nowrap;overflow:hidden}',
+      '.board-menu-chevron{margin-left:auto;opacity:.6;flex:none;display:inline-flex}',
+      '.board-menu-icon{display:inline-flex;flex:none}',
+      '.board-menu-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}',
+      '.board-menu-item:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-menu-item-active{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
+      '.board-menu-danger,.board-menu-danger .board-menu-label{color:var(--dsw-alias-state-error-primary)}',
+      '.board-menu-disabled{opacity:.38;cursor:default}',
+      '.board-menu-sep{height:1px;margin:3px 6px;background:var(--dsw-alias-hairline,var(--dsw-alias-border-l1))}',
       /* ---- immersive conversation seat (issue #8 round 3) ---- */
       /* The seat itself carries `data-conversation-composer-overlay` (the
          host's own opt-in, what TrajectoryView rides): the host CSS flips the
@@ -19844,7 +21650,7 @@ window.__ModuleLoader__.load({
          `data-plan-review-key`): a blocking interaction riding the seat must
          stay reachable even though the plain input card is hidden, or a user
          sitting in the Git view could never approve anything. */
-      '[data-conversation-scroll]:has(.dig-conversation-seat[data-immersive="1"]) > [data-composer-seat]:not(:has([data-approval-key],[data-question-key],[data-plan-review-key])){display:none}',
+      '[data-conversation-scroll]:has(.board-conversation-seat[data-immersive="1"]) > [data-composer-seat]:not(:has([data-approval-key],[data-question-key],[data-plan-review-key])){display:none}',
       /* The transcript-width drag strips live in the shared conversation body
          (siblings of the scroller in the current skeleton), full-height and
          z-index 8: over a full-bleed Git pane they glow and drag straight
@@ -19852,106 +21658,126 @@ window.__ModuleLoader__.load({
          sibling combinator: alpha.3's `conversation.hero.frame` slot may wrap
          the scroller in a `[data-slot-children]` layer, and then the handle is
          no longer a sibling of `[data-conversation-scroll]`. */
-      '[data-conversation-content]:has(.dig-conversation-seat[data-immersive="1"]) [data-width-handle]{display:none}',
+      '[data-conversation-content]:has(.board-conversation-seat[data-immersive="1"]) [data-width-handle]{display:none}',
       /* ---- native preview tab (external diff preview) ---- */
       /* The body mounts straight into the right-sidebar pane: full height,
          internal scrolling in the body region, a one-line header for the
          subject/path. Same tokens as the rest of the panel — no hard-coded
          surfaces. */
-      '.dig-preview-root{position:relative;height:100%;display:flex;flex-direction:column;min-height:0;background:var(--dsw-alias-bg-base)}',
-      '.dig-preview-head{flex:none;padding:8px 12px;border-bottom:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dig-preview-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dig-preview-body{flex:1;min-height:0;overflow:auto;padding:8px 12px;display:flex;flex-direction:column}',
-      '.dig-preview-body .dig-diff-host,.dig-preview-body .dig-diff{flex:1;min-height:0}',
-      '.dig-preview-actions{display:flex;align-items:center;gap:4px;flex:none}',
-      '.dig-preview-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
-      '.dig-preview-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-preview-root{position:relative;height:100%;display:flex;flex-direction:column;min-height:0;background:var(--dsw-alias-bg-base)}',
+      '.board-preview-head{flex:none;padding:8px 12px;border-bottom:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.board-preview-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.board-preview-body{flex:1;min-height:0;overflow:auto;padding:8px 12px;display:flex;flex-direction:column}',
+      '.board-preview-body .board-diff-host,.board-preview-body .board-diff{flex:1;min-height:0}',
+      '.board-preview-actions{display:flex;align-items:center;gap:4px;flex:none}',
+      '.board-preview-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.board-preview-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       /* LineDiff (v0.14.3): the review view's anatomy on its own tokens —
          every rule below mirrors FileDiff.module.css / ReviewTab.module.css
-         line for line (class dig-lf- stands in for their css modules), so the
+         line for line (class board-lf- stands in for their css modules), so the
          official theme and reading habits carry over. */
-      '.dig-lf-root{--diff-empty-fill:color-mix(in srgb,var(--dsw-alias-interactive-bg-hover) 50%,transparent);display:flex;flex-direction:column;box-sizing:border-box;width:100%;min-height:0;color:var(--dsw-alias-label-primary)}',
-      '.dig-lf-header{display:flex;flex:0 0 auto;gap:6px;align-items:center;box-sizing:border-box;min-height:38px;padding:0 6px 0 8px;border-bottom:0.5px solid var(--dsw-alias-border-l3)}',
-      '.dig-lf-status{display:flex;gap:12px;align-items:center;margin:0;padding:16px;font-size:13px;color:var(--dsw-alias-label-secondary)}',
-      '.dig-preview-boundary{display:flex;align-items:center;justify-content:center;margin:0;padding:24px 16px;font-size:13px;color:var(--dsw-alias-label-secondary);text-align:center}',
-      '.dig-lf-body{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:auto;padding:8px 0 16px;font:var(--dsw-font-markdown-code-block)}',
-      '.dig-lf-columns{display:grid;flex:1 1 auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:0}',
-      '.dig-lf-column,.dig-lf-body[data-review-view=unified]:not([data-review-wrap]){display:grid;grid-template-columns:minmax(max-content,100%);align-content:start}',
-      '.dig-lf-column{min-width:0;overflow-x:scroll;overscroll-behavior:none}',
-      '.dig-lf-column + .dig-lf-column{border-left:0.5px solid var(--dsw-alias-border-l3)}',
-      '.dig-lf-sideLine{display:grid;grid-template-columns:3.5em max-content;box-sizing:border-box;min-width:100%;width:max-content;min-height:22px;line-height:22px;white-space:pre}',
-      '.dig-lf-note{margin:0;padding:4px 16px 8px;font:var(--dsw-font-xs-13,var(--dsw-font-markdown-code-block));color:var(--dsw-alias-label-tertiary)}',
-      '.dig-lf-hunk{margin-bottom:8px}',
-      '.dig-lf-hunkHeader{padding:4px 16px;color:var(--dsw-alias-label-tertiary);white-space:pre}',
-      '.dig-lf-line{display:grid;grid-template-columns:3.5em 3.5em 1.2em minmax(0,1fr);box-sizing:border-box;min-height:22px;line-height:22px;white-space:pre}',
-      '.dig-lf-splitLine{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:22px;line-height:22px;white-space:pre}',
-      '.dig-lf-cell{display:grid;grid-template-columns:3.5em minmax(0,1fr);box-sizing:border-box;min-width:0}',
-      '.dig-lf-cell + .dig-lf-cell{border-left:0.5px solid var(--dsw-alias-border-l3)}',
-      '.dig-lf-number{padding-right:8px;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none}',
-      '.dig-lf-sign{text-align:center;user-select:none}',
-      '.dig-lf-text{padding-right:16px}',
-      '.dig-lf-body[data-review-wrap] .dig-lf-line,.dig-lf-body[data-review-wrap] .dig-lf-splitLine{white-space:pre-wrap}',
-      '.dig-lf-body[data-review-wrap] .dig-lf-text{overflow-wrap:anywhere}',
-      '.dig-lf-add{--diff-gutter-fill:var(--dsw-alias-file-diff-added-gutter);--diff-marker:var(--dsw-alias-file-diff-added-marker);background:var(--dsw-alias-file-diff-added-bg)}',
-      '.dig-lf-del{--diff-gutter-fill:var(--dsw-alias-file-diff-deleted-gutter);--diff-marker:var(--dsw-alias-file-diff-deleted-marker);background:var(--dsw-alias-file-diff-deleted-bg)}',
-      '.dig-lf-add .dig-lf-number,.dig-lf-del .dig-lf-number{background:var(--diff-gutter-fill);color:var(--diff-marker)}',
-      '.dig-lf-add .dig-lf-number:first-child,.dig-lf-del .dig-lf-number:first-child{box-shadow:inset 3px 0 0 var(--diff-marker)}',
-      '.dig-lf-add .dig-lf-sign,.dig-lf-del .dig-lf-sign{color:var(--diff-marker)}',
-      '.dig-lf-context .dig-lf-text{color:var(--dsw-alias-label-secondary)}',
-      '.dig-lf-empty{background:var(--diff-empty-fill)}',
+      '.board-lf-root{--diff-empty-fill:color-mix(in srgb,var(--dsw-alias-interactive-bg-hover) 50%,transparent);display:flex;flex-direction:column;box-sizing:border-box;width:100%;min-height:0;color:var(--dsw-alias-label-primary)}',
+      '.board-lf-header{display:flex;flex:0 0 auto;gap:6px;align-items:center;box-sizing:border-box;min-height:38px;padding:0 6px 0 8px;border-bottom:0.5px solid var(--dsw-alias-border-l3)}',
+      '.board-lf-status{display:flex;gap:12px;align-items:center;margin:0;padding:16px;font-size:13px;color:var(--dsw-alias-label-secondary)}',
+      '.board-preview-boundary{display:flex;align-items:center;justify-content:center;margin:0;padding:24px 16px;font-size:13px;color:var(--dsw-alias-label-secondary);text-align:center}',
+      '.board-lf-body{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:auto;padding:8px 0 16px;font:var(--dsw-font-markdown-code-block)}',
+      '.board-lf-columns{display:grid;flex:1 1 auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:0}',
+      '.board-lf-column,.board-lf-body[data-review-view=unified]:not([data-review-wrap]){display:grid;grid-template-columns:minmax(max-content,100%);align-content:start}',
+      '.board-lf-column{min-width:0;overflow-x:scroll;overscroll-behavior:none}',
+      '.board-lf-column + .board-lf-column{border-left:0.5px solid var(--dsw-alias-border-l3)}',
+      '.board-lf-sideLine{display:grid;grid-template-columns:3.5em max-content;box-sizing:border-box;min-width:100%;width:max-content;min-height:22px;line-height:22px;white-space:pre}',
+      '.board-lf-note{margin:0;padding:4px 16px 8px;font:var(--dsw-font-xs-13,var(--dsw-font-markdown-code-block));color:var(--dsw-alias-label-tertiary)}',
+      '.board-lf-hunk{margin-bottom:8px}',
+      '.board-lf-hunkHeader{padding:4px 16px;color:var(--dsw-alias-label-tertiary);white-space:pre}',
+      '.board-lf-line{display:grid;grid-template-columns:3.5em 3.5em 1.2em minmax(0,1fr);box-sizing:border-box;min-height:22px;line-height:22px;white-space:pre}',
+      '.board-lf-splitLine{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:22px;line-height:22px;white-space:pre}',
+      '.board-lf-cell{display:grid;grid-template-columns:3.5em minmax(0,1fr);box-sizing:border-box;min-width:0}',
+      '.board-lf-cell + .board-lf-cell{border-left:0.5px solid var(--dsw-alias-border-l3)}',
+      '.board-lf-number{padding-right:8px;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none}',
+      '.board-lf-sign{text-align:center;user-select:none}',
+      '.board-lf-text{padding-right:16px}',
+      '.board-lf-body[data-review-wrap] .board-lf-line,.board-lf-body[data-review-wrap] .board-lf-splitLine{white-space:pre-wrap}',
+      '.board-lf-body[data-review-wrap] .board-lf-text{overflow-wrap:anywhere}',
+      '.board-lf-add{--diff-gutter-fill:var(--dsw-alias-file-diff-added-gutter);--diff-marker:var(--dsw-alias-file-diff-added-marker);background:var(--dsw-alias-file-diff-added-bg)}',
+      '.board-lf-del{--diff-gutter-fill:var(--dsw-alias-file-diff-deleted-gutter);--diff-marker:var(--dsw-alias-file-diff-deleted-marker);background:var(--dsw-alias-file-diff-deleted-bg)}',
+      '.board-lf-add .board-lf-number,.board-lf-del .board-lf-number{background:var(--diff-gutter-fill);color:var(--diff-marker)}',
+      '.board-lf-add .board-lf-number:first-child,.board-lf-del .board-lf-number:first-child{box-shadow:inset 3px 0 0 var(--diff-marker)}',
+      '.board-lf-add .board-lf-sign,.board-lf-del .board-lf-sign{color:var(--diff-marker)}',
+      '.board-lf-context .board-lf-text{color:var(--dsw-alias-label-secondary)}',
+      '.board-lf-empty{background:var(--diff-empty-fill)}',
       /* header pieces from ReviewTab.module.css */
-      '.dig-lf-selector{flex:0 1 auto;min-width:0}',
-      '.dig-lf-selectorStatic{flex:0 1 auto;min-width:0;overflow:hidden;font-size:12px;text-overflow:ellipsis;white-space:nowrap;font-weight:600}',
-      '.dig-lf-selectorFallback{max-width:60%;padding:2px 6px;border:none;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:inherit;font:inherit;font-size:12px}',
-      '.dig-lf-selectorButton{display:inline-flex;gap:4px;align-items:center;box-sizing:border-box;max-width:100%;height:28px;padding:0 6px 0 8px;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer;font:inherit;font-size:12px;line-height:20px}',
-      '.dig-lf-selectorButton:hover,.dig-lf-selectorButton[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-lf-selectorButton svg{display:block;flex:none}',
-      '.dig-lf-item{display:flex;gap:12px;align-items:center;justify-content:space-between;min-width:0}',
-      '.dig-lf-itemPath{min-width:0;overflow:hidden;line-height:20px;text-overflow:ellipsis;white-space:nowrap}',
-      '.dig-lf-itemCounts,.dig-lf-counts{display:inline-flex;flex:none;gap:6px;align-items:center;font-family:var(--ds-font-family-code);font-size:calc(12px + var(--dsh-code-font-delta, 0px));line-height:20px;color:var(--dsw-alias-label-tertiary)}',
-      '.dig-lf-counts{min-width:0;margin-right:auto}',
-      '.dig-lf-added{color:var(--dsw-alias-state-success-primary)}',
-      '.dig-lf-deleted{color:var(--dsw-alias-state-error-primary)}',
-      '.dig-lf-label{color:var(--dsw-alias-label-tertiary)}',
-      '.dig-lf-tools{display:inline-flex;flex:none;gap:2px;align-items:center;margin-left:auto}',
-      '.dig-lf-tool{display:inline-flex;flex:none;align-items:center;justify-content:center;width:28px;height:28px;padding:6px;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
-      '.dig-lf-tool svg{width:15px;height:15px}',
-      '.dig-lf-tool:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-lf-tool[aria-pressed=true] .dig-lf-compareIcon{transform:rotate(90deg)}',
+      '.board-lf-selector{flex:0 1 auto;min-width:0}',
+      '.board-lf-selectorStatic{flex:0 1 auto;min-width:0;overflow:hidden;font-size:12px;text-overflow:ellipsis;white-space:nowrap;font-weight:600}',
+      '.board-lf-selectorFallback{max-width:60%;padding:2px 6px;border:none;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:inherit;font:inherit;font-size:12px}',
+      '.board-lf-selectorButton{display:inline-flex;gap:4px;align-items:center;box-sizing:border-box;max-width:100%;height:28px;padding:0 6px 0 8px;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer;font:inherit;font-size:12px;line-height:20px}',
+      '.board-lf-selectorButton:hover,.board-lf-selectorButton[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-lf-selectorButton svg{display:block;flex:none}',
+      '.board-lf-item{display:flex;gap:12px;align-items:center;justify-content:space-between;min-width:0}',
+      '.board-lf-itemPath{min-width:0;overflow:hidden;line-height:20px;text-overflow:ellipsis;white-space:nowrap}',
+      '.board-lf-itemCounts,.board-lf-counts{display:inline-flex;flex:none;gap:6px;align-items:center;font-family:var(--ds-font-family-code);font-size:calc(12px + var(--dsh-code-font-delta, 0px));line-height:20px;color:var(--dsw-alias-label-tertiary)}',
+      '.board-lf-counts{min-width:0;margin-right:auto}',
+      '.board-lf-added{color:var(--dsw-alias-state-success-primary)}',
+      '.board-lf-deleted{color:var(--dsw-alias-state-error-primary)}',
+      '.board-lf-label{color:var(--dsw-alias-label-tertiary)}',
+      '.board-lf-tools{display:inline-flex;flex:none;gap:2px;align-items:center;margin-left:auto}',
+      '.board-lf-tool{display:inline-flex;flex:none;align-items:center;justify-content:center;width:28px;height:28px;padding:6px;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.board-lf-tool svg{width:15px;height:15px}',
+      '.board-lf-tool:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-lf-tool[aria-pressed=true] .board-lf-compareIcon{transform:rotate(90deg)}',
       /* ---- composer git status pill (input-bar, issue: status beside the
          tool row). Colors follow the host's own state language: warn for
          uncommitted changes, business(blue) for pulls, success(green) for
          pushes — the same three tones the panel and DSH toasts use. ---- */
-      '.dig-cs-root{position:relative;display:inline-flex;align-items:center;gap:2px;min-width:0;flex:none}',
-      '.dig-cs-pill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:20px;white-space:nowrap;cursor:pointer}',
-      '.dig-cs-pill:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.dig-cs-pill:disabled{cursor:default}',
-      '.dig-cs-name{overflow:hidden;text-overflow:ellipsis;max-width:260px;white-space:nowrap;display:inline-block;vertical-align:bottom}',
-      '.dig-cs-mrun{display:inline-flex;text-overflow:clip;-webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 14px),transparent)}',
-      '.dig-cs-mrun .dig-cs-run{display:inline-flex;flex:none;will-change:transform}',
-      '.dig-cs-mrun .dig-cs-chunk{flex:none;white-space:nowrap;padding-right:28px}',
-      '.dig-cs-mrun:hover .dig-cs-run{animation:dig-cs-marquee var(--dig-cs-marquee-dur,10s) linear infinite}',
-      '@keyframes dig-cs-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}',
-      '.dig-cs-pill svg{flex:none}',
-      '.dig-cs-badge{display:inline-flex;align-items:center;font-size:12px;line-height:20px;font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 3px;font-weight:500}',
-      '.dig-cs-changes{color:var(--dsw-alias-state-warn-primary)}',
-      '.dig-cs-behind{color:var(--dsw-alias-state-business-primary)}',
-      '.dig-cs-ahead{color:var(--dsw-alias-state-success-primary)}',
-      '.dig-cs-stats{display:inline-flex;align-items:center;gap:2px;padding:0 4px;margin:0 -4px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:inherit;font:inherit;flex:none;cursor:pointer}',
-      '.dig-cs-stats:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-cs-stats:disabled{cursor:default}',
+      '[data-dsh-git-plus-row]{flex-wrap:nowrap!important;column-gap:8px!important}',
+      '.board-cs-root{position:relative;display:inline-flex;align-items:center;gap:2px;height:28px;min-width:0;flex:none}',
+      '.board-cs-context{display:inline-flex;align-items:center;height:28px;min-width:0;max-width:100%;background:transparent}',
+      '.board-cs-segment{display:inline-flex;align-items:center;gap:3px;height:28px;min-width:0;max-width:180px;padding:0 4px;border:none;border-radius:var(--dsw-radius-xs,4px);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:20px;white-space:nowrap;cursor:pointer}',
+      '.board-cs-segment:hover:not(:disabled),.board-cs-segment[data-open="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-cs-segment:disabled{cursor:default;opacity:1}',
+      '.board-cs-segment svg{flex:none}',
+      '.board-cs-segment .board-cs-name{max-width:120px}',
+      '.board-cs-chevron{display:none;flex:none}',
+      '.board-cs-root[data-density="wide"] .board-cs-chevron{display:inline-flex}',
+      '.board-cs-repo-name,.board-cs-branch-name{display:inline-flex;align-items:center;min-width:0;overflow:hidden}',
+      '.board-cs-branch-name .board-cs-name{max-width:104px}',
+      '.board-cs-divider{display:none}',
+      '.board-cs-root[data-density="narrow"] .board-cs-repo-name{display:none}',
+      '.board-cs-root[data-density="medium"] .board-cs-branch-name .board-cs-name{max-width:96px}',
+      '.board-cs-root[data-density="narrow"] .board-cs-segment{padding:0 3px;gap:3px}',
+      '.board-cs-root[data-density="narrow"] .board-cs-branch-name .board-cs-name{max-width:72px}',
+      '.board-cs-root:not([data-density="wide"]) .board-cs-unit{display:none}',
+      '.board-cs-pill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:20px;white-space:nowrap;cursor:pointer}',
+      '.board-cs-pill:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-cs-pill:disabled{cursor:default}',
+      '.board-cs-name{overflow:hidden;text-overflow:ellipsis;max-width:260px;white-space:nowrap;display:inline-block;vertical-align:bottom}',
+      '.board-cs-mrun{display:inline-flex;text-overflow:clip;-webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 14px),transparent)}',
+      '.board-cs-mrun .board-cs-run{display:inline-flex;flex:none;will-change:transform}',
+      '.board-cs-mrun .board-cs-chunk{flex:none;white-space:nowrap;padding-right:28px}',
+      '.board-cs-mrun:hover .board-cs-run{animation:board-cs-marquee var(--board-cs-marquee-dur,10s) linear infinite}',
+      '@keyframes board-cs-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}',
+      '.board-cs-pill svg{flex:none}',
+      '.board-cs-badge{display:inline-flex;align-items:center;font-size:12px;line-height:20px;font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 3px;font-weight:500}',
+      '.board-cs-changes{color:var(--dsw-alias-state-warn-primary)}',
+      '.board-cs-behind{color:var(--dsw-alias-state-business-primary)}',
+      '.board-cs-ahead{color:var(--dsw-alias-state-success-primary)}',
+      '.board-cs-stats{display:inline-flex;align-items:center;gap:3px;height:28px;padding:0 3px;margin:0;border:none;border-radius:var(--dsw-radius-xs,4px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;flex:none;white-space:nowrap;cursor:pointer}',
+      '.board-cs-stats:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-cs-stats:disabled{cursor:default}',
+      '.board-cs-dot{flex:none;width:6px;height:6px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
+      '.board-cs-count{font-size:12px;line-height:20px;font-variant-numeric:tabular-nums;font-weight:500;color:var(--dsw-alias-label-secondary)}',
+      '.board-cs-unit{font-size:12px;line-height:20px;font-weight:400;color:var(--dsw-alias-label-tertiary);white-space:nowrap}',
       /* v0.19.12: file-level add/del split rides INSIDE the ± chip at one
          step down (11px) so the two +/− groups read as two levels — small
          green/red = FILES, full-size green/red = LINES. */
-      '.dig-cs-split{font-size:11px;line-height:20px;font-variant-numeric:tabular-nums;margin-left:2px}',
-      '.dig-cs-add{color:var(--dsw-alias-state-success-primary)}',
-      '.dig-cs-del{color:var(--dsw-alias-state-error-primary)}',
-      '.dig-cs-lines{display:inline-flex;align-items:center;gap:2px;margin-left:5px}',
-      '.dig-cs-error{display:inline-flex;align-items:center;color:var(--dsw-alias-state-error-primary);font-size:12px;padding:0 3px;cursor:help}',
-      // .dig-cs-menu opens upward (the composer sits at the bottom of the UI). The surface
+      '.board-cs-split{font-size:11px;line-height:20px;font-variant-numeric:tabular-nums;margin-left:2px}',
+      '.board-cs-add{color:var(--dsw-alias-state-success-primary)}',
+      '.board-cs-del{color:var(--dsw-alias-state-error-primary)}',
+      '.board-cs-lines{display:inline-flex;align-items:center;gap:2px;margin-left:5px}',
+      '.board-cs-error{display:inline-flex;align-items:center;color:var(--dsw-alias-state-error-primary);font-size:12px;padding:0 3px;cursor:help}',
+      // .board-cs-menu opens upward (the composer sits at the bottom of the UI). The surface
       // carries no backdrop-filter of its own: the data-cordis-panel attribute opts the popover
       // into dsh-any-background's input-surface channel (--dsw-specific-menu remapped to
-      // var(--dsh-any-op-menu-cordis) on body — see the .dig-selection-bar note:
+      // var(--dsh-any-op-menu-cordis) on body — see the .board-selection-bar note:
       // leading with the op var keeps the fill valid even when the plugin's
       // surface sampling misses and that remap would otherwise IVCT to transparent).
       // --dsh-any-op-menu-cordis at the input opacity tier, plus its input blur rule), so fill
@@ -19961,79 +21787,280 @@ window.__ModuleLoader__.load({
       // into the search field and pin it back to an opaque surface (the v0.27.1 white
       // field bug). Dark themes get the matching fallback right after it, or the menu
       // renders white under light text (issue #15).
-      '.dig-cs-menu{position:absolute;bottom:calc(100% + 6px);left:0;z-index:60;min-width:220px;max-width:320px;max-height:320px;overflow:auto;padding:6px;border-radius:var(--dsw-radius-lg,12px);background-color:var(--dsh-any-op-menu-cordis,var(--dsw-static-neutral-bluish-00,#fff));box-shadow:var(--dsw-elevation-prominent,var(--dsw-elevation-dimmed,0 8px 24px rgba(0,0,0,.2)));color:var(--dsw-alias-label-secondary);font-size:12px;line-height:20px}',
-      'body[data-ds-dark-theme] .dig-cs-menu{background-color:var(--dsh-any-op-menu-cordis,var(--dsw-static-neutral-bluish-850,#2c2c2e))}',
-      '.dig-cs-item{display:flex;align-items:center;gap:8px;width:100%;padding:5px 10px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;line-height:20px;cursor:pointer;text-align:left}',
-      '.dig-cs-item:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-cs-item:disabled{opacity:.5;cursor:default}',
-      '.dig-cs-item[data-current=true]{color:var(--dsw-alias-brand-primary)}',
-      '.dig-cs-item svg{flex:none}',
-      '.dig-cs-item-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dig-cs-item-main{display:flex;flex-direction:column;min-width:0;flex:1}',
-      '.dig-cs-item-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:12px}',
-      '.dig-cs-item-note{color:var(--dsw-alias-label-tertiary);font-size:11px;flex:none}',
-      '.dig-cs-item-counts{display:inline-flex;gap:5px;margin-left:auto;flex:none;font-variant-numeric:tabular-nums;font-size:11px}',
-      '.dig-cs-static{color:var(--dsw-alias-label-tertiary);cursor:default}',
+      '.board-cs-menu{position:absolute;bottom:calc(100% + 6px);left:0;z-index:60;min-width:220px;max-width:320px;max-height:320px;overflow:auto;padding:6px;border-radius:var(--dsw-radius-lg,12px);background-color:var(--dsh-any-op-menu-cordis,var(--dsw-static-neutral-bluish-00,#fff));box-shadow:var(--dsw-elevation-prominent,var(--dsw-elevation-dimmed,0 8px 24px rgba(0,0,0,.2)));color:var(--dsw-alias-label-secondary);font-size:12px;line-height:20px}',
+      'body[data-ds-dark-theme] .board-cs-menu{background-color:var(--dsh-any-op-menu-cordis,var(--dsw-static-neutral-bluish-850,#2c2c2e))}',
+      '.board-cs-item{display:flex;align-items:center;gap:8px;width:100%;padding:5px 10px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;line-height:20px;cursor:pointer;text-align:left}',
+      '.board-cs-item:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-cs-item:disabled{opacity:.5;cursor:default}',
+      '.board-cs-item[data-current=true]{color:var(--dsw-alias-brand-primary)}',
+      '.board-cs-item svg{flex:none}',
+      '.board-cs-item-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.board-cs-item-main{display:flex;flex-direction:column;min-width:0;flex:1}',
+      '.board-cs-item-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:12px}',
+      '.board-cs-item-note{color:var(--dsw-alias-label-tertiary);font-size:11px;flex:none}',
+      '.board-cs-item-counts{display:inline-flex;gap:5px;margin-left:auto;flex:none;font-variant-numeric:tabular-nums;font-size:11px}',
+      '.board-cs-static{color:var(--dsw-alias-label-tertiary);cursor:default}',
       /* ---- ModelRoutePicker (issue #19) ---- */
-      '.dig-mrp-root{position:relative;display:inline-flex;flex:none;min-width:0}',
-      '.dig-mrp-trigger{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:220px;font-size:11px;line-height:16px}',
-      '.dig-mrp-trigger[data-open=true]{color:var(--dsw-alias-brand-primary)}',
-      '.dig-mrp-badge{flex:none;display:inline-block;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;padding:0 6px;border-radius:999px;corner-shape:round;font-size:10px;line-height:15px;font-weight:500;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary)}',
-      '.dig-mrp-badge[data-tone=info]{background:color-mix(in srgb,var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary)) 12%,transparent);color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary))}',
-      '.dig-mrp-badge[data-tone=success]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);color:var(--dsw-alias-state-success-primary)}',
-      '.dig-mrp-badge[data-tone=warning]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 12%,transparent);color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
-      '.dig-mrp-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dig-mrp-effort{flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-size:10px}',
-      '.dig-mrp-menu{max-width:300px}',
-      '.dig-mrp-row .dig-cs-item-name{display:none}',
-      '.dig-mrp-row-label{flex:none}',
-      '.dig-mrp-row-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto;color:var(--dsw-alias-label-tertiary)}',
-      '.dig-mrp-row-arrow{flex:none;display:inline-flex;color:var(--dsw-alias-label-tertiary)}',
-      '.dig-mrp-back{color:var(--dsw-alias-label-tertiary)}',
-      '.dig-mrp-group{padding:6px 10px 2px;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:14px}',
-      '.dig-mrp-empty{padding:10px;color:var(--dsw-alias-label-tertiary);font-size:12px}',
-      '.dig-mrp-error{padding:6px 10px;margin-bottom:2px;border-radius:var(--dsw-radius-sm,8px);background:rgba(220,38,38,.12);color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:16px;word-break:break-word}',
-      'body[data-ds-dark-theme] .dig-mrp-error{background:rgba(248,113,113,.16)}',
+      '.board-mrp-root{position:relative;display:inline-flex;flex:none;min-width:0}',
+      '.board-mrp-trigger{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:220px;font-size:11px;line-height:16px}',
+      '.board-mrp-trigger[data-open=true]{color:var(--dsw-alias-brand-primary)}',
+      '.board-mrp-badge{flex:none;display:inline-block;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;padding:0 6px;border-radius:999px;corner-shape:round;font-size:10px;line-height:15px;font-weight:500;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary)}',
+      '.board-mrp-badge[data-tone=info]{background:color-mix(in srgb,var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary)) 12%,transparent);color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary))}',
+      '.board-mrp-badge[data-tone=success]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);color:var(--dsw-alias-state-success-primary)}',
+      '.board-mrp-badge[data-tone=warning]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 12%,transparent);color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
+      '.board-mrp-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.board-mrp-effort{flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-size:10px}',
+      '.board-mrp-menu{max-width:300px}',
+      '.board-mrp-row .board-cs-item-name{display:none}',
+      '.board-mrp-row-label{flex:none}',
+      '.board-mrp-row-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto;color:var(--dsw-alias-label-tertiary)}',
+      '.board-mrp-row-arrow{flex:none;display:inline-flex;color:var(--dsw-alias-label-tertiary)}',
+      '.board-mrp-back{color:var(--dsw-alias-label-tertiary)}',
+      '.board-mrp-group{padding:6px 10px 2px;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:14px}',
+      '.board-mrp-empty{padding:10px;color:var(--dsw-alias-label-tertiary);font-size:12px}',
+      '.board-mrp-error{padding:6px 10px;margin-bottom:2px;border-radius:var(--dsw-radius-sm,8px);background:rgba(220,38,38,.12);color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:16px;word-break:break-word}',
+      'body[data-ds-dark-theme] .board-mrp-error{background:rgba(248,113,113,.16)}',
       /* ---- worktrees view (v0.22.0) ---- */
-      '.dig-body-worktrees{flex-direction:column;min-width:0}',
-      '.dig-wt{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}',
-      '.dig-wt-head{flex:none;display:flex;align-items:center;gap:5px;padding:4px 8px;min-height:26px;box-sizing:border-box;border-bottom:1px solid var(--dsw-alias-border-l1)}',
-      '.dig-wt-title{font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.dig-wt-count{flex:none;min-width:16px;padding:0 5px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:10px;line-height:16px;text-align:center;font-variant-numeric:tabular-nums}',
-      '.dig-wt-head .dig-icon-btn{flex:none}',
-      '.dig-wt-scroll{flex:1;min-height:0;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:4px}',
-      '.dig-wt-row{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;padding:7px 8px;min-width:0;border:1px solid transparent;border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1)}',
-      '.dig-wt-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dig-wt-row-current{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));background:var(--dsw-alias-bg-layer-2)}',
-      '.dig-wt-row-current:hover{background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2))}',
-      '.dig-wt-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}',
-      '.dig-wt-top{display:flex;align-items:center;gap:5px;min-width:0}',
-      '.dig-wt-top svg{flex:none;color:var(--dsw-alias-label-secondary)}',
-      '.dig-wt-branch{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-weight:600}',
-      '.dig-wt-badges{display:inline-flex;flex-wrap:wrap;gap:3px;flex:none;margin-left:2px}',
-      '.dig-wt-badge{display:inline-flex;align-items:center;padding:0 5px;border-radius:999px;corner-shape:round;font-size:10px;line-height:15px;font-weight:500;white-space:nowrap}',
-      '.dig-wt-badge-current{background:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-label-primary-inverted,#fff)}',
-      '.dig-wt-badge-primary{background:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-inverted,#fff)}',
-      '.dig-wt-badge-locked{background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-inverted,#fff)}',
-      '.dig-wt-badge-prunable{background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-inverted,#fff)}',
-      '.dig-wt-path{color:var(--dsw-alias-label-secondary);font-size:11px;line-height:15px;word-break:break-all}',
-      '.dig-wt-meta{display:flex;align-items:center;gap:6px;min-width:0;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:14px}',
-      '.dig-wt-hash{flex:none;letter-spacing:.02em}',
-      '.dig-wt-reason{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dig-wt-row-actions{flex:none;display:flex;align-items:center;gap:1px;margin-left:auto;opacity:.7}',
-      '.dig-wt-row:hover .dig-wt-row-actions,.dig-wt-row-current .dig-wt-row-actions{opacity:1}',
-      '.dig-wt-dialog{width:460px;max-width:calc(100% - 24px)}',
-      '.dig-wt-field{display:flex;flex-direction:column;gap:4px;min-width:0;margin-bottom:10px}',
-      '.dig-wt-label{color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:500}',
-      '.dig-wt-error{padding:6px 8px;margin-bottom:8px;border-radius:var(--dsw-radius-sm,8px);background:rgba(220,38,38,.12);color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:16px;word-break:break-word}',
-      'body[data-ds-dark-theme] .dig-wt-error{background:rgba(248,113,113,.16)}',
+      '.board-body-worktrees{flex-direction:column;min-width:0}',
+      '.board-wt{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}',
+      '.board-wt-head{flex:none;display:flex;align-items:center;gap:5px;padding:4px 8px;min-height:26px;box-sizing:border-box;border-bottom:1px solid var(--dsw-alias-border-l1)}',
+      '.board-wt-title{font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.board-wt-count{flex:none;min-width:16px;padding:0 5px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:10px;line-height:16px;text-align:center;font-variant-numeric:tabular-nums}',
+      '.board-wt-head .board-icon-btn{flex:none}',
+      '.board-wt-scroll{flex:1;min-height:0;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:4px}',
+      '.board-wt-row{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;padding:7px 8px;min-width:0;border:1px solid transparent;border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1)}',
+      '.board-wt-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-wt-row-current{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));background:var(--dsw-alias-bg-layer-2)}',
+      '.board-wt-row-current:hover{background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2))}',
+      '.board-wt-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}',
+      '.board-wt-top{display:flex;align-items:center;gap:5px;min-width:0}',
+      '.board-wt-top svg{flex:none;color:var(--dsw-alias-label-secondary)}',
+      '.board-wt-branch{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-weight:600}',
+      '.board-wt-badges{display:inline-flex;flex-wrap:wrap;gap:3px;flex:none;margin-left:2px}',
+      '.board-wt-badge{display:inline-flex;align-items:center;padding:0 5px;border-radius:999px;corner-shape:round;font-size:10px;line-height:15px;font-weight:500;white-space:nowrap}',
+      '.board-wt-badge-current{background:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-label-primary-inverted,#fff)}',
+      '.board-wt-badge-primary{background:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-inverted,#fff)}',
+      '.board-wt-badge-locked{background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-inverted,#fff)}',
+      '.board-wt-badge-prunable{background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-inverted,#fff)}',
+      '.board-wt-path{color:var(--dsw-alias-label-secondary);font-size:11px;line-height:15px;word-break:break-all}',
+      '.board-wt-meta{display:flex;align-items:center;gap:6px;min-width:0;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:14px}',
+      '.board-wt-hash{flex:none;letter-spacing:.02em}',
+      '.board-wt-reason{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.board-wt-row-actions{flex:none;display:flex;align-items:center;gap:1px;margin-left:auto;opacity:.7}',
+      '.board-wt-row:hover .board-wt-row-actions,.board-wt-row-current .board-wt-row-actions{opacity:1}',
+      '.board-wt-dialog{width:460px;max-width:calc(100% - 24px)}',
+      '.board-wt-field{display:flex;flex-direction:column;gap:4px;min-width:0;margin-bottom:10px}',
+      '.board-wt-label{color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:500}',
+      '.board-wt-error{padding:6px 8px;margin-bottom:8px;border-radius:var(--dsw-radius-sm,8px);background:rgba(220,38,38,.12);color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:16px;word-break:break-word}',
+      'body[data-ds-dark-theme] .board-wt-error{background:rgba(248,113,113,.16)}',
       /* ---- icon tooltip ---- */
       /* A body child, not a panel child: the bottom workbench declares
          `contain: layout style`, so a fixed element inside it would take the
          panel box as its containing block and land off-screen (invariant 13).
          Styled from the same menu tokens so it reads as part of the product. */
-      '.dig-tip{position:fixed;z-index:9999;display:none;box-sizing:border-box;max-width:280px;padding:5px 8px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)));color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent,0 8px 22px rgba(0,0,0,.32));font-family:var(--dsw-font-family,system-ui,sans-serif);font-size:calc(11px + var(--dsh-content-font-delta-secondary,0px));font-weight:500;line-height:1.45;text-align:left;white-space:normal;overflow-wrap:anywhere;pointer-events:none}',
-      '.dig-tip[data-show="true"]{display:block}',
+      '.board-tip{position:fixed;z-index:9999;display:none;box-sizing:border-box;max-width:280px;padding:5px 8px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)));color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent,0 8px 22px rgba(0,0,0,.32));font-family:var(--dsw-font-family,system-ui,sans-serif);font-size:calc(11px + var(--dsh-content-font-delta-secondary,0px));font-weight:500;line-height:1.45;text-align:left;white-space:normal;overflow-wrap:anywhere;pointer-events:none}',
+      '.board-tip[data-show="true"]{display:block}',
+      /* ---- dsh-git-board: operation bar, pull dialog, conflict editor ---- */
+      '.dsp-opbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 8px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 10%,transparent)}',
+      '.dsp-opbar-text{flex:1 1 160px;min-width:0;color:var(--dsw-alias-label-primary);font-weight:500;line-height:1.45}',
+      '.dsp-cx-overlay{position:absolute;inset:0;z-index:65;display:flex;box-sizing:border-box;padding:6px;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.42))}',
+      '.dsp-cx-modal{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1,#22262e);color:var(--dsw-alias-label-primary)}',
+      '.dsp-cx-head{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.dsp-cx-headtext{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-weight:400}',
+      '.dsp-cx-path{font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}',
+      '.dsp-cx-sub{font-size:11px;color:var(--dsw-alias-label-tertiary)}',
+      '.dsp-cx-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 10px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.dsp-cx-whole{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-left:auto}',
+      '.dsp-cx-regions{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:8px 10px;font-weight:400}',
+      '.dsp-cx-auto{margin:0;padding:4px 8px;max-height:120px;overflow:auto;border-left:2px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
+      '.dsp-cx-block{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}',
+      '.dsp-cx-block[data-cx-choice="ours"],.dsp-cx-block[data-cx-choice="theirs"],.dsp-cx-block[data-cx-choice="both-ot"],.dsp-cx-block[data-cx-choice="both-to"]{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,var(--dsw-alias-border-l2))}',
+      '.dsp-cx-block-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}',
+      '.dsp-cx-choice-status{color:var(--dsw-alias-brand-primary);font-weight:500}',
+      '.dsp-cx-panes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0}',
+      '.dsp-cx-pane{display:flex;flex-direction:column;min-width:0;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xs,4px);overflow:hidden;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1))}',
+      '.dsp-cx-pane[data-side="ours"]{border-top:2px solid var(--dsw-alias-state-success-primary)}',
+      '.dsp-cx-pane[data-side="theirs"]{border-top:2px solid var(--dsw-alias-brand-primary)}',
+      '.dsp-cx-pane[data-side="base"]{border-top:2px solid var(--dsw-alias-label-tertiary)}',
+      '.dsp-cx-pane-label{display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding:3px 6px;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:11px;font-weight:600}',
+      '.dsp-cx-pane-label small{font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:10px;font-weight:400;color:var(--dsw-alias-label-tertiary)}',
+      '.dsp-cx-pane pre{margin:0;padding:6px;max-height:180px;overflow:auto;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
+      '.dsp-cx-choices{display:flex;align-items:center;flex-wrap:wrap;gap:4px}',
+      '.dsp-cx-manualwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:8px 10px}',
+      '.dsp-cx-manual{flex:1;min-height:160px;width:100%;box-sizing:border-box;resize:none;padding:8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;line-height:1.5;font-weight:400;outline:none}',
+      '.dsp-cx-manual:focus{border-color:var(--dsw-alias-brand-primary)}',
+      '.dsp-cx-manual-hint{font-size:11px;color:var(--dsw-alias-label-tertiary);line-height:1.45}',
+      '.dsp-cx-warn{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
+      '.dsp-cx-center{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;color:var(--dsw-alias-label-secondary);text-align:center;font-weight:400}',
+      '.dsp-cx-notice{padding:10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6}',
+      '.dsp-cx-error{margin:6px 10px 0;padding:6px 8px;flex:none;border-radius:var(--dsw-radius-sm,8px);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 14%,transparent);color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}',
+      '.dsp-cx-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;flex:none;border-top:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1))}',
+      '.dsp-cx-status{flex:1 1 140px;min-width:0;font-size:11px;line-height:1.45;color:var(--dsw-alias-label-secondary);font-weight:400}',
+      '.dsp-cx-foot-actions{display:flex;align-items:center;gap:6px;margin-left:auto}',
+      /* ---- layout refresh: calmer typography, grouped toolbar, softer surfaces ---- */
+      /* Only the existing --dsw-alias-* tokens are used, so transparent themes
+         and background plugins keep showing through. The older rules above
+         stay as the compatibility baseline; everything here is the chrome the
+         workbench and overview actually paint. */
+      '.board-root button,.board-root input,.board-root textarea{font-family:inherit}',
+      '.board-mono{font-variant-numeric:tabular-nums}',
+      /* Header: the mode switch, repository swatch and branch pill read as
+         one command bar; at narrow widths the mode label folds to its icon. */
+      '.board-topbar{gap:8px;padding:7px 10px;min-height:40px;box-sizing:border-box;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
+      '.board-root-narrow .board-topbar{gap:4px;padding:6px 8px}',
+      '.board-topbar .board-select-wrap{gap:5px}',
+      '.board-topbar .board-select{height:26px;padding:2px 8px;border-color:transparent;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-interactive-bg-hover);font-weight:500;transition:background .12s ease}',
+      '.board-topbar .board-select:hover{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}',
+      '.board-topbar .board-select-repo{padding:2px 9px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent);color:var(--dsw-alias-label-primary);font-weight:600}',
+      '.board-topbar .board-select-repo:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 15%,transparent)}',
+      '.board-topbar .board-select-branch{height:auto;min-height:26px}',
+      '.board-topbar .board-viewmode{gap:5px;width:auto;height:26px;padding:0 8px;border:1px solid transparent;border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:500;transition:background .12s ease,color .12s ease}',
+      '.board-topbar .board-viewmode:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-topbar .board-viewmode-on{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);color:var(--dsw-alias-label-primary)}',
+      '.board-topbar-all{gap:10px;background:transparent}',
+      '.board-topbar-all .board-viewmode{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}',
+      '.board-all-count{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
+      '.board-busy{font-size:12px;font-weight:500}',
+      /* Action rail: one quiet neutral glyph colour; the brand tint marks the
+         active choice instead of a rainbow of tool colours. */
+      '.board-rail{width:38px;gap:2px;padding:6px 0;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 35%,transparent)}',
+      '.board-rail-row{gap:2px;padding:5px 8px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 35%,transparent)}',
+      '.board-rail .board-rail-btn,.board-rail-row .board-rail-btn{color:var(--dsw-alias-label-tertiary);transition:background .12s ease,color .12s ease}',
+      '.board-rail .board-rail-btn:hover:not(:disabled),.board-rail-row .board-rail-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-rail-btn.board-rail-btn-active{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 13%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.board-rail .board-rail-settings,.board-rail-row .board-rail-settings{color:var(--dsw-alias-label-tertiary)}',
+      /* Side panes carry only a whisper of surface so the graph stays dominant. */
+      '.board-pane-tree,.board-pane-changes{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 26%,transparent)}',
+      '.board-tree-scroll{padding:6px 4px 10px;scrollbar-width:thin}',
+      '.board-section-head{padding:5px 8px;border-radius:var(--dsw-radius-sm,8px);font-size:11px;font-weight:600;letter-spacing:.03em;color:var(--dsw-alias-label-tertiary)}',
+      '.board-section-head:not(.board-changes-head):not(.board-section-head-static):hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-tree-scroll .board-row{margin:0 2px;padding:3px 6px;border-radius:var(--dsw-radius-sm,8px);font-size:12.5px}',
+      '.board-row-label{font-weight:500}',
+      '.board-row-head .board-row-label{font-weight:600}',
+      '.board-row-sub{font-size:11px;letter-spacing:.01em}',
+      '.board-badge{padding:0 6px;border-radius:999px;corner-shape:round;font-weight:500;line-height:16px}',
+      /* History toolbar, desktop-client style: one row with search, sort and
+         the funnel at rest. The advanced filters expand in flow underneath;
+         no horizontal scroll and no floating popover covering commit rows. */
+      '.board-filters{align-items:center;gap:4px;padding:7px 10px;overflow:visible;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-filters .board-input{height:28px;padding:0 9px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 65%,transparent);font-size:12px;transition:border-color .12s ease,background .12s ease}',
+      '.board-filters .board-input:hover{border-color:color-mix(in srgb,var(--dsw-alias-label-tertiary) 40%,var(--dsw-alias-border-l2))}',
+      '.board-filters .board-input:focus{background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary))}',
+      '.board-filters .board-icon-btn{width:26px;height:26px}',
+      '.board-filters .board-filter-toggle{position:relative;width:28px;height:28px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);transition:background .12s ease,color .12s ease,border-color .12s ease}',
+      '.board-filters .board-filter-toggle:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-filters .board-filter-toggle-open{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 32%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.board-filter-badge{position:absolute;top:-5px;right:-5px;display:inline-flex;align-items:center;justify-content:center;min-width:14px;height:14px;padding:0 3px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted,#fff);font-size:9px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}',
+      '.board-filter-text{flex:1 1 auto;min-width:0;width:auto}',
+      '.board-filter-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;padding:10px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
+      '.board-filter-panel .board-filter-select{width:100%;height:30px;justify-content:space-between;padding:0 10px;font-size:12px}',
+      '.board-filter-panel .board-filter-select.board-filter-on{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.board-filter-panel .board-filter-label{max-width:none}',
+      '.board-filter-panel .board-input{height:30px;padding:0 10px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-interactive-bg-hover);font-size:12px}',
+      '.board-filter-panel .board-filter-path{display:flex;width:100%;min-width:0;max-width:none}',
+      '.board-root-narrow .board-filter-panel{grid-template-columns:1fr}',
+      '.board-filter-select{height:26px;padding:0 8px;border:1px solid transparent;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:500;transition:background .12s ease,color .12s ease}',
+      '.board-filter-select:hover{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary);border-color:transparent}',
+      '.board-filter-on{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary);border-color:transparent}',
+      '.board-filter-on:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.board-filter-label{max-width:96px}',
+      '.board-history-scroll,.board-changes-list,.board-body-all{scrollbar-width:thin}',
+      /* History rows: lighter author/date columns leave the subject as the
+         strongest text; reference pills carry a soft kind-coloured tint. */
+      '.board-commit{gap:8px;padding:0 10px}',
+      '.board-commit-date{font-size:12px;font-weight:400;color:var(--dsw-alias-label-tertiary)}',
+      '.board-commit-author{width:88px;font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
+      '.board-commit-subject{font-weight:500;letter-spacing:.01em;color:var(--dsw-alias-label-primary)}',
+      '.board-ref{font-size:10px;line-height:16px;padding:0 6px;border-radius:999px;corner-shape:round;font-weight:600;letter-spacing:.01em}',
+      '.board-ref-head{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 15%,transparent);color:var(--dsw-alias-state-success-primary)}',
+      '.board-ref-local{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 13%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.board-ref-remote{background:color-mix(in srgb,#b083f0 15%,transparent);color:#b083f0}',
+      '.board-ref-tag{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 16%,transparent);color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
+      '.board-ref-more{background:transparent;color:var(--dsw-alias-label-tertiary)}',
+      '.board-load-more{padding:4px 14px;border-radius:999px;corner-shape:round;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:500;cursor:pointer;transition:background .12s ease,color .12s ease}',
+      '.board-load-more:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-empty{padding:24px 16px;font-size:12.5px;font-weight:400;color:var(--dsw-alias-label-tertiary)}',
+      /* Changes: a proper pane title with a count pill, quieter group labels,
+         lighter file rows and a composer that reads as a distinct footer.
+         Heights stay on the virtual list's fixed pins (group 21, folder 16,
+         row 24 in the base rules / ITEM_HEIGHTS); only colour, type and
+         horizontal padding change here. */
+      '.board-changes-head{height:auto;min-height:38px;padding:6px 10px;box-sizing:border-box;gap:4px;font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary);border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-changes-head:hover{color:var(--dsw-alias-label-primary)}',
+      '.board-changes-head .board-section-toggle{gap:6px}',
+      '.board-changes-head .board-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;margin-left:2px;padding:0 6px;border-radius:999px;corner-shape:round;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 11%,transparent);color:var(--dsw-alias-brand-primary);font-size:11px;font-weight:600;line-height:1;opacity:1;font-variant-numeric:tabular-nums}',
+      '.board-changes-head .board-icon-btn{width:26px;height:26px}',
+      '.board-group-head{gap:8px;padding:2px 10px;font-size:11px;font-weight:600;letter-spacing:.03em;color:var(--dsw-alias-label-tertiary)}',
+      '.board-group-head .board-link{font-size:11px;font-weight:500;letter-spacing:0}',
+      '.board-changes-list .board-row{margin:0 4px;padding:0 6px;gap:6px;border-radius:var(--dsw-radius-sm,8px);font-size:12.5px;transition:background .1s ease}',
+      '.board-changes-list .board-row-label{font-weight:500}',
+      '.board-folder-head{margin:0 4px;padding:0 8px 0 6px;border-radius:var(--dsw-radius-sm,8px);font-size:11.5px}',
+      '.board-folder-head:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-row-dir{opacity:1;font-size:11px;color:var(--dsw-alias-label-tertiary)}',
+      '.board-stat-add,.board-stat-del{font-size:11.5px;font-weight:500}',
+      '.board-row:hover .board-mini,.board-row:focus-within .board-mini{opacity:1}',
+      '.board-commit-box{gap:8px;padding:10px;border-top:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 40%,transparent)}',
+      '.board-textarea{min-height:64px;padding:8px 10px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);font-size:12.5px;line-height:1.5;resize:vertical;transition:border-color .12s ease,box-shadow .12s ease}',
+      '.board-textarea:focus{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 13%,transparent)}',
+      '.board-commit-ai{gap:6px;row-gap:6px;margin-bottom:0}',
+      '.board-commit-ai-hint{font-size:11px;line-height:1.45}',
+      '.board-commit-actions{gap:6px}',
+      '.board-check{font-size:12px;line-height:1.4}',
+      '.board-btn{height:28px;padding:0 12px;border-radius:var(--dsw-radius-sm,8px);font-size:12.5px;font-weight:500;transition:background .12s ease,border-color .12s ease,opacity .12s ease}',
+      '.board-btn-small{height:24px;padding:0 9px;font-size:11.5px}',
+      '.board-btn-primary{border-color:transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-inverted,#fff);font-weight:600}',
+      '.board-btn-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary))}',
+      '.board-btn-ai{border-color:transparent;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent);color:var(--dsw-alias-brand-primary);font-weight:500}',
+      '.board-btn-ai:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 15%,transparent)}',
+      '.board-btn-ai:disabled{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary)}',
+      /* Repository overview: a real page heading and a bounded card grid.
+         Dirty and clean repositories share one wrapping row. Each card asks
+         for 440px and may grow only to 500px: three fit at the 1480px page
+         width (484px each), while a lone or trailing card stays a card
+         instead of stretching across the row. A narrow seat still fills its
+         own width because the flex item is allowed to shrink under 440px. */
+      '.board-body-all{padding:14px 16px 22px;overflow:auto}',
+      '.board-all{width:100%;max-width:1480px;margin:0 auto;gap:12px}',
+      '.board-all-head{gap:8px;min-height:28px}',
+      '.board-all-title{font-size:15px;font-weight:600;letter-spacing:.01em;color:var(--dsw-alias-label-primary);white-space:nowrap}',
+      '.board-all-note{font-size:12px;font-weight:400;color:var(--dsw-alias-label-tertiary)}',
+      '.board-all-head .board-icon-btn{width:28px;height:28px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);transition:background .12s ease,color .12s ease}',
+      '.board-all-head .board-icon-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-all-list{gap:12px}',
+      '.board-all-card{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1,#22262e);box-shadow:0 1px 2px rgba(0,0,0,.03),0 10px 24px -18px rgba(0,0,0,.18);transition:border-color .15s ease,box-shadow .15s ease}',
+      '.board-all-grid > .board-all-card,.board-all-grid > .board-all-clean{box-sizing:border-box;flex:1 1 440px;width:auto;min-width:0;max-width:500px}',
+      '.board-all-card:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,var(--dsw-alias-border-l2));box-shadow:0 1px 2px rgba(0,0,0,.03),0 14px 28px -18px rgba(0,0,0,.22)}',
+      '.board-all-card-head{gap:8px;padding:10px 12px;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)) 55%,transparent)}',
+      '.board-all-card-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:none;border-radius:var(--dsw-radius-sm,8px);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.board-all-card-name{font-size:13.5px;font-weight:600;letter-spacing:.01em}',
+      '.board-all-card-branch{display:inline-flex;align-items:center;gap:4px;max-width:42%;padding:1px 8px;border-radius:999px;corner-shape:round;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent);color:var(--dsw-alias-brand-primary);font-size:11.5px;font-weight:500;line-height:18px}',
+      '.board-all-card-head .board-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;margin-left:0;padding:0 7px;border-radius:999px;corner-shape:round;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 14%,transparent);color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-size:11px;font-weight:600;line-height:1;opacity:1;font-variant-numeric:tabular-nums}',
+      '.board-all-card-head .board-icon-btn{width:26px;height:26px}',
+      '.board-all-open{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:26px;padding:0 10px;flex:none;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .12s ease,border-color .12s ease}',
+      '.board-all-open:hover{background:var(--dsw-alias-brand-primary);border-color:transparent;color:var(--dsw-alias-label-primary-inverted,#fff)}',
+      '.board-root-narrow .board-all-open{width:26px;padding:0}',
+      '.board-root-narrow .board-all-open > span{display:none}',
+      '.board-root-narrow .board-body-all{padding:10px 8px 16px}',
+      '.board-root-narrow .board-all-card-head{flex-wrap:wrap;padding:8px 10px;gap:6px}',
+      '.board-root-narrow .board-all-card-branch{max-width:56%}',
+      '.board-all-card-loading{padding:8px 12px;font-weight:400}',
+      '.board-all-card .board-textarea{min-height:48px}',
+      '.board-all-card .board-commit-box{padding:10px 12px 12px;gap:7px}',
+      '.board-all-card .board-commit-ai{gap:6px}',
+      '.board-all-card .board-commit-ai-hint{font-size:11px;opacity:.85}',
+      '.board-all-diff{background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)) 45%,transparent)}',
+      '.board-all-diff-head{padding:6px 12px}',
+      '.board-all-diff-head .board-all-diff-path{font-weight:500}',
+      '.board-all-card-error{padding:6px 12px}',
+      '.board-all-clean{display:flex;align-items:center;gap:8px;min-height:64px;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent);font-size:12.5px;color:var(--dsw-alias-label-secondary);transition:border-color .15s ease,background .15s ease}',
+      '.board-all-clean:hover{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 26%,var(--dsw-alias-border-l2))}',
+      '.board-all-clean > svg{flex:none;box-sizing:content-box;padding:4px;border-radius:50%;background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 13%,transparent);color:var(--dsw-alias-state-success-primary)}',
+      '.board-all-clean-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--dsw-alias-label-primary)}',
+      '.board-all-clean-branch{flex:none;max-width:24%;padding:1px 7px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}',
+      '.board-all-clean-note{flex:none;font-size:11.5px;font-weight:400;color:var(--dsw-alias-label-tertiary)}',
+      '.board-all-clean .board-link{flex:none;margin-left:auto;font-size:12px;font-weight:500}',
+      '.board-root-narrow .board-all-clean-branch{max-width:34%}',
+      '.board-root-narrow .board-all-clean-note{display:none}',
     ].concat(LANE_TRACE_RULES).join('\n')
 
     /* ============================== plugin ============================== */
@@ -20042,21 +22069,21 @@ window.__ModuleLoader__.load({
        package name is the natural value, and it is also the seat key the body
        registers under), the tab kind (unique across kinds — the shipped `git`
        kind is not ours to take), and the guide capsule that opens the tab. */
-    const NATIVE_ID = 'dsh-ide-git'
-    const NATIVE_KIND = 'ide-git'
+    const NATIVE_ID = 'dsh-git-board'
+    const NATIVE_KIND = 'git-board'
     const NATIVE_WORKSPACE_ITEMS = (state) => state.items
     /* The conversation.view slot id (issue #8). Order 30 sits the tab after
        Chat (0) and Trajectory (10), and after dsh-context's tab (20) when both
        are installed. */
-    const CONVERSATION_VIEW_ID = 'ide-git'
+    const CONVERSATION_VIEW_ID = 'git-board'
     /* The native preview tab (external diff preview, 2026-10-08): a SECOND
        native right-sidebar type that exists only to show one diff. It carries
        no guide entry on purpose — nothing on the start page opens it; it opens
        itself when a diff verb fires with no better-sidebar to hand off to.
        Content follows the module-level store below, so every seat (the
        conversation tab, the native panel) feeds the same single preview. */
-    const NATIVE_PREVIEW_ID = 'dsh-ide-git-preview'
-    const NATIVE_PREVIEW_KIND = 'ide-git-preview'
+    const NATIVE_PREVIEW_ID = 'dsh-git-board-preview'
+    const NATIVE_PREVIEW_KIND = 'git-board-preview'
 
     /* The one diff seed the native preview tab shows. set() bumps a monotonous
        counter so a re-click of the SAME file still re-fetches; subscribers get
@@ -20341,12 +22368,12 @@ window.__ModuleLoader__.load({
         return () => { if (frame !== 0) cancelAnimationFrame(frame) }
       }, [text, run])
       if (run !== true) {
-        return E('span', { ref: boxRef, className: 'dig-cs-name' }, text)
+        return E('span', { ref: boxRef, className: 'board-cs-name' }, text)
       }
-      return E('span', { ref: boxRef, className: 'dig-cs-name dig-cs-mrun', style: dur !== '' ? { '--dig-cs-marquee-dur': dur } : undefined },
-        E('span', { className: 'dig-cs-run' },
-          E('span', { className: 'dig-cs-chunk' }, text),
-          E('span', { className: 'dig-cs-chunk', 'aria-hidden': 'true' }, text)))
+      return E('span', { ref: boxRef, className: 'board-cs-name board-cs-mrun', style: dur !== '' ? { '--board-cs-marquee-dur': dur } : undefined },
+        E('span', { className: 'board-cs-run' },
+          E('span', { className: 'board-cs-chunk' }, text),
+          E('span', { className: 'board-cs-chunk', 'aria-hidden': 'true' }, text)))
     }
 
     /* ---- ModelRoutePicker (issue #19) ------------------------------------
@@ -20485,7 +22512,7 @@ window.__ModuleLoader__.load({
       }
       const badgeNode = (model) => {
         const badge = badgeOf(model)
-        return badge === null ? null : E('span', { className: 'dig-mrp-badge', 'data-tone': badge.tone }, badge.text)
+        return badge === null ? null : E('span', { className: 'board-mrp-badge', 'data-tone': badge.tone }, badge.text)
       }
       const routeBadge = badgeOf(routeModel)
       const hidesOff = current !== null && OFF_HIDDEN_PROVIDERS.has(current.provider)
@@ -20504,72 +22531,72 @@ window.__ModuleLoader__.load({
         }).catch(() => {})
       }
       const triggerTitle = t('modelRoute.trigger') + (current === null ? '' : ' · ' + current.provider + '/' + current.model + (effortLabel === '' ? '' : ' · ' + effortLabel))
-      return E('div', { className: 'dig-mrp-root', ref: rootRef },
+      return E('div', { className: 'board-mrp-root', ref: rootRef },
         E('button', {
           type: 'button',
-          className: 'dig-btn dig-btn-small dig-mrp-trigger',
+          className: 'board-btn board-btn-small board-mrp-trigger',
           'data-open': open === true ? 'true' : undefined,
           title: triggerTitle,
           onClick: () => { setOpen(!open); setPane('root') },
         },
           E(Icon, { name: 'settings', size: 11 }),
-          routeBadge === null ? null : E('span', { className: 'dig-mrp-badge', 'data-tone': routeBadge.tone }, routeBadge.text),
-          E('span', { className: 'dig-mrp-label' }, current === null ? t('modelRoute.pick') : modelName),
-          effortLabel === '' ? null : E('span', { className: 'dig-mrp-effort' }, effortLabel),
+          routeBadge === null ? null : E('span', { className: 'board-mrp-badge', 'data-tone': routeBadge.tone }, routeBadge.text),
+          E('span', { className: 'board-mrp-label' }, current === null ? t('modelRoute.pick') : modelName),
+          effortLabel === '' ? null : E('span', { className: 'board-mrp-effort' }, effortLabel),
           E(Icon, { name: 'chevron', size: 9 })),
-        open !== true ? null : E('div', { className: 'dig-cs-menu dig-mrp-menu', role: 'menu' },
+        open !== true ? null : E('div', { className: 'board-cs-menu board-mrp-menu', role: 'menu' },
           s !== null && typeof s.error === 'string' && s.error !== ''
-            ? E('div', { className: 'dig-mrp-error', role: 'status' }, s.error)
+            ? E('div', { className: 'board-mrp-error', role: 'status' }, s.error)
             : null,
           pane === 'root'
             ? [
               E('button', {
-                type: 'button', key: 'model', className: 'dig-cs-item dig-mrp-row', disabled: busy === true,
+                type: 'button', key: 'model', className: 'board-cs-item board-mrp-row', disabled: busy === true,
                 onClick: () => setPane('model'),
               },
-                E('span', { className: 'dig-mrp-row-label' }, t('modelRoute.modelRow')),
-                E('span', { className: 'dig-mrp-row-value' }, current === null ? t('modelRoute.pick') : modelName),
-                E('span', { className: 'dig-mrp-row-arrow' }, E(Icon, { name: 'chevron', size: 9 }))),
+                E('span', { className: 'board-mrp-row-label' }, t('modelRoute.modelRow')),
+                E('span', { className: 'board-mrp-row-value' }, current === null ? t('modelRoute.pick') : modelName),
+                E('span', { className: 'board-mrp-row-arrow' }, E(Icon, { name: 'chevron', size: 9 }))),
               E('button', {
-                type: 'button', key: 'effort', className: 'dig-cs-item dig-mrp-row', disabled: busy === true || current === null || effortChoices.length === 0,
+                type: 'button', key: 'effort', className: 'board-cs-item board-mrp-row', disabled: busy === true || current === null || effortChoices.length === 0,
                 onClick: () => setPane('effort'),
               },
-                E('span', { className: 'dig-mrp-row-label' }, t('modelRoute.effortRow')),
-                E('span', { className: 'dig-mrp-row-value' }, effortChoices.length === 0 ? '' : (effortLabel === '' ? t('modelRoute.effortDefault') : effortLabel)),
-                E('span', { className: 'dig-mrp-row-arrow' }, E(Icon, { name: 'chevron', size: 9 }))),
+                E('span', { className: 'board-mrp-row-label' }, t('modelRoute.effortRow')),
+                E('span', { className: 'board-mrp-row-value' }, effortChoices.length === 0 ? '' : (effortLabel === '' ? t('modelRoute.effortDefault') : effortLabel)),
+                E('span', { className: 'board-mrp-row-arrow' }, E(Icon, { name: 'chevron', size: 9 }))),
             ]
             : [
               E('button', {
-                type: 'button', key: 'back', className: 'dig-cs-item dig-mrp-back', disabled: busy === true,
+                type: 'button', key: 'back', className: 'board-cs-item board-mrp-back', disabled: busy === true,
                 onClick: () => setPane('root'),
               }, '‹ ' + (pane === 'model' ? t('modelRoute.modelRow') : t('modelRoute.effortRow'))),
             ],
           pane === 'model' && groups.length === 0
-            ? E('div', { className: 'dig-mrp-empty' }, t('modelRoute.empty'))
+            ? E('div', { className: 'board-mrp-empty' }, t('modelRoute.empty'))
             : null,
           pane === 'model' && groups.map((group) => E(Fragment, { key: group.id },
-            E('div', { className: 'dig-mrp-group' }, group.name === undefined || group.name === null || group.name === '' ? group.id : group.name),
+            E('div', { className: 'board-mrp-group' }, group.name === undefined || group.name === null || group.name === '' ? group.id : group.name),
             group.models.map((model) => {
               const selected = current !== null && current.provider === group.id && current.model === model.id
               return E('button', {
-                type: 'button', key: model.id, className: 'dig-cs-item', 'data-current': selected === true ? 'true' : undefined,
+                type: 'button', key: model.id, className: 'board-cs-item', 'data-current': selected === true ? 'true' : undefined,
                 disabled: busy === true,
                 title: group.id + '/' + model.id,
                 onClick: () => choose({ provider: group.id, model: model.id }),
               },
-                E('span', { className: 'dig-cs-item-name' }, model.name === undefined || model.name === null ? model.id : model.name),
+                E('span', { className: 'board-cs-item-name' }, model.name === undefined || model.name === null ? model.id : model.name),
                 badgeNode(model),
-                E('span', { className: 'dig-cs-item-note' }, selected === true ? E(Icon, { name: 'check', size: 11 }) : null))
+                E('span', { className: 'board-cs-item-note' }, selected === true ? E(Icon, { name: 'check', size: 11 }) : null))
             }))),
           pane === 'effort' && current !== null && effortChoices.map((level) => {
             const selected = effectiveEffort === level.effort
             return E('button', {
-              type: 'button', key: level.key, className: 'dig-cs-item', 'data-current': selected === true ? 'true' : undefined,
+              type: 'button', key: level.key, className: 'board-cs-item', 'data-current': selected === true ? 'true' : undefined,
               disabled: busy === true,
               onClick: () => choose({ provider: current.provider, model: current.model, reasoningEffort: level.effort }),
             },
-              E('span', { className: 'dig-cs-item-name' }, level.label),
-              E('span', { className: 'dig-cs-item-note' }, selected === true ? E(Icon, { name: 'check', size: 11 }) : null))
+              E('span', { className: 'board-cs-item-name' }, level.label),
+              E('span', { className: 'board-cs-item-note' }, selected === true ? E(Icon, { name: 'check', size: 11 }) : null))
           })))
     }
 
@@ -20609,6 +22636,48 @@ window.__ModuleLoader__.load({
       const statsStampRef = useRef('')
       const statsAtRef = useRef(0)
       const rootRef = useRef(null)
+      const [density, setDensity] = useState('medium')
+      const [rowNode, setRowNode] = useState(null)
+
+      /* The composer row may already be locked to a single line by
+         dsh-composer-toolbar (or this plugin's own earlier pass), so wrapping
+         is not a reliable way to find it. Take the nearest flex ancestor that
+         owns the primary action button instead. Measure that row, not the
+         viewport: wide shows the full context; medium (>= 700px) has enough
+         room for the repository name beside the compacted model controls and
+         trims longer branch labels; narrow drops only the repository name. */
+      const attachRoot = useCallback((node) => {
+        rootRef.current = node
+        let row = null
+        let parent = node === null || node === undefined ? null : node.parentElement
+        while (parent !== null && parent !== undefined) {
+          let style = null
+          try { style = window.getComputedStyle(parent) } catch (error) { void error }
+          if (style !== null && style.display === 'flex'
+            && (parent.hasAttribute('data-dct-row') === true
+              || (typeof parent.querySelector === 'function' && parent.querySelector('button[class*="primary"]') !== null)
+              || style.flexWrap === 'wrap')) { row = parent; break }
+          parent = parent.parentElement
+        }
+        setRowNode(row)
+      }, [])
+      useEffect(() => {
+        if (rowNode === null) return undefined
+        rowNode.setAttribute('data-dsh-git-plus-row', '')
+        const measure = () => {
+          const width = rowNode.clientWidth || 0
+          const next = width >= 840 ? 'wide' : width >= 700 ? 'medium' : 'narrow'
+          setDensity((previous) => (previous === next ? previous : next))
+        }
+        measure()
+        if (typeof ResizeObserver === 'function') {
+          const observer = new ResizeObserver(measure)
+          observer.observe(rowNode)
+          return () => { observer.disconnect(); rowNode.removeAttribute('data-dsh-git-plus-row') }
+        }
+        window.addEventListener('resize', measure)
+        return () => { window.removeEventListener('resize', measure); rowNode.removeAttribute('data-dsh-git-plus-row') }
+      }, [rowNode])
 
       /* The switch flips live through the same rail-config notify walk the
          settings card and the conversation tab ride. */
@@ -20734,7 +22803,7 @@ window.__ModuleLoader__.load({
       }, [sessionId])
 
       /* Click-away closes the dropdown; nothing here is anchored to a panel
-         (.dig-root) — the pill lives in the host's composer DOM, so the menu
+         (.board-root) — the pill lives in the host's composer DOM, so the menu
          is positioned inside this relative root. */
       useEffect(() => {
         if (menu === null) return undefined
@@ -20761,12 +22830,10 @@ window.__ModuleLoader__.load({
       /* Keep the menu reachable for a single checkout: it holds the manual
          path entry that opens a repository outside the workspace scan. */
       const singleRepo = repoPaths.length === 0
-      /* The pill shows the repository's OWN name — the origin URL's leaf
-         (summary.origin) — so a clone renamed on disk still reads as the
-         repo it came from; the folder basename is only the fallback for
-         repos without any remote. */
-      const originName = summary !== null && typeof summary.origin === 'string' && summary.origin !== '' ? summary.origin : ''
-      const repoName = originName !== '' ? originName : baseNameOf(repoRoot)
+      /* Show the folder the user actually opened. The remote leaf can be a
+         fork's upstream name ("dsh-git-board" cloned from
+         "dsh-ide-git") and made the composer look like a different project. */
+      const repoName = typeof repoRoot === 'string' && repoRoot !== '' ? baseNameOf(repoRoot) : t('repo.label')
       const branchName = summary !== null && typeof summary.branch === 'string' && summary.branch !== '' ? summary.branch : null
       const detached = summary !== null && summary.detached === true
       const ahead = summary !== null && typeof summary.ahead === 'number' ? summary.ahead : 0
@@ -20793,24 +22860,18 @@ window.__ModuleLoader__.load({
         if (visiblePanelSeatOf(sessionId) !== null) { requestPanelReveal(sessionId, repoRoot); return }
         openGitPanel(ctx, sessionId, cwd, repoRoot)
       }
-      const statsChildren = []
-      if (changesCount !== null && changesCount > 0) {
-        statsChildren.push(E('span', { className: 'dig-cs-badge dig-cs-changes', key: 'changes' }, '±' + String(changesCount),
-          fileSplit.added > 0 ? E('span', { className: 'dig-cs-split dig-cs-add' }, '+' + String(fileSplit.added)) : null,
-          fileSplit.deleted > 0 ? E('span', { className: 'dig-cs-split dig-cs-del' }, '−' + String(fileSplit.deleted)) : null))
-      }
-      if (linesLive !== null && (linesLive.additions > 0 || linesLive.deletions > 0)) {
-        statsChildren.push(E('span', { className: 'dig-cs-lines', key: 'lines' },
-          linesLive.additions > 0 ? E('span', { className: 'dig-cs-badge dig-cs-add' }, '+' + String(linesLive.additions)) : null,
-          linesLive.deletions > 0 ? E('span', { className: 'dig-cs-badge dig-cs-del' }, '−' + String(linesLive.deletions)) : null))
-      }
-      const statsNode = statsChildren.length === 0 ? null : E('button', {
+      /* The bar carries one glanceable signal. File-level and line-level
+         breakdown stay in the tooltip (and the Git panel one click away). */
+      const statsNode = changesCount === null || changesCount === 0 ? null : E('button', {
         type: 'button',
-        className: 'dig-cs-stats',
+        className: 'board-cs-stats',
         disabled: panelSeat === null,
         title: panelSeat === null ? t('diff.sidebar.unavailable') : changesTitle + ' · ' + t('action.showDiff'),
         onClick: panelSeat === null ? undefined : openPanelDiff,
-      }, statsChildren)
+      },
+        E('span', { className: 'board-cs-dot', 'aria-hidden': 'true' }),
+        E('span', { className: 'board-cs-count' }, String(changesCount)),
+        E('span', { className: 'board-cs-unit' }, t('composer.changedUnit')))
 
       const openBranchMenu = async () => {
         setMenu('branch')
@@ -20871,49 +22932,51 @@ window.__ModuleLoader__.load({
         return row
       }
 
-      return E('div', { ref: rootRef, className: 'dig-cs-root', 'data-dsh-ide-git-status': '' },
-        E('button', {
-          type: 'button',
-          className: 'dig-cs-pill',
-          title: singleRepo === true ? undefined : t('composer.repoHint'),
-          disabled: singleRepo === true,
-          onClick: singleRepo === true ? undefined : () => { setMenu(menu === 'repo' ? null : 'repo') },
-        },
-          E(Icon, { name: 'commit', size: 13 }),
-          E(ComposerMarqueeName, { text: repoName }),
-          singleRepo === true ? null : E(Icon, { name: 'chevron', size: 10 })),
-        branchName !== null ? E('button', {
-          type: 'button',
-          className: 'dig-cs-pill',
-          title: t('composer.branchHint'),
-          onClick: () => { if (menu !== 'branch') void openBranchMenu(); else setMenu(null) },
-        },
-          E(Icon, { name: 'branch', size: 13 }),
-          E(ComposerMarqueeName, { text: detached === true ? t('composer.detached') : branchName }),
-          E(Icon, { name: 'chevron', size: 10 })) : null,
+      const branchLabel = branchName === null ? '' : (detached === true ? t('composer.detached') : branchName)
+      return E('div', {
+        ref: attachRoot, className: 'board-cs-root', 'data-density': density, 'data-dsh-git-board-status': '',
+      },
+        E('div', { className: 'board-cs-context', role: 'group', 'aria-label': repoName + ' · ' + branchLabel },
+          E('button', {
+            type: 'button',
+            className: 'board-cs-segment board-cs-repo',
+            title: repoName + (singleRepo === true ? '' : ' · ' + t('composer.repoHint')),
+            'aria-label': repoName + (singleRepo === true ? '' : '，' + t('composer.repoHint')),
+            'data-open': menu === 'repo' ? 'true' : 'false',
+            disabled: singleRepo === true,
+            onClick: singleRepo === true ? undefined : () => { setMenu(menu === 'repo' ? null : 'repo') },
+          },
+            E(Icon, { name: 'repo', size: 16 }),
+            E('span', { className: 'board-cs-repo-name' }, E(ComposerMarqueeName, { text: repoName })),
+            singleRepo === true ? null : E('span', { className: 'board-cs-chevron' }, E(Icon, { name: 'chevron', size: 10 }))),
+          branchName !== null ? E(Fragment, null,
+            E('span', { className: 'board-cs-divider', 'aria-hidden': 'true' }),
+            E('button', {
+              type: 'button',
+              className: 'board-cs-segment board-cs-branch',
+              title: branchLabel + ' · ' + t('composer.branchHint'),
+              'aria-label': branchLabel + '，' + t('composer.branchHint'),
+              'data-open': menu === 'branch' ? 'true' : 'false',
+              onClick: () => { if (menu !== 'branch') void openBranchMenu(); else setMenu(null) },
+            },
+              E(Icon, { name: 'branch', size: 16 }),
+              E('span', { className: 'board-cs-branch-name' }, E(ComposerMarqueeName, { text: branchLabel })),
+              behind > 0 ? E('span', { className: 'board-cs-badge board-cs-behind', title: t('composer.behindHint') }, '↓' + String(behind)) : null,
+              ahead > 0 ? E('span', { className: 'board-cs-badge board-cs-ahead', title: t('composer.aheadHint') }, '↑' + String(ahead)) : null,
+              E(Icon, { name: 'chevron', size: 10 }))) : null,
+        ),
         statsNode,
-        behind > 0 ? E('span', { className: 'dig-cs-badge dig-cs-behind', title: t('composer.behindHint') }, '↓' + String(behind)) : null,
-        ahead > 0 ? E('span', { className: 'dig-cs-badge dig-cs-ahead', title: t('composer.aheadHint') }, '↑' + String(ahead)) : null,
-        error !== '' ? E('span', { className: 'dig-cs-error', title: error }, '×') : null,
-        menu === 'repo' ? E('div', { className: 'dig-cs-menu dig-cs-picker', 'data-cordis-panel': '' },
-          /* v0.19.2: one row per checkout — the repository's own name first
-             (origin URL basename, falling back to the directory name), and the
-             single-level directory name as a small sub line only when the two
-             differ (two clones of one repository stay tellable apart). The
-             full path lives in the tooltip, not in the row. v0.27 adds the
-             search field so seven clones need no scrolling to find one. */
+        error !== '' ? E('span', { className: 'board-cs-error', title: error }, '×') : null,
+        menu === 'repo' ? E('div', { className: 'board-cs-menu board-cs-picker', 'data-cordis-panel': '' },
+          /* One row per checkout, labelled by the folder the user actually
+             opened. The full path lives in the row tooltip, never in the chip. */
           E(SearchPicker, {
             key: 'composer-repo',
             mode: 'repo',
             t: t,
             repos: data.repos.map((row) => {
               const dirName = baseNameOf(row.path)
-              const displayName = row.origin !== undefined && row.origin !== '' ? row.origin : dirName
-              return {
-                path: row.path,
-                name: displayName,
-                sub: dirName !== displayName ? dirName : undefined,
-              }
+              return { path: row.path, name: dirName }
             }),
             current: repoRoot,
             onOpenRepo: openManualRepo,
@@ -20922,8 +22985,8 @@ window.__ModuleLoader__.load({
           }))
           : null,
         menu === 'branch' ? (branchLoading === true || branchList === null
-          ? E('div', { className: 'dig-cs-menu', 'data-cordis-panel': '' }, E('div', { className: 'dig-cs-item dig-cs-static' }, '…'))
-          : E('div', { className: 'dig-cs-menu dig-cs-picker', 'data-cordis-panel': '' },
+          ? E('div', { className: 'board-cs-menu', 'data-cordis-panel': '' }, E('div', { className: 'board-cs-item board-cs-static' }, '…'))
+          : E('div', { className: 'board-cs-menu board-cs-picker', 'data-cordis-panel': '' },
             E(SearchPicker, {
               key: 'composer-branch',
               mode: 'branch',
@@ -21110,7 +23173,7 @@ window.__ModuleLoader__.load({
         : {}
       return E('div', Object.assign({
         ref: seatRef,
-        className: 'dig-conversation-seat',
+        className: 'board-conversation-seat',
         style: immersive === true ? { height: '100%' } : (seatHeight === null ? undefined : { height: seatHeight + 'px' }),
       }, immersiveAttrs), E(LocaleLive, { ctx: ctx, scope: scope, t: props.t, visible: true }))
     }, (prev, next) => prev.sessionId === next.sessionId && prev.t === next.t && prev.ctx === next.ctx)
@@ -21148,7 +23211,7 @@ window.__ModuleLoader__.load({
       const title = tab === null || tab === undefined || typeof tab.title !== 'string'
         ? props.t('title')
         : tab.title
-      return E(Fragment, null, E('span', { className: 'dig-tab-title-icon' }, E(Icon, { name: 'commit', size: 16 })), title)
+      return E(Fragment, null, E('span', { className: 'board-tab-title-icon' }, E(Icon, { name: 'commit', size: 16 })), title)
     }
 
     /* The preview tab's chip title: the diff glyph marks what the tab is for,
@@ -21159,7 +23222,7 @@ window.__ModuleLoader__.load({
       const title = tab === null || tab === undefined || typeof tab.title !== 'string'
         ? props.t('preview.title')
         : tab.title
-      return E(Fragment, null, E('span', { className: 'dig-tab-title-icon' }, E(Icon, { name: 'diff', size: 16 })), title)
+      return E(Fragment, null, E('span', { className: 'board-tab-title-icon' }, E(Icon, { name: 'diff', size: 16 })), title)
     }
 
     /* The native preview tab's body (external diff preview): shows exactly one
@@ -21254,19 +23317,19 @@ window.__ModuleLoader__.load({
         if (dock === null) return
         try { dock.openFile({ sessionId: seed.sessionId, cwd: seed.cwd }, absolutePathOf(seed.repoRoot, seed.path)) } catch (error) { void error }
       }
-      return E('div', { className: 'dig-preview-root' },
-        E('div', { className: 'dig-preview-head' },
-          E('span', { className: 'dig-preview-title', title: title }, title === '' ? t('preview.title') : title),
-          seed === null ? null : E('div', { className: 'dig-preview-actions' },
-            E('button', { type: 'button', className: 'dig-preview-btn', 'aria-label': t('diff.copy'), title: t('diff.copy'), onClick: copyPatch },
+      return E('div', { className: 'board-preview-root' },
+        E('div', { className: 'board-preview-head' },
+          E('span', { className: 'board-preview-title', title: title }, title === '' ? t('preview.title') : title),
+          seed === null ? null : E('div', { className: 'board-preview-actions' },
+            E('button', { type: 'button', className: 'board-preview-btn', 'aria-label': t('diff.copy'), title: t('diff.copy'), onClick: copyPatch },
               E(Icon, { name: copied === true ? 'check' : 'copy', size: 13 })),
-            E('button', { type: 'button', className: 'dig-preview-btn', 'aria-label': t('toolbar.refresh'), title: t('toolbar.refresh'), onClick: () => { setRefreshTick((n) => n + 1) } },
+            E('button', { type: 'button', className: 'board-preview-btn', 'aria-label': t('toolbar.refresh'), title: t('toolbar.refresh'), onClick: () => { setRefreshTick((n) => n + 1) } },
               E(Icon, { name: 'refresh', size: 13 })))),
         seed === null
-          ? E('div', { className: 'dig-preview-body' }, E('div', { className: 'dig-empty' }, t('preview.hint')))
+          ? E('div', { className: 'board-preview-body' }, E('div', { className: 'board-empty' }, t('preview.hint')))
           : state.error !== null
-            ? E('div', { className: 'dig-preview-body' }, E('div', { className: 'dig-empty' }, state.error))
-            : E('div', { className: 'dig-preview-body' }, E(RenderBoundary, { message: t('preview.boundary') }, E(LineDiff, {
+            ? E('div', { className: 'board-preview-body' }, E('div', { className: 'board-empty' }, state.error))
+            : E('div', { className: 'board-preview-body' }, E(RenderBoundary, { message: t('preview.boundary') }, E(LineDiff, {
                 patch: state.patch,
                 loading: state.loading,
                 t: t,
@@ -21284,16 +23347,16 @@ window.__ModuleLoader__.load({
        second of rest, it is drawn in the browser's own styling, and over a
        DISABLED rail button it never appears at all. Draw one themed card
        instead, shared by every seat (panel, composer pill, diff preview) and
-       hung off <body> — see the `.dig-tip` note in CSS for why it can't live
+       hung off <body> — see the `.board-tip` note in CSS for why it can't live
        inside the panel. The card mirrors the anchor's own `title`, which is
        removed while the card is up so the native bubble never doubles it. */
-    const TIP_ID = 'dsh-ide-git-tip'
+    const TIP_ID = 'dsh-git-board-tip'
     const TIP_DELAY_MS = 120
     const TIP_GAP = 6
-    /* Only this plugin's own surfaces explain themselves. `.dig-root` is the
-       panel (native and better-sidebar seats alike), `.dig-cs-root` the
-       composer status pill, `.dig-preview-root` the external diff seat. */
-    const TIP_ROOTS = '.dig-root, .dig-cs-root, .dig-preview-root'
+    /* Only this plugin's own surfaces explain themselves. `.board-root` is the
+       panel (native and better-sidebar seats alike), `.board-cs-root` the
+       composer status pill, `.board-preview-root` the external diff seat. */
+    const TIP_ROOTS = '.board-root, .board-cs-root, .board-preview-root'
 
     function installHoverTips() {
       /* The SSR self-check drives apply() with a minimal document stub: it has
@@ -21310,8 +23373,8 @@ window.__ModuleLoader__.load({
       if (stale !== null) stale.remove()
       const card = document.createElement('div')
       card.id = TIP_ID
-      card.className = 'dig-tip'
-      card.setAttribute('data-dsh-ide-git', '')
+      card.className = 'board-tip'
+      card.setAttribute('data-dsh-git-board', '')
       card.setAttribute('role', 'tooltip')
       card.setAttribute('aria-hidden', 'true')
       document.body.appendChild(card)
@@ -21354,9 +23417,9 @@ window.__ModuleLoader__.load({
         /* The vertical action rail is a 24px column on the panel's left edge:
            a card under an icon there would cover the icons below it, so this one
            sits to its right and follows the row. (The horizontal rail uses
-           `.dig-rail-row`, so the `closest` query only matches the vertical
+           `.board-rail-row`, so the `closest` query only matches the vertical
            seat — top rows keep the below-the-button placement.) */
-        if (anchor.closest('.dig-rail') !== null) {
+        if (anchor.closest('.board-rail') !== null) {
           let left = rect.left + rect.width + TIP_GAP
           if (left + width > viewportW - 4) left = rect.left - TIP_GAP - width
           if (left < 4) left = 4
@@ -21463,17 +23526,80 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /* Purge's rewind button and dropdown are the conversation-side entry
+       points. Upgrade those POSTs in-place: restore the matching file
+       checkpoint first, let purge rewind the conversation, and put the files
+       back if purge refuses. A session without a checkpoint keeps purge's
+       original conversation-only behavior. */
+    function installPurgeFileRollbackBridge() {
+      if (typeof window === 'undefined' || typeof window.fetch !== 'function') return () => {}
+      const originalFetch = window.fetch
+      const wrapped = async function (input, init) {
+        let pathname = ''
+        try {
+          const raw = typeof input === 'string' ? input : (input instanceof URL ? input.href : (input !== null && input !== undefined ? input.url : ''))
+          pathname = new URL(raw, window.location.href).pathname
+        } catch (error) { void error }
+        const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase()
+        if (method !== 'POST' || !pathname.endsWith('/dsh-purge/rewind')) return originalFetch.call(window, input, init)
+        let payload = null
+        try { payload = JSON.parse(String((init && init.body) || '{}')) } catch (error) { void error }
+        const sessionId = payload !== null && typeof payload === 'object' && typeof payload.sessionId === 'string' ? payload.sessionId : ''
+        if (sessionId === '') return originalFetch.call(window, input, init)
+        let rollback = null
+        try {
+          rollback = await request('rollbackRestore', { sessionId: sessionId })
+        } catch (error) {
+          if (error !== null && error !== undefined && error.code === 'no-checkpoint') {
+            return originalFetch.call(window, input, init)
+          }
+          const message = error !== null && error !== undefined && typeof error.message === 'string' ? error.message : String(error)
+          return new Response(JSON.stringify({ ok: false, error: '文件回退失败：' + message }), {
+            status: error !== null && error !== undefined && typeof error.status === 'number' ? error.status : 409,
+            headers: { 'content-type': 'application/json; charset=utf-8' },
+          })
+        }
+        let response
+        try {
+          response = await originalFetch.call(window, input, init)
+        } catch (error) {
+          await request('rollbackUndo', { sessionId: sessionId }).catch(() => {})
+          throw error
+        }
+        let data = null
+        try { data = await response.clone().json() } catch (error) { void error }
+        if (!response.ok || data === null || data.ok !== true) {
+          await request('rollbackUndo', { sessionId: sessionId }).catch(() => {})
+          return response
+        }
+        const enriched = Object.assign({}, data, {
+          fileRollback: {
+            restored: rollback !== null && typeof rollback === 'object' ? rollback.restored === true : false,
+            changed: rollback !== null && typeof rollback === 'object' ? rollback.changed || 0 : 0,
+            turn: rollback !== null && typeof rollback === 'object' ? rollback.turn : null,
+          },
+        })
+        return new Response(JSON.stringify(enriched), {
+          status: response.status, statusText: response.statusText,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+        })
+      }
+      window.fetch = wrapped
+      return () => { if (window.fetch === wrapped) window.fetch = originalFetch }
+    }
+
     function apply(ctx) {
       const style = document.createElement('style')
-      style.setAttribute('data-dsh-ide-git', '')
+      style.setAttribute('data-dsh-git-board', '')
       style.textContent = CSS
       document.head.appendChild(style)
-      ctx.effect(() => () => { style.remove() }, 'dsh-ide-git: panel styles')
+      ctx.effect(() => () => { style.remove() }, 'dsh-git-board: panel styles')
 
       /* Icon affordances explain themselves on hover wherever this plugin
          draws one — the panel in any seat, the composer pill, the diff
          preview. One document-level card covers them all. */
-      ctx.effect(() => installHoverTips(), 'dsh-ide-git: icon tooltips')
+      ctx.effect(() => installHoverTips(), 'dsh-git-board: icon tooltips')
+      ctx.effect(() => installPurgeFileRollbackBridge(), 'dsh-git-board: file rollback for purge rewind')
 
       const t = translatorOf(ctx)
 
@@ -21485,7 +23611,7 @@ window.__ModuleLoader__.load({
       if (localeService !== undefined && typeof localeService.register === 'function') {
         ctx.effect(
           () => localeService.register(LOCALE_NS, Object.assign({ zh: ZH, en: EN }, LOCALES)),
-          'dsh-ide-git: locale dictionaries',
+          'dsh-git-board: locale dictionaries',
         )
       }
 
@@ -21562,7 +23688,7 @@ window.__ModuleLoader__.load({
               try { offBody() } catch (error) { void error }
               try { offType() } catch (error) { void error }
             }
-          }, 'dsh-ide-git: native right-sidebar seats')
+          }, 'dsh-git-board: native right-sidebar seats')
         })
       }
 
@@ -21611,7 +23737,7 @@ window.__ModuleLoader__.load({
             hostedByBetterSidebar = false
             hostNatively()
           }
-        }, 'dsh-ide-git: Git tab')
+        }, 'dsh-git-board: Git tab')
       })
 
       /* ctx.inject runs its callback straight away when the service is already
@@ -21658,7 +23784,7 @@ window.__ModuleLoader__.load({
                    priority): better one missed re-registration — the next
                    config change or reload retries — than a sync that throws
                    inside every rail-config notification. */
-                console.warn('[dsh-ide-git] conversation seat registration failed: ' + String(error && error.message ? error.message : error))
+                console.warn('[dsh-git-board] conversation seat registration failed: ' + String(error && error.message ? error.message : error))
               }
             } else if (enabled !== true && offView !== null) {
               try { offView() } catch (error) { void error }
@@ -21674,7 +23800,7 @@ window.__ModuleLoader__.load({
               offView = null
             }
           }
-        }, 'dsh-ide-git: conversation view tab')
+        }, 'dsh-git-board: conversation view tab')
       })
 
       /* ---- door 4: the composer status pill (issue: status in the input bar) ---- */
@@ -21689,13 +23815,13 @@ window.__ModuleLoader__.load({
         if (pillSlots === undefined || pillSlots === null || typeof pillSlots.inject !== 'function') return
         pillCtx.effect(() => {
           const offPill = pillSlots.inject('conversation.input.left', () => pillSlots.register(
-            { name: 'conversation.input.left', id: 'dsh-ide-git:status', order: 20, locale: LOCALE_NS },
+            { name: 'conversation.input.left', id: 'dsh-git-board:status', order: 20, locale: LOCALE_NS },
             (pillProps) => E(ComposerGitStatus, Object.assign({}, pillProps, { t: t, ctx: ctx })),
           ))
           return () => {
             try { offPill() } catch (error) { void error }
           }
-        }, 'dsh-ide-git: composer status pill')
+        }, 'dsh-git-board: composer status pill')
       })
 
       /* ---- session-switch prewarm ---- */
@@ -21745,7 +23871,7 @@ window.__ModuleLoader__.load({
             for (const dispose of armed.values()) { try { dispose() } catch (error) { void error } }
             armed.clear()
           }
-        }, 'dsh-ide-git: session-switch prewarm')
+        }, 'dsh-git-board: session-switch prewarm')
       })
 
       /* ---- panel model picker: the official directories resolver ---- */
@@ -21788,7 +23914,7 @@ window.__ModuleLoader__.load({
             if (typeof unsubscribe === 'function') unsubscribe()
             notifyRailConfig()
           }
-        }, 'dsh-ide-git: row config')
+        }, 'dsh-git-board: row config')
       })
 
       /* The settings card, on the plugin detail page (plugins.bundle.config,
@@ -21807,10 +23933,10 @@ window.__ModuleLoader__.load({
           return () => {
             try { offBundle() } catch (error) { void error }
           }
-        }, 'dsh-ide-git: settings card')
+        }, 'dsh-git-board: settings card')
       })
     }
 
-    return { name: 'dsh-ide-git', inject: [], apply }
+    return { name: 'dsh-git-board', inject: [], apply }
   },
 })

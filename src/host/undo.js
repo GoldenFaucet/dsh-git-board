@@ -1,4 +1,4 @@
-/** dsh-ide-git host: the short-lived undo stack and its one-shot handlers. */
+/** dsh-git-board host: the short-lived undo stack and its one-shot handlers. */
 
 import { createHash } from 'node:crypto'
 
@@ -170,7 +170,7 @@ async function undoApply(payload) {
       await git(root, ['branch', item.name, item.hash])
     }
   } else if (entry.kind === 'stash-drop') {
-    await git(root, ['stash', 'store', '-m', 'dsh-ide-git: restored ' + entry.label, entry.hash])
+    await git(root, ['stash', 'store', '-m', 'dsh-git-board: restored ' + entry.label, entry.hash])
   } else if (entry.kind === 'discard') {
     // Refuse to trample anything typed since the discard: every target must
     // still look exactly the way the discard left it.

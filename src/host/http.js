@@ -1,4 +1,4 @@
-/** dsh-ide-git host: POST /dsh-ide-git/api/<method> and its trust fence. */
+/** dsh-git-board host: POST /dsh-git-board/api/<method> and its trust fence. */
 
 import { PanelError, badRequest, messageOf, WRITE_METHODS, withRepoLock, lockKeyOf } from './core.js'
 
@@ -24,10 +24,12 @@ import { repos, openRepo, version } from './repos.js'
 import { diagnostics } from './git.js'
 
 import { commitMessage, commitModels, commitEfforts } from './commit-message.js'
+import { conflictGet, conflictSave, conflictTake, conflictContinue, conflictAbort } from './conflict.js'
+import { rollbackStatus, rollbackRestore, rollbackUndo } from './rollback.js'
 
 
 
-const ROUTE_PREFIX = '/dsh-ide-git/api'
+const ROUTE_PREFIX = '/dsh-git-board/api'
 
 
 
@@ -88,6 +90,14 @@ const METHODS = {
   stashClear,
   undoList,
   undoApply,
+  conflictGet,
+  conflictSave,
+  conflictTake,
+  conflictContinue,
+  conflictAbort,
+  rollbackStatus,
+  rollbackRestore,
+  rollbackUndo,
 }
 
 /* ============================== http plumbing ============================== */

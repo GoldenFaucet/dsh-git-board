@@ -1,7 +1,7 @@
-/** dsh-ide-git host: row Config (rail switches + commit-message settings). */
+/** dsh-git-board host: row Config (rail switches + commit-message settings). */
 
 /* Row Config = the plugin's only settings surface on dsh >= 0.2.2-rc.1: the host
-   persists these values under the loader row id ('ide-git', see cordis.patch.yml)
+   persists these values under the loader row id ('git-board', see cordis.patch.yml)
    and the browser reads them through ctx.configForms, so the Plugins-panel bundle
    card and the action rail read ONE document. The rail's edit is one switch per
    action (`railRefresh` … `railPush`); a missing field means "default" (the action
@@ -14,7 +14,7 @@ let Schema = null
 try {
   Schema = (await import('@deepseek-ai/schemastery')).default
 } catch (error) {
-  console.warn('[dsh-ide-git] @deepseek-ai/schemastery is not resolvable here; the row Config is passed through unvalidated: '
+  console.warn('[dsh-git-board] @deepseek-ai/schemastery is not resolvable here; the row Config is passed through unvalidated: '
     + (error && error.message ? error.message : String(error)))
 }
 

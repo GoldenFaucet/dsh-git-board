@@ -1,6 +1,6 @@
 /** Overview checks for layout-probe, using an already running isolated DSH.
- * DIG_PROBE_OVERVIEW=1 creates two temporary repositories for read/diff checks.
- * DIG_PROBE_DESTRUCTIVE=1 also tests writes against those repositories.
+ * BOARD_PROBE_OVERVIEW=1 creates two temporary repositories for read/diff checks.
+ * BOARD_PROBE_DESTRUCTIVE=1 also tests writes against those repositories.
  * Fixtures are removed on exit; skipped checks produce a PARTIAL result.
  */
 import assert from 'node:assert/strict'
@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const MARKER = 'dig-overview-probe.json'
-const KIND = 'dsh-ide-git-overview-probe-v1'
+const MARKER = 'board-overview-probe.json'
+const KIND = 'dsh-git-board-overview-probe-v1'
 const FILES = { staged: 'staged.txt', edit: 'folder/edit.txt', peer: 'folder/peer.txt', renamed: 'rename-after.txt', untracked: 'new.txt', binary: 'binary.bin' }
 const norm = (value) => {
   const path = resolve(value).replaceAll('\\', '/')
@@ -21,7 +21,7 @@ const within = (parent, child) => { const rel = relative(parent, child); return 
 const git = (cwd, args) => execFileSync('git', ['-c', 'core.quotepath=false', ...args], { cwd, encoding: 'utf8', windowsHide: true, timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trimEnd()
 
 function createOverviewFixtures() {
-  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'dig-overview-')))
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'board-overview-')))
   const repos = []
   try {
     for (const name of ['probe-a', 'probe-b']) {
@@ -71,13 +71,13 @@ function validateFixture(path) {
 }
 
 export function prepareOverview() {
-  return process.env.DIG_PROBE_OVERVIEW === '1' ? createOverviewFixtures() : null
+  return process.env.BOARD_PROBE_OVERVIEW === '1' ? createOverviewFixtures() : null
 }
 
 export function cleanupOverview(fixtures) {
   if (fixtures === null) return
   const directory = realpathSync(fixtures.directory)
-  assert(within(realpathSync(tmpdir()), directory) && basename(directory).startsWith('dig-overview-'), 'cleanup must remain inside the owned temporary fixture directory')
+  assert(within(realpathSync(tmpdir()), directory) && basename(directory).startsWith('board-overview-'), 'cleanup must remain inside the owned temporary fixture directory')
   for (const repo of fixtures.repos) validateFixture(repo.root)
   rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 })
 }
@@ -92,7 +92,7 @@ export async function installOverviewMonitor(page) {
   let phase = 'setup'
   const byRequest = new WeakMap()
   page.on('request', (request) => {
-    const match = new URL(request.url()).pathname.match(/\/dsh-ide-git\/api\/([^/]+)$/)
+    const match = new URL(request.url()).pathname.match(/\/dsh-git-board\/api\/([^/]+)$/)
     if (!match) return
     let payload = null
     try { payload = request.postDataJSON() } catch { /* Non-JSON is retained as a missing payload. */ }
@@ -109,17 +109,17 @@ export async function installOverviewMonitor(page) {
   })
   await page.addInitScript(() => {
     const original = window.fetch
-    window.__digOverviewFetches = []
+    window.__boardOverviewFetches = []
     window.fetch = function (...args) {
       const input = args[0]
       const init = args[1]
       const address = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-      const match = new URL(address, document.baseURI).pathname.match(/\/dsh-ide-git\/api\/([^/]+)$/)
+      const match = new URL(address, document.baseURI).pathname.match(/\/dsh-git-board\/api\/([^/]+)$/)
       if (match) {
         let payload = null
         try { payload = JSON.parse(init?.body ?? '{}') } catch { /* Preserve unknown payloads as null. */ }
         const stack = new Error().stack ?? ''
-        window.__digOverviewFetches.push({ method: match[1], payload, at: Date.now(), source: /\bfetchOne\b/.test(stack) ? 'overview' : 'other-or-unresolved', stack })
+        window.__boardOverviewFetches.push({ method: match[1], payload, at: Date.now(), source: /\bfetchOne\b/.test(stack) ? 'overview' : 'other-or-unresolved', stack })
       }
       return Reflect.apply(original, this, args)
     }
@@ -128,7 +128,7 @@ export async function installOverviewMonitor(page) {
     records,
     phase(value) { phase = value },
     async flush() { await Promise.allSettled([...pending]) },
-    async fetches() { return page.evaluate(() => window.__digOverviewFetches ?? []) },
+    async fetches() { return page.evaluate(() => window.__boardOverviewFetches ?? []) },
   }
 }
 
@@ -145,9 +145,9 @@ async function eventually(read, message, timeout = 12000) {
 
 export async function runOverview({ page, fixtures, monitor, outDir, log }) {
   const report = { status: 'RUNNING', checks: [], skipped: [], failures: [], repos: fixtures.repos.map((repo) => repo.root), requests: monitor.records }
-  const root = page.locator('.dig-root:visible').first()
-  const card = (repo) => root.locator('.dig-all-card').filter({ has: page.locator('.dig-all-card-name').filter({ hasText: basename(repo.root) }) })
-  const row = (repo, file) => card(repo).locator('.dig-row-file').filter({ has: page.locator('.dig-row-label', { hasText: new RegExp('^' + file.split('/').at(-1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) })
+  const root = page.locator('.board-root:visible').first()
+  const card = (repo) => root.locator('.board-all-card').filter({ has: page.locator('.board-all-card-name').filter({ hasText: basename(repo.root) }) })
+  const row = (repo, file) => card(repo).locator('.board-row-file').filter({ has: page.locator('.board-row-label', { hasText: new RegExp('^' + file.split('/').at(-1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) })
   const check = (ok, message, evidence) => {
     const result = { status: ok ? 'PASS' : 'FAIL', message, ...(evidence === undefined ? {} : { evidence }) }
     report.checks.push(result)
@@ -165,11 +165,11 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
   }
   const waitReady = async (repo) => {
     await card(repo).waitFor({ state: 'visible', timeout: 20000 })
-    await card(repo).locator('.dig-all-card-loading').waitFor({ state: 'hidden', timeout: 20000 })
+    await card(repo).locator('.board-all-card-loading').waitFor({ state: 'hidden', timeout: 20000 })
   }
   const waitChanges = async (repo, action) => {
     const response = page.waitForResponse((res) => {
-      if (!/\/dsh-ide-git\/api\/changes$/.test(new URL(res.url()).pathname)) return false
+      if (!/\/dsh-git-board\/api\/changes$/.test(new URL(res.url()).pathname)) return false
       try { return norm(res.request().postDataJSON().repoRoot) === norm(repo.root) } catch { return false }
     }, { timeout: 20000 })
     await action()
@@ -195,11 +195,11 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
     validateFixture(repo.root)
     const start = monitor.records.length
     const resPromise = page.waitForResponse((res) => {
-      if (!new URL(res.url()).pathname.endsWith('/dsh-ide-git/api/' + method)) return false
+      if (!new URL(res.url()).pathname.endsWith('/dsh-git-board/api/' + method)) return false
       try { return norm(res.request().postDataJSON().repoRoot) === norm(repo.root) } catch { return false }
     }, { timeout: 20000 })
     const reloaded = page.waitForResponse((res) => {
-      if (!new URL(res.url()).pathname.endsWith('/dsh-ide-git/api/changes')) return false
+      if (!new URL(res.url()).pathname.endsWith('/dsh-git-board/api/changes')) return false
       try { return norm(res.request().postDataJSON().repoRoot) === norm(repo.root) } catch { return false }
     }, { timeout: 20000 })
     await action()
@@ -224,17 +224,17 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
       await mode('repo')
       for (const repo of fixtures.repos) {
         validateFixture(repo.root)
-        await root.locator('.dig-select-repo').click()
-        await root.locator('.dig-pick-manual-open').click()
-        await root.locator('.dig-pick-manual-input').fill(repo.root)
-        const response = page.waitForResponse((res) => new URL(res.url()).pathname.endsWith('/dsh-ide-git/api/openRepo'))
-        await root.locator('.dig-pick-manual-form button').first().click()
+        await root.locator('.board-select-repo').click()
+        await root.locator('.board-pick-manual-open').click()
+        await root.locator('.board-pick-manual-input').fill(repo.root)
+        const response = page.waitForResponse((res) => new URL(res.url()).pathname.endsWith('/dsh-git-board/api/openRepo'))
+        await root.locator('.board-pick-manual-form button').first().click()
         const body = await (await response).json()
         assert.equal(body.ok, true, 'UI manual repository entry must resolve a real root')
-        await root.locator('.dig-pick-manual-input').waitFor({ state: 'hidden' })
-        await eventually(async () => norm(await root.locator('.dig-select-repo').locator('..').getAttribute('title')) === norm(repo.root), 'manual repository is selected')
+        await root.locator('.board-pick-manual-input').waitFor({ state: 'hidden' })
+        await eventually(async () => norm(await root.locator('.board-select-repo').locator('..').getAttribute('title')) === norm(repo.root), 'manual repository is selected')
       }
-      assert.equal(norm(await root.locator('.dig-select-repo').locator('..').getAttribute('title')), norm(b.root))
+      assert.equal(norm(await root.locator('.board-select-repo').locator('..').getAttribute('title')), norm(b.root))
       check(true, 'both real dirty repositories added through the manual UI; panel remains bound to probe-b')
     })
     await step('first-overview', async () => {
@@ -244,7 +244,7 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
       for (const repo of fixtures.repos) {
         await waitReady(repo)
         assert.equal(norm(await card(repo).getAttribute('data-repo')), norm(repo.root))
-        assert.equal((await card(repo).locator('.dig-all-card-branch').innerText()).trim(), 'main')
+        assert.equal((await card(repo).locator('.board-all-card-branch').innerText()).trim(), 'main')
         const record = await eventually(() => monitor.records.slice(start).find((item) => item.method === 'changes' && norm(item.payload?.repoRoot ?? '.') === norm(repo.root)), 'first card changes request')
         assertBase(record, repo)
         await monitor.flush()
@@ -256,10 +256,10 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
         for (const group of ['staged', 'unstaged', 'untracked']) assert(data.changes[group].length > 0, group + ' must contain fixture data')
         assert(data.changes.staged.some((item) => item.path === FILES.renamed && item.origPath === 'rename-before.txt'))
         const count = ['staged', 'unstaged', 'untracked', 'conflicted'].reduce((total, group) => total + data.changes[group].length, 0)
-        assert.equal(await card(repo).locator('.dig-all-card-head > .dig-count').innerText(), String(count))
+        assert.equal(await card(repo).locator('.board-all-card-head > .board-count').innerText(), String(count))
       }
       check(true, 'first overview reads changes with matching roots, branches, groups and counts')
-      check(await root.locator('.dig-rail:visible, .dig-rail-right:visible').count() === 0, 'overview hides repository action rails')
+      check(await root.locator('.board-rail:visible, .board-rail-right:visible').count() === 0, 'overview hides repository action rails')
       await root.screenshot({ path: join(outDir, 'overview-initial.png') })
     })
     if (!entered || await card(a).count() === 0 || await card(b).count() === 0) throw new Error('overview fixtures did not mount; dependent scenarios cannot run')
@@ -267,26 +267,26 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
     await step('selection-diff-isolation', async () => {
       for (const repo of fixtures.repos) {
         const other = repo === a ? b : a
-        const before = await card(other).locator('.dig-row-selected').count()
-        const response = page.waitForResponse((res) => new URL(res.url()).pathname.endsWith('/dsh-ide-git/api/diff') && norm(res.request().postDataJSON().repoRoot) === norm(repo.root))
+        const before = await card(other).locator('.board-row-selected').count()
+        const response = page.waitForResponse((res) => new URL(res.url()).pathname.endsWith('/dsh-git-board/api/diff') && norm(res.request().postDataJSON().repoRoot) === norm(repo.root))
         await row(repo, FILES.edit).click()
         const request = (await response).request().postDataJSON()
         assert.equal(norm(request.cwd), norm(repo.root))
         assert.equal(request.path, FILES.edit)
         assert.equal(request.staged, false)
         assert.equal(request.untracked, false)
-        await eventually(async () => await card(repo).locator('.dig-row-selected').count() === 1, 'card owns its selection')
-        assert.equal(await card(other).locator('.dig-row-selected').count(), before)
+        await eventually(async () => await card(repo).locator('.board-row-selected').count() === 1, 'card owns its selection')
+        assert.equal(await card(other).locator('.board-row-selected').count(), before)
       }
-      assert.equal(await card(a).locator('.dig-all-diff-path').getAttribute('title'), FILES.edit)
-      assert.equal(await card(b).locator('.dig-all-diff-path').getAttribute('title'), FILES.edit)
-      await card(a).locator('.dig-all-diff-head button').click()
-      assert.equal(await card(a).locator('.dig-all-diff').count(), 0)
-      assert.equal(await card(b).locator('.dig-all-diff').count(), 1)
-      await card(b).locator('.dig-all-diff-head button').click()
+      assert.equal(await card(a).locator('.board-all-diff-path').getAttribute('title'), FILES.edit)
+      assert.equal(await card(b).locator('.board-all-diff-path').getAttribute('title'), FILES.edit)
+      await card(a).locator('.board-all-diff-head button').click()
+      assert.equal(await card(a).locator('.board-all-diff').count(), 0)
+      assert.equal(await card(b).locator('.board-all-diff').count(), 1)
+      await card(b).locator('.board-all-diff-head button').click()
       check(true, 'selection and diff remain independent between dirty cards')
       for (const [file, staged, untracked] of [[FILES.staged, true, false], [FILES.edit, false, false], [FILES.untracked, false, true], [FILES.renamed, true, false], [FILES.binary, false, false]]) {
-        const response = page.waitForResponse((res) => new URL(res.url()).pathname.endsWith('/dsh-ide-git/api/diff') && norm(res.request().postDataJSON().repoRoot) === norm(a.root))
+        const response = page.waitForResponse((res) => new URL(res.url()).pathname.endsWith('/dsh-git-board/api/diff') && norm(res.request().postDataJSON().repoRoot) === norm(a.root))
         await row(a, file).click()
         const res = await response
         const payload = res.request().postDataJSON()
@@ -297,7 +297,7 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
         const result = await res.json()
         assert.equal(result.ok, true)
         if (file !== FILES.binary) assert(result.data.patch.length > 0, file + ' should have a real diff')
-        await card(a).locator('.dig-all-diff-head button').click()
+        await card(a).locator('.board-all-diff-head button').click()
       }
       check(true, 'staged, unstaged, untracked, rename and binary diffs use the right path and group')
     })
@@ -310,14 +310,14 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
           await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ ok: false, error: { code: 'probe-read-failure', message: 'Injected overview read failure' } }) })
         } else await route.fallback()
       }
-      await page.route('**/dsh-ide-git/api/changes', handler)
+      await page.route('**/dsh-git-board/api/changes', handler)
       try {
-        const before = await card(a).locator('.dig-all-card-head > .dig-count').innerText()
+        const before = await card(a).locator('.board-all-card-head > .board-count').innerText()
         fail = true
         await card(a).locator('[data-card-refresh]').click()
         await card(a).getByRole('alert').waitFor({ state: 'visible' })
         assert.match(await card(a).getByRole('alert').innerText(), /Injected overview read failure/)
-        assert.equal(await card(a).locator('.dig-all-card-head > .dig-count').innerText(), before)
+        assert.equal(await card(a).locator('.board-all-card-head > .board-count').innerText(), before)
         assert(await row(a, FILES.edit).count() > 0)
         await waitChanges(a, () => card(a).getByRole('alert').getByRole('button').click())
         await card(a).getByRole('alert').waitFor({ state: 'hidden' })
@@ -327,13 +327,13 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
         await mode('all')
         await card(a).getByRole('alert').waitFor({ state: 'visible' })
         assert.match(await card(a).getByRole('alert').innerText(), /Injected overview read failure/)
-        assert.equal(await card(a).locator('.dig-row-file').count(), 0)
-        assert.equal(await root.locator('.dig-all-clean').filter({ hasText: basename(a.root) }).count(), 0)
+        assert.equal(await card(a).locator('.board-row-file').count(), 0)
+        assert.equal(await root.locator('.board-all-clean').filter({ hasText: basename(a.root) }).count(), 0)
         await waitChanges(a, () => card(a).getByRole('alert').getByRole('button').click())
         await card(a).getByRole('alert').waitFor({ state: 'hidden' })
         await waitReady(b)
         check(true, 'first read failure shows reason/retry and never becomes a clean row')
-      } finally { await page.unroute('**/dsh-ide-git/api/changes', handler) }
+      } finally { await page.unroute('**/dsh-git-board/api/changes', handler) }
     })
 
     await step('late-responses', async () => {
@@ -351,24 +351,24 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
         await new Promise((release) => { held = release; releases.push(release) })
         await route.fulfill({ response: upstream, json: body })
       }
-      await page.route('**/dsh-ide-git/api/changes', handler)
+      await page.route('**/dsh-git-board/api/changes', handler)
       try {
         await card(a).locator('[data-card-refresh]').click()
         await eventually(() => held, 'old changes response is held')
         await waitChanges(a, () => root.locator('[data-all-refresh]').click())
-        const currentCount = await card(a).locator('.dig-all-card-head > .dig-count').innerText()
-        const delivered = page.waitForResponse((res) => new URL(res.url()).pathname.endsWith('/dsh-ide-git/api/changes') && norm(res.request().postDataJSON().repoRoot) === norm(a.root))
+        const currentCount = await card(a).locator('.board-all-card-head > .board-count').innerText()
+        const delivered = page.waitForResponse((res) => new URL(res.url()).pathname.endsWith('/dsh-git-board/api/changes') && norm(res.request().postDataJSON().repoRoot) === norm(a.root))
         held(); held = null
         await delivered
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-        assert.equal(await card(a).locator('.dig-all-card-head > .dig-count').innerText(), currentCount)
+        assert.equal(await card(a).locator('.board-all-card-head > .board-count').innerText(), currentCount)
         assert.equal(await row(a, stalePath).count(), 0)
         check(true, 'late response from an older refresh generation cannot replace current data')
         holdNext = true
         await card(a).locator('[data-card-refresh]').click()
         await eventually(() => held, 'unmount response is held')
         await mode('repo')
-        const deliveredAfterUnmount = page.waitForResponse((res) => new URL(res.url()).pathname.endsWith('/dsh-ide-git/api/changes') && norm(res.request().postDataJSON().repoRoot) === norm(a.root))
+        const deliveredAfterUnmount = page.waitForResponse((res) => new URL(res.url()).pathname.endsWith('/dsh-git-board/api/changes') && norm(res.request().postDataJSON().repoRoot) === norm(a.root))
         held(); held = null
         await deliveredAfterUnmount
         await mode('all')
@@ -376,10 +376,10 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
         await waitReady(b)
         assert.equal(await row(a, stalePath).count(), 0)
         check(true, 'response delivered after overview unmount does not seed a remounted card')
-      } finally { for (const release of releases) release(); await page.unroute('**/dsh-ide-git/api/changes', handler) }
+      } finally { for (const release of releases) release(); await page.unroute('**/dsh-git-board/api/changes', handler) }
     })
 
-    if (process.env.DIG_PROBE_DESTRUCTIVE !== '1') skip('stage/unstage/commit/commit-push/discard/undo/undoBlocked: set DIG_PROBE_DESTRUCTIVE=1 for marked temporary fixtures')
+    if (process.env.BOARD_PROBE_DESTRUCTIVE !== '1') skip('stage/unstage/commit/commit-push/discard/undo/undoBlocked: set BOARD_PROBE_DESTRUCTIVE=1 for marked temporary fixtures')
     else {
       await step('stage-unstage', async () => {
         const other = readBoundary(b)
@@ -397,7 +397,7 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
         const other = readBoundary(b)
         const previous = git(a.root, ['rev-parse', 'HEAD'])
         const message = 'Overview probe commit'
-        await card(a).locator('.dig-commit-box textarea, .dig-commit-box input:not([type="checkbox"])').fill(message)
+        await card(a).locator('.board-commit-box textarea, .board-commit-box input:not([type="checkbox"])').fill(message)
         await write(a, 'commit', () => card(a).getByRole('button', { name: /^(提交|Commit)$/, exact: true }).click())
         assert.notEqual(git(a.root, ['rev-parse', 'HEAD']), previous)
         assert.equal(git(a.root, ['log', '-1', '--format=%s']), message)
@@ -405,7 +405,7 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
         assert.equal(git(a.root, ['diff', '--cached', '--name-only']), '')
         assert.deepEqual(readBoundary(b), other)
         await write(a, 'stage', () => row(a, FILES.edit).getByTitle(/^(暂存|Stage)$/).click())
-        await card(a).locator('.dig-commit-box textarea, .dig-commit-box input:not([type="checkbox"])').fill('Overview probe local bare push')
+        await card(a).locator('.board-commit-box textarea, .board-commit-box input:not([type="checkbox"])').fill('Overview probe local bare push')
         const result = await write(a, 'commit', () => card(a).getByRole('button', { name: /^(提交并推送|Commit and push)$/, exact: true }).click())
         assert.equal(result.record.payload.push, true)
         assert.equal(result.record.payload.confirm, true)
@@ -415,13 +415,13 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
       })
       const discard = async (repo, file) => {
         await row(repo, file).getByTitle(/^(丢弃更改|Discard changes)$/).click()
-        await card(repo).locator('.dig-dialog').waitFor({ state: 'visible' })
-        assert.equal(await card(repo === a ? b : a).locator('.dig-dialog').count(), 0)
-        return write(repo, 'discard', () => card(repo).locator('.dig-dialog').getByRole('button', { name: /^(确定|OK)$/, exact: true }).click())
+        await card(repo).locator('.board-dialog').waitFor({ state: 'visible' })
+        assert.equal(await card(repo === a ? b : a).locator('.board-dialog').count(), 0)
+        return write(repo, 'discard', () => card(repo).locator('.board-dialog').getByRole('button', { name: /^(确定|OK)$/, exact: true }).click())
       }
       await step('discard-undo', async () => {
         await mode('repo')
-        assert.equal(norm(await root.locator('.dig-select-repo').locator('..').getAttribute('title')), norm(b.root))
+        assert.equal(norm(await root.locator('.board-select-repo').locator('..').getAttribute('title')), norm(b.root))
         await mode('all')
         await waitReady(a)
         await waitReady(b)
@@ -432,9 +432,9 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
         assert.equal(result.record.payload.confirm, true)
         assert(result.body.undo?.id)
         assert.equal(readFileSync(join(a.root, FILES.peer), 'utf8').trimEnd(), git(a.root, ['show', 'HEAD:' + FILES.peer]))
-        const toast = root.locator('.dig-toast').filter({ hasText: FILES.peer }).filter({ has: page.locator('.dig-toast-action') })
+        const toast = root.locator('.board-toast').filter({ hasText: FILES.peer }).filter({ has: page.locator('.board-toast-action') })
         await toast.waitFor({ state: 'visible' })
-        const undone = await write(a, 'undoApply', () => toast.locator('.dig-toast-action').click())
+        const undone = await write(a, 'undoApply', () => toast.locator('.board-toast-action').click())
         assert.equal(undone.record.payload.id, result.body.undo.id)
         assert.deepEqual(readFileSync(join(a.root, FILES.peer)), bytes)
         assert.deepEqual(readBoundary(b), other)
@@ -449,10 +449,10 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
         assert.equal(result.body.undoBlocked, true)
         assert.equal(result.body.undo, undefined)
         assert.equal(existsSync(join(a.root, file)), false)
-        const toast = root.locator('.dig-toast').filter({ hasText: file })
+        const toast = root.locator('.board-toast').filter({ hasText: file })
         await toast.waitFor({ state: 'visible' })
         assert.match(await toast.innerText(), /未保留撤回|too large to keep an undo/i)
-        assert.equal(await toast.locator('.dig-toast-action').count(), 0)
+        assert.equal(await toast.locator('.board-toast-action').count(), 0)
         check(true, 'oversized discard removes the real file and reports snapshot not kept with no undo action')
       })
     }
@@ -461,9 +461,9 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
       const start = monitor.records.length
       await mode('repo')
       await eventually(() => monitor.records.slice(start).some((record) => record.method === 'summary'), 'returning to a repository performs a complete summary read')
-      await root.locator('.dig-body').waitFor({ state: 'visible' })
-      assert.equal(await root.locator('.dig-all').count(), 0)
-      assert.equal(await page.evaluate(() => localStorage.getItem('dsh-ide-git.view.v1')), 'repo')
+      await root.locator('.board-body').waitFor({ state: 'visible' })
+      assert.equal(await root.locator('.board-all').count(), 0)
+      assert.equal(await page.evaluate(() => localStorage.getItem('dsh-git-board.view.v1')), 'repo')
       check(true, 'returning to a repository restores complete reads and persists repo mode')
       // Exercise the card-open path separately from the view toggle.
       await mode('all')
@@ -471,7 +471,7 @@ export async function runOverview({ page, fixtures, monitor, outDir, log }) {
       await waitReady(b)
       await card(a).locator('[data-card-open]').click()
       await eventually(async () => await root.locator('[data-view-mode]').getAttribute('data-view-mode') === 'repo', 'open card switches to repository')
-      assert.equal(norm(await root.locator('.dig-select-repo').locator('..').getAttribute('title')), norm(a.root))
+      assert.equal(norm(await root.locator('.board-select-repo').locator('..').getAttribute('title')), norm(a.root))
       check(true, 'opening a card returns to the single-repository view bound to that card')
     })
   } catch (error) { check(false, 'overview setup or dependent scenarios', String(error.stack ?? error)) }

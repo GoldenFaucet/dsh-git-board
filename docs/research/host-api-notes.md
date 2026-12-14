@@ -1,7 +1,7 @@
 # 宿主客户端 API 研究简报(2026-10-07)
 
 面向「Git 面板 → 当前会话输入框插入引用」「文件图标 / diff 渲染复用」「`dsh.client.inject` 机制」三个问题的只读源码研究。
-证据最初来自 DSH 源码 checkout(`/e/project/deepseek-harness`,`git describe` = `dsh-v0.2.1-alpha.1-12-gb0f100fa44`);2026-11-28 在 `dsh-v0.2.3-alpha.3` 上复核了 `ui-primitives` / `dsh.client.inject` 两部分并更新了对应结论,其余通道沿用原始证据。
+证据最初来自一个 DSH 源码 checkout（`git describe` = `dsh-v0.2.1-alpha.1-12-gb0f100fa44`）；2026-11-28 在 `dsh-v0.2.3-alpha.3` 上复核了 `ui-primitives` / `dsh.client.inject` 两部分并更新了对应结论，其余通道沿用原始证据。本文是上游时期的历史研究记录，最新接口以所用 DSH 版本源码为准。
 
 ---
 

@@ -1,6 +1,6 @@
 /**
 
- * dsh-ide-git host: the argv-only git process and the parsers shared by every
+ * dsh-git-board host: the argv-only git process and the parsers shared by every
 
  * method. Callers never pass a shell string; all input is validated in ./core.js.
 
@@ -70,7 +70,7 @@ const FIELD_SEP = '\u001f'
 /* ============================== argv git ============================== */
 
 function gitBinary() {
-  const override = process.env.DSH_IDE_GIT_BIN
+  const override = process.env.DSH_GIT_BOARD_BIN
   return override !== undefined && override.trim() !== '' ? override.trim() : 'git'
 }
 
@@ -102,7 +102,11 @@ function runGit(cwd, args, options = {}) {
   return new Promise((resolve, reject) => {
     let child
     try {
-      child = spawn(gitBinary(), args, { cwd, windowsHide: true, env: gitEnv() })
+      child = spawn(gitBinary(), args, {
+        cwd,
+        windowsHide: true,
+        env: { ...gitEnv(), ...(options.env === undefined ? {} : options.env) },
+      })
     } catch (error) {
       reject(new PanelError('git-missing', 'cannot start git: ' + messageOf(error), 500))
       return
@@ -153,6 +157,7 @@ function runGit(cwd, args, options = {}) {
         code: code === null ? -1 : code,
         signal: signal === null ? undefined : signal,
         stdout: Buffer.concat(out).toString('utf8'),
+        stdoutBuffer: Buffer.concat(out),
         stderr: Buffer.concat(err).toString('utf8'),
         truncated: outBytes > MAX_OUTPUT_BYTES,
       })

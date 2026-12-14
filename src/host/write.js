@@ -1,4 +1,4 @@
-/** dsh-ide-git host: mutating methods. Every destructive one checks confirm. */
+/** dsh-git-board host: mutating methods. Every destructive one checks confirm. */
 
 import { appendFileSync, existsSync, readFileSync, rmSync, statSync } from 'node:fs'
 

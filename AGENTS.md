@@ -1,133 +1,37 @@
-# AGENTS.md
+# 维护说明：dsh-git-board
 
-面向后续在本仓库继续开发的 Agent / 贡献者。读完再动手。
+本仓库是 DeepSeek Harness 的可视化 Git 面板，项目名、可见标题、包名、插件与路由标识统一为 **`dsh-git-board`**。内部 CSS、DOM 数据属性与探针环境变量使用 `board-` / `BOARD_` 前缀。新增代码、测试和文档不要重新引入旧项目名或其派生标识。
 
-## 项目一句话
+项目基于 MIT 许可的 [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git) 0.42.0，基线提交 `e74d7f7`。保留 `LICENSE` 与 `THIRD_PARTY_NOTICES.md` 中的上游版权和许可声明；不要把本分支新增能力说成上游已有功能，也不要把上游历史说成本项目原创。
 
-「dsh-ide-git」:DSH 插件(dsh-better-sidebar 消费插件),把 IDE(JetBrains)风格的 Git 工具窗口做成侧边栏原生 Tab——分支树 + 提交图谱 + 变更/提交 + 提交详情;右侧栏(窄高)与底部工作台(宽扁)同一注册、两种布局。
+## 仓库结构
 
-## 环境与工具
+- `package.json`：`dsh.bundle.patch` 指向 `cordis.patch.yml`，`dsh.client` 声明浏览器注入；版本与 `dsh.plugin.json` 一致。
+- `src/index.js`：宿主出入口，注册 `/dsh-git-board/api`、可选 LLM 服务与回退监听。
+- `src/host/`：argv 方式的 Git 封装、读写、撤销、仓库扫描、AI 提交信息、HTTP 信任围栏、`conflict.js` 冲突与 `rollback.js` 检查点。
+- `src/client.js`：单文件浏览器半，`window.__ModuleLoader__.load` 包装，无构建步骤。通过依赖注入注册到 `dsh-better-sidebar`、DSH 原生右侧栏和会话视图页签。
+- `locale/`、`icon.svg`、`dsh.plugin.json`：插件目录元数据。运行时多语言字典在 `src/client.js` 中。
+- `docs/`：`ARCHITECTURE.md` 架构、`ROLLBACK.md` 回退说明、`research/` 上游时期的研究笔记（历史参考，不代表当前所有 API）。
+- `tests/`：文件契约、HTTP API、图谱、仓库、日期、冲突与回退测试。
+- `scripts/`：可选的维护者探针与演示仓库生成器；不随 npm 包发布。
 
-- GitHub 操作一律用 gh(已认证 KannaKuron)。**npm 发布通道(v0.4.2 起)**:.github/workflows/npm-publish.yml(OIDC:node 24 + id-token: write,零令牌),Trusted Publisher 已登记(repo=KannaKuron/dsh-ide-git,file=npm-publish.yml,permissions=publish);日常发版 = 更新 CHANGELOG → npm version patch/minor → push --tags → gh release create,Release published 自动发 npm;发完 curl -X PUT https://registry.npmmirror.com/dsh-ide-git/sync 同步镜像。v0.4.1 为手动 bootstrap 首版(令牌建包,无 Release)。
-- CI(`.github/workflows/ci.yml`)只跑 `npm test`(smoke + api + graph 三层),不发布任何东西;npm 发布走 npm-publish.yml(Release 触发,见上一条)。
-- 本机联调:把包名加进 profile 的 `dsh.profile.bundles`(依赖指向仓库里的 tarball)→ 客户端半改动硬刷新页面即可,宿主半改动需要重启 `dsh web`(见不变量 11)——**重启由用户自己做**,规则见下一条。
-  - **先核对安装形态,再决定怎么迭代**:2026-09-26 记录的是「`dsh plugin add file:<仓库目录>` 装出来的是硬链接」,但**同日独立复核实测为副本**(`node_modules/<pkg>/src/client.js` 链接数 1,且改了仓库之后实例里仍是旧代码、页面刷新不生效)——同一个 `dsh` 版本下两种形态都出现过,可能是 `dsh plugin add` 与 pnpm 的 copy 策略差异。**动手前先 `ls -l` 看链接数、`shasum` 比对内容**:链接数 1 = 副本,迭代时要把改动同步进实例(重装/`cp`)并重启;链接数 2 = 硬链接,改仓库即可。想往 `node_modules` 里放一份「改动前」的代码做对比基线时,`git show HEAD:src/client.js > node_modules/<pkg>/src/client.js` 这种就地写入会把**仓库里的实现一起打回 HEAD**(`>` 截断的是同一个 inode,那次丢了约 460 行未提交改动)。正确姿势:先 `rm -f <那个文件>` 断链,再 `cp`/重定向写;验证完再 `rm` + `cp` 换回来。反过来这也是个便利:改仓库 `src/client.js` 后页面刷新即生效,不必重新 `plugin add`。
-- **绝不替用户重启他的实例**(2026-09-14 用户明确要求)。`dsh web`(默认 3080)是用户自己的工作环境:重启会打断他正在进行的回合,而且「什么时候重启」必须由他掌握。
-  - 要真机验证 → **自己起隔离实例**:独立 `DSH_HOME`(如 `/Users/kanna/sandbox/dsh-shot-home`)+ 独立端口(3099),验证完**自己杀掉**;3080 上的进程一律不碰。
-  - 宿主半改动**只提示**用户(「宿主半改了,需要你重启 `dsh web` 后生效」),不代劳重启。
-  - 万不得已动了用户的实例(动手前必须先告知):**收尾时把它杀掉**并说明当前状态,由用户自己重新敲命令启动——绝不留下一个「我们拉起来的」进程冒充他的环境。
-  - **收尾清场**:本次启动的任何 `dsh web`(隔离实例、脚本拉起的进程)一个都不留,不留占用端口的孤儿进程(`lsof -tiTCP:<port> -sTCP:LISTEN` 自查)。
-- **真机验证用发布版 CLI,别用本机 dev checkout**:2026-10-29(issue #20)实测本机 checkout 的 0.2.2-alpha.2 缺 `packages/client/ui-trajectory/lib/typert.host.js`(typert loader `ERR_MODULE_NOT_FOUND`),导致 gateway 定义不可用、工作区/会话 RPC 全废——页面卡在「正在加载工作区…」,探针会全 FAIL 且与插件无关。此时从 npmmirror 装一个发布版(`npm install @deepseek-ai/dsh@<latest> --registry https://registry.npmmirror.com` 到 /tmp 独立目录,后台跑),用它的 `node_modules/.bin/dsh` 起隔离实例(同一 `DSH_HOME` 可复用,gate 状态已持久化);重启后 token 会变,从启动日志重新取。
-- **两道自检,覆盖面不同**:`scripts/ssr-check.mjs` 渲染的是「还没解析出仓库」的初始态——它**显式不覆盖** rail / 分支树 / 历史 / 变更这些要有数据才出现的 chrome;`scripts/layout-probe.mjs` 才是带真数据的真机渲染(它会捕获 pageerror,面板一崩就以非零码退出)。2026-09-14 的教训:`BranchRow` 里写了 `t('branches.pickHint')` 却没有 `const t = props.t`——空态根本不渲染分支行,所以 ssr-check 全绿,而真机上整个面板被 better-sidebar 的错误边界吞掉、`.dig-root` 压根不出现。**改到「有数据才出现」的代码,必须跑 layout-probe**。
-  - **探针打开面板的选择器随底座版本变**:`dsh-better-sidebar` 0.21 把侧栏卡片渲染成带 `data-sidebar-right-guide-entry="<tab id>"` 的 guide-entry 按钮,**不再渲染 title/description 文案**(旧探针里那个 `span` 文案选择器因此一个都点不到,表现为 `the Git card is not on the sidebar start page`)。现在的写法是先用 `[data-sidebar-right-guide-entry="dsh-ide-git:panel"]`,取不到再回退到旧的描述文案探测;`scripts/panes-probe.mjs` / `scripts/dock-probe.mjs` 沿用同一套。
+## 必须保持的约定
 
-## 截图与演示仓库
+1. 客户端保持单文件，只 require 宿主基线模块；不引入构建产物、打包器或新的运行时依赖。新增文案沿用既有前缀命名并同步 ZH、EN 及文件内所有语言字典，键集必须一致（其余语言可回退英文）。中文和英文运行标题均为 `dsh-git-board`，`locale/zh.json` 与 `locale/en.json` 的 meta.title 必须与客户端字典一致。
+2. 宿主代码只 import `node:` 或自身相对模块；Git 永远通过 `runGit(cwd, argvArray)`，不使用 shell 字符串。
+3. 会改仓库的方法必须加入 `src/host/core.js` 的 `WRITE_METHODS`；只读方法不要加。
+4. 冲突写入只对当前未合并路径生效；文本手动保存仅限 UTF-8 且不超过 1 MiB，其他冲突走整份采用。实现见 `src/host/conflict.js`。
+5. 浮层用面板内 `position:absolute`，不引入 `position:fixed` 菜单；主题消费现有 `--dsw-alias-*`、`--dsw-radius-*` 变量，完整圆胶囊配对 `corner-shape:round`。不加入遥测或凭据存储。
+6. 不自动提交、推送、打标签或发布 npm；这些动作只在维护者明确要求时执行。修改后运行 `npm test`；宿主半改动需重启 DSH 宿主才能生效。
+7. `package.json` 与 `dsh.plugin.json` 版本保持一致；用户可见变更写入 `CHANGELOG.md` 顶部，最新版本标题格式为 `## vX.Y.Z — YYYY-MM-DD`（测试会检查当前包版本）。
+8. 输入框 Git 状态宽度响应基于实际行宽（wide ≥ 840，medium ≥ 700，其余 narrow）。medium 显示仓库名；narrow 收起名称但保留仓库图标、分支与改动计数，权限等级始终保留。行识别要兼容先锁定 `nowrap` 的紧凑工具条（最近的右侧操作 flex 祖先或 `data-dct-row`）。回退桥只拦截 purge 的 `POST /dsh-purge/rewind`，无检查点或未安装 purge 时保持原行为。
+9. 面板按自身容器选择 `columns` / `stack` / `compact`，不要按窗口或宿主座位硬编码。变更列表的虚拟滚动高度固定在 `ITEM_HEIGHTS`（group 21 / folder 16 / row 24），历史行高 26px；样式调整不得改变这些高度。窄栏默认分栏为 stack 20% / 36%，compact 22% / 36%，样式与 `PANE_DEFAULTS` 必须同步；一次性布局迁移只清理旧的 stack/compact 存储。0.4.0 的完整改名不读取旧命名空间，不要添加隐式回退。
+10. 总览卡片必须共用一张自动换行的网格，基准 440px、最大 500px；脏仓库与干净仓库都是同宽卡片，任何尾部单卡不得拉满整行。
+11. 发布与对外文档不得包含维护者本机绝对路径、真实 Token、私人会话或仓库截图。探针的 DSH checkout 用 `DSH_CHECKOUT` 环境变量提供，不写死个人路径。
 
-- `scripts/demo-repo.mjs [dir]` 生成演示仓库(纯虚构),`scripts/screenshots.mjs <web-url> [out]` 拍 README 效果图。两者都要能重跑:演示仓库脚本是幂等的(先删后建),截图脚本假定实例已就绪。
-- **截图环境必须是干净的**:独立 `DSH_HOME`(例:`/Users/kanna/sandbox/dsh-shot-home`)、只装 `dsh-better-sidebar` 与本插件、绑定演示仓库、`ui-theme.preference: dark`。不要在真实 profile 里拍——壁纸插件、真实工作区与其它面板都会入镜。
-- **只截元素,不截窗口**:每张图都是 `.dig-root`(或其中的对话框)的元素截图,所以会话内容、文件路径与 DSH 外壳天然不会出现。
-- 主题与引导标记都写在 `DSH_HOME/settings.yaml`;**覆盖该文件会把 `ui-onboarding.welcomeNoticeVersion` 一起抹掉**,下次打开页面又会弹内测声明,挡住后续点击(截图脚本会先尝试点掉它)。
-- 面板要出现在底部工作台:会话头右侧的「展开底部面板」→ 面板 Tab 条 `+` → 卡片里的 **Git**;出现在原生右侧栏:点会话头右侧的「打开右侧边栏」→ 侧栏「开始」页里直接点 **Git** 卡片(那时没有 `+` 菜单可用)。这两个入口只在**会话真正开始之后**才存在(发一条消息即可,模型没有 key 也没关系)。
+## 发版前检查
 
-## 适配分支纪律(2026-10-30 起)
-
-- 每轮适配 dsh 新版本,都从最新 `main` 开分支 `alpha适配`;本轮所有适配改动只提交到该分支,不直接推 `main`。
-- 在该分支跑完 `npm test` 与隔离实例真机验证,确认没问题后再合并回 `main`、再发版本。
-- 下一轮适配重新从 `main` 开同名 `alpha适配` 分支,不复用上一轮的分支;已合并的旧分支可删。
-- 本纪律与各仓库的「变更记录纪律」并列:CHANGELOG 记录改了什么,分支记录这一轮改动的边界。
-
-## 双代基线与兼容探测纪律(2026-12-13 起)
-
-- 运行时服务 `engines.dsh` 声明的下限(当前 `>=0.2.2-rc.1`),同一份代码同时覆盖两条宿主代:0.2.2 代(以 `0.2.2-rc.5` 验证)与 0.3.0 代(以 `0.3.0-rc.1` 验证)。两代差异一律**运行时探测**(服务 / 包 / 方法形状,`typeof` 与 `ctx.get`),不按版本号分支。
-- 本轮复核结论:本插件使用的 `sidebarRight` / `conversation.view` / `plugins.bundle.config` / `modelDirectories` / 文件地址语法在两代一致,`src/` 零改动;差异只落在探针的 onboarding 与工作区选择交互。
-- **每次 dsh 大版本或破坏性 rc 适配仍要重做一次全仓审计**:删除两代都不再需要的旧设置面、旧版本能力探测、按旧宿主物化的资产与夹具;双代兼容分支与双代夹具是当前契约,不得当成“历史探测”清掉。
-- 例外必须保留:用户数据迁移(旧 localStorage / 旧物化目录 / 旧 profile 字段)、跨插件主动兼容(如 dsh-ops / FastCtx / ptc / better-sidebar 联动)、可选官方能力缺失时的防御性 fallback。审计时逐条写明保留理由。
-
-## 变更记录纪律
-
-- **所有版本发布、修复、事故复盘、复现/验证记录一律写进 `CHANGELOG.md`**,不追加进本文件;本文件只保留仍然有效的规则、不变量与当前事实。
-- 条目格式:倒序;`## vX.Y.Z — YYYY-MM-DD` + 类型(feat / fix / docs / chore)+ 要点 bullet + 相关链接。
-- 发版时:`npm version` 会经 `scripts.version` 同步 `dsh.plugin.json` 的 version(`package.json` 与 `dsh.plugin.json` 版本必须一致,冒烟测试强制)。
-
-## 目录地图
-
-| 路径 | 作用 |
-|---|---|
-| src/index.js | **宿主半入口**:只导出 `name` / `inject` / `Config` / 缓存与 `apply(ctx)`，把路由与 AI commit 服务接起来 |
-| src/host/ | **宿主半实现**:`config` 行配置、`core` 错误/校验/写队列、`git` argv spawn 与解析、`undo` 撤回栈、`read` 读方法、`write` 写方法、`repos` 仓库扫描、`commit-message` AI 提交信息、`http` 方法表与信任围栏 |
-| src/client.js | **客户端半(全部 UI)**:`window.__ModuleLoader__.load` 包装;注册 better-sidebar Tab;Panel 组件含分支树 / 图谱 / 变更 / 详情 / 历史筛选 / 可配置动作条 / 右键菜单 / 弹窗 / 撤回浮窗 / 样式 |
-| cordis.patch.yml | dsh plugin add 官方安装通道的挂载声明(insert 一行 `ide-git`) |
-| dsh.plugin.json | 插件注册表清单(id `dsh-external/dsh-ide-git`) |
-| tests/smoke.mjs | 文件级冒烟测试(无 Cordis runtime、无浏览器):清单一致性 / 客户端包装 / 基线 require 白名单 / 破坏性守卫 / 写队列与撤回 / 方法表一致性 |
-| tests/api.test.mjs | 集成测试:临时真实仓库 + 伪造 cordis ctx 与 HTTP req/res,直驱宿主路由(解析 / 变更 / 全部守卫) |
-| docs/screenshots/ | README 效果图(6 张,由 scripts/screenshots.mjs 生成) |
-| scripts/demo-repo.mjs | 生成用于截图的虚构演示仓库(幂等) |
-| scripts/screenshots.mjs | Playwright 驱动的截图流程(只截插件面板元素) |
-| scripts/ssr-check.mjs | 客户端半的 SSR 自检(真渲染一次 Tab 组件) |
-| scripts/conversation-probe.mjs | 主对话区 Git 标签页的回归探针(10 项断言:注册/挂载/真数据/开关翻转/`/remote` 回退/零 pageerror);要求隔离实例 + `DIG_PROBE_WORKSPACE` 指名的工作区(默认「演示仓库」) |
-
-## 核心不变量(改代码前必读)
-
-1. **无构建、单文件客户端**。`src/client.js` 必须保持 `window.__ModuleLoader__.load({ id, factory })` 包装;只能 require DSH 客户端基线模块(当前仅 `react`),冒烟测试用白名单强制执行。禁止 `import`、禁止新增第二个 client entry。
-2. **宿主半只 import `node:` 内置模块与自身相对模块**(`./host/*.js`);禁止任何第三方静态 import。唯一例外是懒加载、失败可降级的 `@deepseek-ai/schemastery`(行 Config)。冒烟测试强制。
-3. **git 调用永远是 argv 数组**:`spawn(gitBinary(), args, { cwd })`,禁止 `exec` / `shell: true` / 字符串拼接命令;用户输入先过 `requireAbsolute` / `requireRef`(不以 `-` 开头、无空白与控制字符)/ `requireRelativePath`(不越出仓库)。新增方法必须走同一套校验。
-4. **破坏性操作必须 `confirm: true`**:push、`reset --hard`、`branch -D`、丢弃未跟踪文件(`clean`)、`stash drop`。UI 侧对应动作一律先弹 ConfirmDialog。**唯一例外是「提交并推送」按钮**(v0.3.7):按钮文案已经把「会推送」写在脸上,点击即视为确认,不再二次弹框——它仍然把 `confirm: true` 传给宿主,所以守卫没有被绕过。冒烟测试校验这些守卫字符串存在。
-5. **两条信任围栏**:宿主路由只服务 loopback Host 或 `Sec-Fetch-Site: same-origin/same-site` 的请求;任何新路由都必须先过 `isTrusted(req)`,再检查 method 为 POST。
-6. **注册是两条通道,互斥,自动选**(v0.4.0 起)。客户端半按宿主决定挂哪儿,返回值的 `inject` 是 `[]`——底座是**可选** peer,不是硬依赖:
-   - **有 dsh-better-sidebar** → `ctx.inject(['betterSidebar'], (tabCtx) => tabCtx.effect(() => betterSidebar.registerTab({ … })))`。注册必须包在 `effect` 里(否则 HMR/禁用后残留注册,再次激活抛 already registered);`id` 用 `dsh-ide-git:panel`(单例 `single: true`);标题/描述用函数形式以跟随语言切换。
-   - **没有它** → DSH **原生右侧栏**座位:`ctx.sidebarRightTabs.register({ id: 'dsh-ide-git', kind: 'ide-git', title, guide: [胶囊] })` 加上 keyed slot `sidebar.right.pane.tab`(键同 id)。`guide` **至少要有一项**——原生右侧栏里 guide 胶囊是打开一个 page 类型的唯一入口,没有它 tab 注册了也进不去。
-   - 两条通道**永不并存**:原生注册留着 disposer,晚到的 better-sidebar 会先撤掉它再接管(`hostedByBetterSidebar`)。
-   - 原生座位不给 cwd:`NativePanel` 从 `useWorkspaces(state => state.items)` 里找 **sessionIds 含当前会话**的 workspace,取它的 `path`——与底座通道的 `scope.cwd` 同源。
-   - **第三座位(独立于上两条,v0.13.0 起,issue #8):主对话区 `conversation.view` 槽**(ui-conversation 的 tab 环,「对话/轨迹」那一排;契约与 dsh-context 相同)。默认注册、由 row Config 字段 `conversationTab`(default true)经 `subscribeRailConfig` **实时**注册/注销;`ConversationPanel` 的 cwd 取 `ctx.get('sessions')` 的 `session.byId[sessionId].cwd`(带 subscribe 跟随)。`dsh.client.inject` 里声明了 `@deepseek-ai/dsh-client-ui-conversation`。该 view 故意不声明 `accepts`：alpha.3 的 focus 只有 `tool-call` / `request`，而 Git 面板不渲染时间线，声明了只会把用户拽到一个看不到所点内容的 Git 标签。回回归:`scripts/conversation-probe.mjs`(含开关翻转与 `/remote` 回退,10 项断言)。
-7. **布局用测量而不是猜测,而且宽度说了算**。`TabComponentProps` 不携带「我在右栏还是底部面板」的信息,所以只看容器尺寸:`compact`(**宽度 < 400** → 单行头部 + 变更/历史分段,即窄栏 chrome);否则 `width >= 600 且 width >= height * 1.15` → `columns`(三栏);其余 → `stack`(纵向)。**高度没有否决权**:它只参与 `columns` / `stack` 的区分,**绝不能单独触发 `compact`**——v0.1.3 用 `height < 330` 判紧凑,把 1500x300 的底部工作台判成了单栏;v0.3.5 仍留着 `height < 200`,于是 1320x180 的底部面板一拉矮就整块翻成右栏样式(用户报告,v0.3.6 修掉)。回归验证用 `scripts/layout-probe.mjs`(驱动干净实例把面板从 480 拉到 90px,逐档记录实际 chrome 并截图)。不要引入「按面板类型」的分支,也不要硬编码高度。
-8. **服务只在 client 半**。宿主半既没有 `ctx.betterSidebar` 也没有 `sidebarRightTabs`;宿主侧要读侧栏状态只能走它自己的 `/sidebar/*` 路由。宿主半不依赖任何插件;客户端半用 `ctx.get()` **探测**两个宿主服务,一个都没有时只挂样式、什么都不注册,绝不抛错。
-9. **版本两处一致**:`package.json` 与 `dsh.plugin.json` 的 version 必须相同(冒烟测试强制);`files[]` 里列出的每个文件都必须真实存在。
-
-10. **客户端半的 `t` 必须是函数,词典按语言分条**(v0.5.0 起)。中文与英文是文件内的 `ZH` / `EN`,其余语言在 `LOCALES` 表里一门一条、每条前有一行 `/* locale: <tag> */` 标记,查找走表驱动的 `dictionaryFor()`(精确 tag → 主语言子标签 → 英文,`zh-Hant-*` 归港式繁体)。文案入口必须是 `const t = (key) => …` 查表函数——2026-09-14 真机首屏崩(`dsh-better-sidebar: t is not a function`)就是把它写成了词典本身,better-sidebar 的错误边界会整页降级。**加文案键时:ZH / EN 一起加,再给 `LOCALES` 里每一门语言都加**——冒烟测试逐门比对键集,缺一个就红(缺键不报错,只静默回退英文,面板会变成半翻译状态)。加一门语言 = 在 `LOCALES` 追加一个带标记的条目再跑测试,不改任何逻辑。词典同时经 `ctx.locale.register(LOCALE_NS, …)` 发布给 DSH。
-11. **挂载只走 `dsh.profile.bundles`**。包自带 `dsh.bundle.patch`(`cordis.patch.yml`),DSH 组合顺序是「各 bundle 层 → profile 自己的 patch 层」;再在 profile 的 `cordis.patch.yml` 手写一条 insert 就会得到两行同 id,插件更新流程会以 `duplicate loader entry id` 失败并回滚。本机联调改 profile 时:把包名加进 `dsh.profile.bundles`(并让依赖指向本地 tarball),**不要**手写 insert 行;可用 `app-boot` 的 `loadProfile` + `composeEntries` 离线校验组合里恰好一行。
-
-12. **hooks 依赖数组在渲染期求值**。useCallback / useMemo / useEffect 的依赖数组当帧就会求值,引用「后面才声明的 const」直接 TDZ 报错(v0.1.6 就因此崩过一次:branchMenu 的依赖里写了定义在 rail 段的 toggleFavoriteBranch)。规则:被 hooks 依赖引用的函数与值必须先声明;派生值同理。SSR 自检(react-dom/server 真渲染一次 Tab 组件)能抓出这类错误,改完客户端半务必跑一遍。
-
-13. **面板内的浮层一律用「面板内定位」**。`dsh-better-sidebar` 的底部工作台声明了 `contain: layout style`,布局包含使它成为 `position: fixed` 后代的**包含块**——用视口坐标 + `position: fixed` 的浮层会被摆到面板之外(屏幕外),真机上表现为「右键点了没反应」。规则:菜单 / 遮罩 / 对话框都是 `.dig-root`(`position: relative`)内的 `position: absolute`;锚点先减去 `hostRef` 的 `getBoundingClientRect()`(见 `openMenuAt`),再按面板盒子夹取;浮层自带 `max-height` + 内部滚动,放不下时向上翻而不是溢出。
-14. **动作条是用户可配置的,`RAIL_SPECS` 是唯一权威**。增删动作只改 `RAIL_SPECS` 和宿主 `RAIL_CONFIG_IDS`;持久化是插件行 Config 的每个动作布尔 + `railOrder` 逗号串。读路径过 `railOrderOf()`(丢弃未知/重复 id、按 `RAIL_IDS` 补齐),写路径过 `railOrderText()`(代码顺序写成空串),所以新增动作不会被旧文档隐藏。旧 `localStorage` 只在 `migrateRailConfig()` 里读一次,写路径禁止回退到它。设置按钮由 rail 自己追加、不参与配置;齿轮始终打开面板内编辑器(它同时有拖动/上下移和显隐),插件页卡只做显隐;容量按 rail **自身**尺寸算(竖排看高度、横排看宽度),放不下才出现 `⋯ 更多`,而「更多」必须列出全部动作。
-
-15. **删除 / 覆盖类方法必须留下撤回句柄**。删除记对象 id(`pushUndo()`),覆盖工作区内容记**文件字节快照**(`snapshotForUndo()` 在动手前读、`snapshotState()` 记下操作后的样子),响应里统一返回 `undo: { id, kind, label }`;撤回逻辑集中在 `undoApply` 里按 `kind` 分支,不要另开方法。**快照不成立时不许假装能撤回**:符号链接 / 特殊文件 / 超过 `UNDO_MAX_FILES`(400)或 `UNDO_MAX_SNAPSHOT_BYTES`(4 MB)时返回 `undoBlocked: true` 而**不返回** `undo`,客户端如实提示「未保留撤回」。写回前必须逐个比对目标是否仍是操作后的样子(内容 sha1),有一个不一致就返回 `undo-conflict` 并且**一个文件都不写**。撤回是**一次性**的:成功后必须把数组写回(`undoStacks.set(root, list)`)——`undoEntriesOf()` 返回的是 `filter` 出来的新数组,v0.3.0 就因此漏过写回,导致同一个句柄重放时走到 `undo-conflict` 而不是 `undo-gone`。句柄有 TTL 与条数上限。
-16. **会改仓库的方法必须登记进 `WRITE_METHODS`**。路由按这个 Set 把写请求放进 per-repo 队列(`withRepoLock`),漏登记就等于重新打开并发写窗口;只读方法不要加进去,否则白白排队。
-
-
-17. **提交列表的日期格式是行 Config 的 `dateFormat`**(默认 `relative`,可写 `absolute`)。格式化只走 `commitDateText()`:同年 `MM-DD HH:mm`、跨年 `YYYY/MM/DD HH:mm`;非法时间戳返回空串且不生成 tooltip,绝对/相对的另一形态放在 `title`。设置卡在独立的「历史列表」节写入,新增文案时 21 门词典的 `settings.history.title` 与 `settings.date.*` 必须同步。
-
-18. **「在右侧栏打开」只属于内嵌 diff,且是第二视图而不是替换**(issue #28)。按钮在外层 `dig-diff-head` 的路径右侧、关闭左侧,不进 `LineDiff` 的 split/wrap 工具条;右侧栏自己的 diff tab 不显示它(避免递归)。多文件补丁的路径以 `LineDiff` 的 `onActiveFile` 上报为准(`diffPath`),外层头部与按钮都跟随它。better-sidebar 的原生 diff 页按会话单实例复用,标题必须是通用 `diff.codeLabel`——传文件名会在下一个目标时留下旧文件名;commit 文件优先原生 hash+path,worktree 优先 better-sidebar,二者都不可用时提示 `diff.sidebar.failed`。文案四键(`diff.sidebar.open/unavailable/loading/failed`)必须 21 门同步。
-19. **仓库绑定的根必须是仓库顶层,不是会话 cwd**(issue #30)。宿主的 `isRepo` 只说明 cwd 落在某个工作树内;cwd 可能是仓库子目录。客户端三处仓库选择(`prewarmPickOf`、Panel apply、`composerPickRepoOf`)统一走 `workspaceRepoOf(data)`,取 `repos` 里 `kind === 'workspace'` 的 `path`;只有没有该行时才回退,不要把 `data.cwd` 当根,否则差异路径相对子目录生成,patch 恒为空。三处 `repos` 请求都要带 `extraPaths: readManualRepos(sessionId)`;手动入口走宿主 `openRepo`(校验绝对路径 + `git rev-parse --show-toplevel`),成功后作为 `kind: 'manual'` 行合并进当前列表并选中,按会话记在 `dsh-ide-git.manualRepos.v1`(去重、最多 8 条);扫描已发现的同一路径保留原 workspace / nested 行,不重复 append。单仓库(0 个或 1 个)也不能藏掉手动入口。
-20. **未合并分支的删除是两次确认,不是拒绝**(user m00683)。宿主 `branchDelete` 在非 force 时先按 git 的口径预检:有 upstream 用 upstream,否则用 `HEAD`,对每个 name 跑 `git merge-base --is-ancestor refs/heads/<name> <base>`;任一不祖先就抛 `PanelError('branch-unmerged', …, 409)` 且一个分支都不删(批量保持原子)。客户端不能用 `guard` 把这次 409 直接显示成错误横幅,要捕获 code 后弹第二个 ConfirmDialog(`delete.unmerged`),确认后以 `{names, confirm: true, force: true}` 再调,成功后照常 refresh / notify / 保留 undo toast。直接 force 的路径仍必须 `confirm: true`(不变量 4)。
-
-21. **慢加载诊断是只读旁路,不改变加载结果**(issue #33)。宿主 `diagnostics` 只能返回 `pid / uptimeMs / now` 与进行中的 git 调用;每条活动调用只存子命令(`args[0]`)、`cwd`、`startedAt`,禁止存完整 argv(提交信息、远程 URL、文件列表会泄露),也**不得**加入 `WRITE_METHODS`。`runGit` 只在 spawn 成功后登记,timeout / error / close 三条 settle 路径都必须清理,否则活动列表会残留。客户端诊断条只在**用户可见的加载**超过 2 秒后出现,后台轮询不得触发;诊断请求 2.5 秒未返回按「宿主无响应」处理,晚到响应可以覆盖,但旧 trace 的结束不得关掉新 trace(`traceRef.current === trace`)。新增 `load.*` 文案必须 21 门同步。
-22. **「全部仓库」概览是同一面板的第二种视图,不是第二个面板**(issue #37)。模式存在 `localStorage` 的 `dsh-ide-git.view.v1`(`'repo'` / `'all'`),**默认必须是 `repo`**——单仓用户的界面与行为不得被这个功能改变;切回单仓要重读当前绑定仓库(概览期间单仓那几块不刷新),打开某张卡则写回 `repo` 并绑定该仓。每张卡复用面板自己的 `ChangesPanel`(`hideHeader`),`groupBy / foldedDirs / selection / anchorRef / diff / dialog` 必须**卡内各存一份**,不准提到 Panel 级共享。卡内每个请求都带自己的 `{ cwd: repo.path, repoRoot: repo.path }`,`commit` 的推送仍带 `confirm: true`;概览既不依赖也不改变会话绑定的仓库。summary 并发上限 2(`ALL_SUMMARY_CONCURRENCY`),同路径在途/排队去重,整表刷新靠 generation 校验丢弃旧应答,写操作只重刷本卡。干净仓折叠成一行,读取失败必须在卡内给出原因 + `all.retry`,**不得**渲染成「没有未提交的变更」。卡内丢弃仍受不变量 15 约束:undo 句柄走面板级 ToastStack,撤回要用**该卡的 base** 调 `undoApply`,`undoBlocked` 如实提示。概览下左右动作条隐藏,卡片网格 `minmax(340px, 1fr)`、窄栏(< 400px)单列且视图按钮只剩图标;卡片 `position: relative`,不引入固定定位(不变量 13)。新增 `all.*` 文案必须 21 门同步。
-
-## 文档规范
-
-- **README 顶部顺序:标题 → 收录徽章 → 中英互切链接 → 简介引用块**,语言切换照生态惯例写:`简体中文 | [English](README_EN.md)`(英文页 `[简体中文](README.md) | English`)。
-- **收录徽章可以挂**(2026-09-23 起 awesome-dsh-plugin 已收录本插件,收录 PR 已合并):两份 README 标题下挂官方 badge,与 `dsh-better-workspace` 同款:`[![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)`。历史教训仍然有效:**未收录时挂徽章 = 虚假宣称**(v0.3.2 加过、v0.3.4 撤掉,用户明确纠正过),所以收录状态变化时同步更新本条。写法备注:`badge.svg` 内部用 `<text>` 定位、依赖 Verdana 字宽,若真机渲染挤压可换 shields.io 写法(服务端按固定字体算宽度;v0.3.3 曾因此换过一次)。
-- 效果图走 `docs/screenshots/`,中文页与英文页引用同一批文件,配图段落用「左图右说明」的两列表格(见 `## 效果` / `## Screenshots`)。
-
-## 宿主演进跟随(dsh 升级时必查)
-
-- **Git 预览的 LineDiff(v0.14.3)是 ui-deliverables 审视图(ReviewTab + FileDiff)的逐文件移植**:头部(官方 Menu/PathLabel/Tooltip/图标,均来自官方 `ui-primitives` 入口)、unified 双列行号、split 双列同步滚动、双侧 Shiki 高亮、± 统计、单边强制单列、5000 行截断——布局与状态层写在 `src/client.js`,其余积木(`useCodeHighlighter`、`languageForPath`、file-diff alias token、Menu/Tooltip/图标)全部来自官方 `ui-primitives` 入口。alpha.3 起该包是 immediately 动态客户端包，`dsh.client.inject` 必须声明它；require 仍保持 guarded，缺包时降级。配色自动跟随主题,**布局与功能不会**。
-- **机制事实(2026-10-08 实证,修正早前结论)**:boot 图行的包**可以**被插件 client bundle require(modules/manifest.ts 解析契约;真机实测 `require('@deepseek-ai/dsh-client-ui-deliverables')` 返回 `{apply, inject}` 不抛错);拿不到 FileDiff 仅因其入口未导出组件——官方一旦 re-export(讨论 #9148),LineDiff 整块删除换官方组件。
-- **cordis ctx 属性直读必须先 inject 声明(v0.21.0 血泪)**:渲染期直接读 `ctx.modelDirectories` 这类官方挂载的服务会抛 `cannot get property "..." without inject`,且炸掉整个宿主 slot(会话视图全白)。正确姿势是模块级 `let xxxRef = null` + 订阅集合,apply 里 `ctx.inject(['服务名'], (svcCtx) => { ...校验形状... xxxRef = svcCtx.get('服务名'); 逐个 notify() })`,组件挂载时加入订阅集合响应注入晚到(同款先例:better-workspace v0.32.x 的 ctx.remote 软注入)。
-- **官方模型目录(ui-model-selection)消费模式(v0.21.0 实证)**:`ctx.modelDirectories.directoryFor(sessionId)` 返回会话级 ModelDirectory;**快照/订阅在 `dir.store` 上**(`dir.store.getSnapshot()` / `dir.store.subscribe(fn)`),`dir.load()` / `dir.select({provider,model,reasoningEffort?})` 直接挂 directory;`select` 内部 `assertAvailable` 对 subagent 会话 throw、失败写 store(`status:'error'`,`error:'code: message'`);state.groups 形如 `{id,name,models:[{id,name,reasoning?}]}`(reasoning.efforts/defaultEffort)。官方 ModelSelect 组件**未从包入口 re-export**(v0.21.0 自绘面板选择器即因此)——入口一旦导出即整体切换。
-- **每次更新插件版本、以及 dsh 升级时,都主动查一遍「官方是否开放了整个预览模块」**(讨论 #9148:https://github.com/deepseek-ai/deepseek-harness/discussions/9148 )。两个落地形态,任一出现即整体切换:
-  1. `ui-primitives` 把行号 diff 渲染提升为一级导出(查 `packages/client/ui-primitives/src/index.ts` 导出);
-  2. `ui-deliverables` 的 client 入口 re-export `FileDiff` / `hunkRows` / `splitRows`(查 `packages/client/ui-deliverables/src/client/index.ts` 的导出——机制已实证可行,boot 图行可 require,只差这一行导出)。
-  一旦落地:**整体删除 LineDiff 换官方组件**,本节随之作废。
-- **dsh 升级版本时,按序检查三件事**:
-  1. `packages/client/ui-deliverables/src/client/FileDiff.tsx` 是否演进(新增 hunk 折叠、词级 intra-line 高亮等)→ 有需要的就把能力同步进 LineDiff;
-  2. `FileDiff.module.css` / `ReviewTab.module.css` 与 file-diff alias token 是否更名/增删 → 同步 CSS 里的 token 名与结构;
-  3. 上面的「官方开放预览模块」检查。
-- 原则:不要往 LineDiff 里堆功能(折叠、词级高亮这类先等官方);它是通往官方组件的桥接,不是自研方向。
-
-## 与 dsh-better-sidebar 生态的关系
-
-- 插件要进 better-sidebar 设置页的「侧边卡片」分区/推荐目录,靠的是:注册 Tab 时提供 `title` / `description` / `icon`(卡片自动生成),以及仓库打好 `dsh-better-sidebar` topic。推荐目录本身维护在 better-sidebar 仓库的 `src/client/plugins-tabs.ts`,收录需要向该仓库提 PR。
-- **底座不是前置**:没装它时本插件走 DSH 原生右侧栏(见不变量 6)。底座崩了/还没修好,用户仍能用原生通道,这也是 v0.4.0 的出发点。
-- 本插件与内置 `git` Tab(「文件变动」)是互补关系:内置管暂存/提交/还原/历史,本插件管分支树、图谱、提交详情与更全的分支/提交操作。
+1. 更新 `package.json` 与 `dsh.plugin.json` 的版本，并在 `CHANGELOG.md` 顶部记录日期与变更。
+2. 运行 `npm test`（当前 205 项，Windows 上 1 项 POSIX shell 夹具按平台跳过）。
+3. 如改了宿主代码，重启 DSH 后在隔离实例验证；如改了界面，至少检查宽屏工作台、全部仓库总览和窄右侧栏。修改包名或 loader row id 后，通过插件管理更新 profile，不要手写 profile 清单。
+4. 检查 `git diff`，确认没有临时调试标记、个人路径、凭据或未说明的第三方素材；确认 `LICENSE` 与 `THIRD_PARTY_NOTICES.md` 仍完整。

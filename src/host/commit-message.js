@@ -1,5 +1,5 @@
 /**
- * dsh-ide-git host: AI commit messages (issue #6). The llm + sessions services
+ * dsh-git-board host: AI commit messages (issue #6). The llm + sessions services
  * are injected by the plugin entry; this module never reaches for them itself.
  */
 import { PanelError, badRequest, cwdOf } from './core.js'

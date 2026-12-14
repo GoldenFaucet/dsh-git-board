@@ -83,7 +83,7 @@ const props = {
 // page. The TDZ class of bug is still caught, because a hooks dependency
 // array is evaluated during render.
 const html = renderToStaticMarkup(React.createElement(tab.component, props))
-const needles = ['dig-root', 'dig-topbar', 'dig-shell', 'dig-empty']
+const needles = ['board-root', 'board-topbar', 'board-shell', 'board-empty']
 for (const needle of needles) {
   if (html.indexOf(needle) < 0) throw new Error('rendered output is missing: ' + needle)
 }
@@ -104,7 +104,7 @@ const nativeBodies = {}
 const nativeTitles = {}
 const sidebarRightTabs = {
   register: (definition) => {
-    if (definition.id === 'dsh-ide-git-preview') previewDefinition = definition
+    if (definition.id === 'dsh-git-board-preview') previewDefinition = definition
     else nativeDefinition = definition
     return () => {}
   },
@@ -133,23 +133,23 @@ const nativeCtx = {
 plugin.apply(nativeCtx)
 if (nativeDefinition === null) throw new Error('the native fallback registered no tab type')
 if (previewDefinition === null) throw new Error('the native fallback registered no preview tab type')
-const nativeBody = nativeBodies['dsh-ide-git']
-const previewBody = nativeBodies['dsh-ide-git-preview']
+const nativeBody = nativeBodies['dsh-git-board']
+const previewBody = nativeBodies['dsh-git-board-preview']
 if (nativeBody === null) throw new Error('the native fallback registered no tab body')
 if (previewBody === null) throw new Error('the native fallback registered no preview tab body')
-const nativeTitle = nativeTitles['dsh-ide-git']
-const previewTitle = nativeTitles['dsh-ide-git-preview']
+const nativeTitle = nativeTitles['dsh-git-board']
+const previewTitle = nativeTitles['dsh-git-board-preview']
 if (nativeTitle === undefined) throw new Error('the native fallback registered no tab chip title')
 if (previewTitle === undefined) throw new Error('the native fallback registered no preview chip title')
 const titleProps = { t: (key) => key, useTabInfo: () => ({ tab: { title: 'Git' } }) }
 const nativeTitleHtml = renderToStaticMarkup(React.createElement(nativeTitle, titleProps))
-if (nativeTitleHtml.indexOf('dig-icon') < 0 || nativeTitleHtml.indexOf('Git') < 0) {
+if (nativeTitleHtml.indexOf('board-icon') < 0 || nativeTitleHtml.indexOf('Git') < 0) {
   throw new Error('the native chip title lost its glyph or label: ' + nativeTitleHtml)
 }
 const previewTitleHtml = renderToStaticMarkup(React.createElement(previewTitle, Object.assign({}, titleProps, {
   useTabInfo: () => ({ tab: { title: 'Diff' } }),
 })))
-if (previewTitleHtml.indexOf('dig-icon') < 0 || previewTitleHtml.indexOf('Diff') < 0) {
+if (previewTitleHtml.indexOf('board-icon') < 0 || previewTitleHtml.indexOf('Diff') < 0) {
   throw new Error('the preview chip title lost its glyph or label: ' + previewTitleHtml)
 }
 const guide = nativeDefinition.guide
@@ -164,8 +164,8 @@ const nativeHtml = renderToStaticMarkup(React.createElement(nativeBody, {
   sessionId: 'ssr-native',
   useWorkspaces: (selector) => selector({ items: [{ path: '/tmp/ssr-workspace', sessionIds: ['ssr-native'] }] }),
 }))
-if (nativeHtml.indexOf('dig-root') < 0) throw new Error('the native seat rendered no panel')
+if (nativeHtml.indexOf('board-root') < 0) throw new Error('the native seat rendered no panel')
 console.log('ssr-check: native right-sidebar seat rendered ' + nativeHtml.length + ' chars - OK')
 const previewHtml = renderToStaticMarkup(React.createElement(previewBody, { sessionId: 'ssr-native' }))
-if (previewHtml.indexOf('dig-preview-root') < 0) throw new Error('the preview seat rendered no body')
+if (previewHtml.indexOf('board-preview-root') < 0) throw new Error('the preview seat rendered no body')
 console.log('ssr-check: native preview tab rendered ' + previewHtml.length + ' chars - OK')

@@ -10,10 +10,10 @@
  *
  *   node scripts/layout-probe.mjs "http://127.0.0.1:3099/?token=…" [out-dir]
  *
- * Playwright is loaded from DSH_CHECKOUT, or DIG_PROBE_PLAYWRIGHT (package path).
- * DIG_PROBE_WORKSPACE and DIG_PROBE_SESSION_ID select an existing session.
- * DIG_PROBE_OVERVIEW=1 adds temporary repository checks; also set
- * DIG_PROBE_DESTRUCTIVE=1 for stage/commit/push/discard/undo.
+ * Playwright is loaded from DSH_CHECKOUT, or BOARD_PROBE_PLAYWRIGHT (package path).
+ * BOARD_PROBE_WORKSPACE and BOARD_PROBE_SESSION_ID select an existing session.
+ * BOARD_PROBE_OVERVIEW=1 adds temporary repository checks; also set
+ * BOARD_PROBE_DESTRUCTIVE=1 for stage/commit/push/discard/undo.
  * The probe connects to the supplied instance; it does not start DSH.
  */
 import { createRequire } from 'node:module'
@@ -31,11 +31,10 @@ const outDir = process.argv[3] === undefined || process.argv[3] === '' ? '/tmp/l
 mkdirSync(outDir, { recursive: true })
 
 function loadPlaywright() {
-  const configured = process.env.DIG_PROBE_PLAYWRIGHT
+  const configured = process.env.BOARD_PROBE_PLAYWRIGHT
   if (configured !== undefined && configured !== '') return createRequire(resolve(configured, 'package.json'))('playwright')
-  const checkout = process.env.DSH_CHECKOUT === undefined || process.env.DSH_CHECKOUT === ''
-    ? '/Users/kanna/project/deepseek-harness'
-    : process.env.DSH_CHECKOUT
+  const checkout = process.env.DSH_CHECKOUT ?? ''
+  if (checkout === '') throw new Error('DSH_CHECKOUT is not set; point it at the DeepSeek Harness checkout that contains Playwright')
   const store = join(checkout, 'node_modules', '.pnpm')
   const candidates = []
   if (existsSync(store)) {
@@ -117,13 +116,13 @@ async function enterSession() {
   await page.goto(url, { waitUntil: 'domcontentloaded' })
   await settle(7000)
   await dismissOnboarding()
-  const workspace = process.env.DIG_PROBE_WORKSPACE
+  const workspace = process.env.BOARD_PROBE_WORKSPACE
   if (workspace !== undefined && workspace !== '') {
     const workspaceRow = page.locator('[role="treeitem"][data-row-key^="workspace:"]').filter({ hasText: workspace }).first()
     await workspaceRow.waitFor({ state: 'visible', timeout: 15000 })
     if (await workspaceRow.getAttribute('aria-expanded') !== 'true') await workspaceRow.click()
-    const sessionId = process.env.DIG_PROBE_SESSION_ID
-    if (sessionId === undefined || sessionId === '') throw new Error('DIG_PROBE_WORKSPACE requires DIG_PROBE_SESSION_ID')
+    const sessionId = process.env.BOARD_PROBE_SESSION_ID
+    if (sessionId === undefined || sessionId === '') throw new Error('BOARD_PROBE_WORKSPACE requires BOARD_PROBE_SESSION_ID')
     const session = page.locator('[role="treeitem"][data-row-key="session:' + sessionId + '"]').first()
     await session.click({ timeout: 15000 })
     await page.getByRole('button', { name: '打开右侧边栏', exact: true }).waitFor({ state: 'visible', timeout: 15000 })
@@ -139,7 +138,7 @@ async function enterSession() {
     if (await chip.count() > 0) {
       await chip.click({ timeout: 6000 }).catch((error) => { void error })
       await settle(800)
-      const wanted = process.env.DIG_PROBE_WORKSPACE
+      const wanted = process.env.BOARD_PROBE_WORKSPACE
       const item = wanted !== undefined && wanted !== ''
         ? page.getByText(wanted, { exact: true }).first()
         : page.locator('[role="menuitem"], [role="option"]').first()
@@ -168,15 +167,15 @@ async function enterSession() {
  *  tab id but no description text, so the card is looked up by id first and only
  *  falls back to the old description probe. */
 async function openPanel() {
-  if (await page.locator('.dig-root:visible').count() > 0) return
+  if (await page.locator('.board-root:visible').count() > 0) return
   await clickText('打开右侧边栏')
   await settle(3000)
   let card = null
-  for (const selector of ['[data-sidebar-right-guide-entry="dsh-ide-git:panel"]', '[data-sidebar-right-guide-entry="ide-git"]']) {
+  for (const selector of ['[data-sidebar-right-guide-entry="dsh-git-board:panel"]', '[data-sidebar-right-guide-entry="git-board"]']) {
     const found = page.locator(selector).first()
     if (await found.count() > 0) { card = found; break }
   }
-  if (card === null) card = page.locator('button').filter({ has: page.locator('span', { hasText: 'IDE 级 Git 面板' }) }).first()
+  if (card === null) card = page.locator('button').filter({ has: page.locator('span', { hasText: 'dsh-git-board' }) }).first()
   if (await card.count() === 0) throw new Error('the Git card is not on the sidebar start page')
   await card.click({ timeout: 8000 })
   await settle(6000)
@@ -189,7 +188,7 @@ async function openPanel() {
  *  rows all have to be visible before the width sweep means anything. */
 async function dataChrome() {
   return page.evaluate(() => {
-    const root = Array.from(document.querySelectorAll('.dig-root'))
+    const root = Array.from(document.querySelectorAll('.board-root'))
       .find((node) => node.getBoundingClientRect().width > 0)
     if (root === undefined) return null
     const count = (selector) => root.querySelectorAll(selector).length
@@ -198,19 +197,19 @@ async function dataChrome() {
       .map((node) => (node.textContent === null ? '' : node.textContent).trim())
       .filter((value) => value !== '')
     return {
-      branches: count('[data-pane="tree"] .dig-row'),
-      branchNames: sample('[data-pane="tree"] .dig-row-label'),
-      commits: count('.dig-commit'),
-      commitSubjects: sample('.dig-commit-subject'),
-      changes: count('.dig-row-file'),
-      changeFiles: sample('.dig-row-file .dig-row-label'),
-      repo: root.querySelector('.dig-repo-name') === null ? '' : root.querySelector('.dig-repo-name').textContent.trim(),
-      empty: sample('.dig-empty'),
+      branches: count('[data-pane="tree"] .board-row'),
+      branchNames: sample('[data-pane="tree"] .board-row-label'),
+      commits: count('.board-commit'),
+      commitSubjects: sample('.board-commit-subject'),
+      changes: count('.board-row-file'),
+      changeFiles: sample('.board-row-file .board-row-label'),
+      repo: root.querySelector('.board-repo-name') === null ? '' : root.querySelector('.board-repo-name').textContent.trim(),
+      empty: sample('.board-empty'),
     }
   })
 }
 
-const CHROMES = ['dig-body-columns', 'dig-body-stack', 'dig-body-compact']
+const CHROMES = ['board-body-columns', 'board-body-stack', 'board-body-compact']
 
 /**
  * In the three-pane chrome the changes pane is a fixed 290px column, and the header
@@ -220,9 +219,9 @@ const CHROMES = ['dig-body-columns', 'dig-body-stack', 'dig-body-compact']
  */
 async function headerOverflow() {
   return page.evaluate(() => {
-    const head = document.querySelector('.dig-changes-head')
+    const head = document.querySelector('.board-changes-head')
     if (head === null) return null
-    const icons = head.querySelectorAll('.dig-icon-btn')
+    const icons = head.querySelectorAll('.board-icon-btn')
     const last = icons.length === 0 ? null : icons[icons.length - 1]
     const headBox = head.getBoundingClientRect()
     const parentBox = head.parentElement === null ? headBox : head.parentElement.getBoundingClientRect()
@@ -241,13 +240,13 @@ async function headerOverflow() {
 async function chromeOf() {
   // Only the visible root counts: a folded workbench keeps its DOM node around,
   // so a page-wide class lookup mixes two chromes together.
-  const visible = page.locator('.dig-root:visible').first()
+  const visible = page.locator('.board-root:visible').first()
   const root = await visible.boundingBox()
   const found = []
   for (const name of CHROMES) {
-    if (await page.locator('.dig-root:visible .' + name).count() > 0) found.push(name.replace('dig-body-', ''))
+    if (await page.locator('.board-root:visible .' + name).count() > 0) found.push(name.replace('board-body-', ''))
   }
-  const rail = await page.locator('.dig-rail-vertical').count() > 0 ? 'vertical' : 'horizontal'
+  const rail = await page.locator('.board-rail-vertical').count() > 0 ? 'vertical' : 'horizontal'
   return {
     width: root === null ? 0 : Math.round(root.width),
     height: root === null ? 0 : Math.round(root.height),
@@ -272,11 +271,11 @@ try {
      repository with no commit at all still has a branch row, so this timeout
      is only the failure path and reports the real state below. */
   try {
-    await page.locator('.dig-root:visible .dig-commit').first().waitFor({ state: 'visible', timeout: 25000 })
+    await page.locator('.board-root:visible .board-commit').first().waitFor({ state: 'visible', timeout: 25000 })
   } catch (error) { void error }
   const data = await dataChrome()
   if (data === null) {
-    log('FAILED: no visible .dig-root — the panel never mounted')
+    log('FAILED: no visible .board-root — the panel never mounted')
     process.exitCode = 1
   } else {
     log('data: repo=' + JSON.stringify(data.repo)
@@ -285,7 +284,7 @@ try {
       + ', changes=' + data.changes + ' ' + JSON.stringify(data.changeFiles)
       + (data.empty.length === 0 ? '' : ', empty=' + JSON.stringify(data.empty)))
     if (data.branches === 0) {
-      log('FAILED: no branch rows — the panel is not bound to the probe repository (set DIG_PROBE_WORKSPACE/DIG_PROBE_SESSION_ID)')
+      log('FAILED: no branch rows — the panel is not bound to the probe repository (set BOARD_PROBE_WORKSPACE/BOARD_PROBE_SESSION_ID)')
       process.exitCode = 1
     }
     if (data.commits === 0) {
@@ -298,7 +297,7 @@ try {
     const overviewReport = await runOverview({ page, fixtures: overview, monitor, outDir, log })
     if (overviewReport.status !== 'PASS') process.exitCode = 1
   } else {
-    log('overview NOT RUN: set DIG_PROBE_OVERVIEW=1 for real repository regression')
+    log('overview NOT RUN: set BOARD_PROBE_OVERVIEW=1 for real repository regression')
   }
 
   for (const width of WIDTHS) {
@@ -306,7 +305,7 @@ try {
     await settle(900)
     const state = await chromeOf()
     rows.push({ requested: width, actual: state.width, state: state })
-    await page.locator('.dig-root').first().screenshot({ path: join(outDir, 'w' + String(width).padStart(4, '0') + '.png') })
+    await page.locator('.board-root').first().screenshot({ path: join(outDir, 'w' + String(width).padStart(4, '0') + '.png') })
     const head = await headerOverflow()
     log('viewport ' + width + ' → panel ' + state.width + 'px, chrome=' + state.chrome + ', rail=' + state.rail
       + (head === null ? '' : ', changes-header ' + head.width + 'px bleed=' + head.bleed

@@ -31,7 +31,8 @@ const patchFile = process.argv[4] === undefined || process.argv[4] === '' ? '' :
 mkdirSync(outDir, { recursive: true })
 
 function loadPlaywright() {
-  const checkout = process.env.DSH_CHECKOUT === undefined || process.env.DSH_CHECKOUT === '' ? '/Users/kanna/project/deepseek-harness' : process.env.DSH_CHECKOUT
+  const checkout = process.env.DSH_CHECKOUT ?? ''
+  if (checkout === '') throw new Error('DSH_CHECKOUT is not set; point it at the DeepSeek Harness checkout that contains Playwright')
   for (const name of readdirSync(join(checkout, 'node_modules', '.pnpm'))) {
     if (name.indexOf('playwright@') !== 0) continue
     const candidate = join(checkout, 'node_modules', '.pnpm', name, 'node_modules', 'playwright', 'package.json')
@@ -70,8 +71,8 @@ async function clickText(text, wait) {
 }
 
 async function ensurePanel() {
-  if (await page.locator('.dig-root:visible').count() > 0) return true
-  const entry = () => page.locator('[data-sidebar-right-guide-entry="dsh-ide-git:panel"]').first()
+  if (await page.locator('.board-root:visible').count() > 0) return true
+  const entry = () => page.locator('[data-sidebar-right-guide-entry="dsh-git-board:panel"]').first()
   if (await entry().count() === 0) {
     await clickText('稍后配置', 900)
     if (await entry().count() === 0) await clickText('打开右侧边栏', 2500)
@@ -79,31 +80,31 @@ async function ensurePanel() {
   if (await entry().count() === 0) return false
   await entry().click({ timeout: 8000 })
   await settle(5000)
-  return await page.locator('.dig-root:visible').count() > 0
+  return await page.locator('.board-root:visible').count() > 0
 }
 
 async function openCard() {
-  await page.locator('.dig-root:visible .dig-rail-settings').first().click({ timeout: 6000 })
+  await page.locator('.board-root:visible .board-rail-settings').first().click({ timeout: 6000 })
   await settle(2500)
   /* The card's sections are collapsible and ship COLLAPSED, so the switches this
      probe drives are not in the DOM until their section is unfolded. Open every
      fold head before any assertion runs (also re-opens after each reload). */
-  const heads = page.locator('[data-plugin-config] .dig-foldHead')
+  const heads = page.locator('[data-plugin-config] .board-foldHead')
   const headCount = await heads.count()
   for (let index = 0; index < headCount; index++) {
     try { await heads.nth(index).click({ timeout: 4000 }); await settle(300) } catch (error) { void error }
   }
-  return page.locator('[data-plugin-config] .dig-settings').count()
+  return page.locator('[data-plugin-config] .board-settings').count()
 }
 
 const visuals = () => page.evaluate(() => Object.fromEntries(
-  [...document.querySelectorAll('[data-plugin-config] input[type=checkbox]')].map((box) => [box.id.replace('dig-rail-', ''), box.checked]),
+  [...document.querySelectorAll('[data-plugin-config] input[type=checkbox]')].map((box) => [box.id.replace('board-rail-', ''), box.checked]),
 ))
 const status = () => page.evaluate(() => {
-  const card = document.querySelector('[data-plugin-config] .dig-settings')
+  const card = document.querySelector('[data-plugin-config] .board-settings')
   return card === null ? null : card.getAttribute('data-settings-status')
 })
-const box = (id) => page.locator('[data-plugin-config] input#dig-rail-' + id).first()
+const box = (id) => page.locator('[data-plugin-config] input#board-rail-' + id).first()
 /* The persisted row Config: an absent key means the Host default, which is shown. */
 const patchValues = () => {
   if (patchFile === '') return null

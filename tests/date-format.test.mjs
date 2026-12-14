@@ -1,5 +1,5 @@
 /**
- * dsh-ide-git — history date-column format test (issue #26).
+ * dsh-git-board — history date-column format test (issue #26).
  *
  * The column's formatter is pure: it takes an ISO string, a mode and an
  * optional "now", and returns the label the row shows. It is lifted out of the
@@ -85,7 +85,7 @@ test('the history list wires the format through to the date cell', () => {
   assert.match(source, /commitDateText\(commit\.date, props\.dateFormat\)/)
   assert.match(source, /'data-format': absoluteDate \? 'absolute' : 'relative'/)
   assert.match(source, /dateFormat: readDateFormat\(\)/)
-  assert.match(source, /'\.dig-commit-date\[data-format="absolute"\]\{width:116px\}'/)
+  assert.match(source, /'\.board-commit-date\[data-format="absolute"\]\{width:116px\}'/)
 })
 
 test('the settings card puts the format row in its own history section', () => {

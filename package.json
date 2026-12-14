@@ -1,12 +1,8 @@
 {
-  "name": "dsh-ide-git",
-  "version": "0.42.0",
-  "description": "DSH plugin: an IDE-grade Git tool window as a native dsh-better-sidebar tab — branch tree, commit graph, changes, commit details, JetBrains-style actions, in the right sidebar and the bottom panel. | DSH 插件:IDE 级 Git 工具窗口,以 dsh-better-sidebar 原生 Tab 挂载——分支树 / 提交图谱 / 变更与提交详情 / JetBrains 风格操作,右侧栏与底部面板双布局自适应。",
+  "name": "dsh-git-board",
+  "version": "0.4.0",
+  "description": "dsh-git-board: a visual Git workspace for DeepSeek Harness with repository overview, commit graph, staging, three-way conflict resolution and per-turn file rollback.",
   "type": "module",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/KannaKuron/dsh-ide-git.git"
-  },
   "publishConfig": {
     "access": "public"
   },
@@ -47,11 +43,14 @@
     "dsh.plugin.json",
     "README.md",
     "README_EN.md",
-    "docs/screenshots",
-    "LICENSE"
+    "CHANGELOG.md",
+    "docs/ARCHITECTURE.md",
+    "docs/ROLLBACK.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "test": "node --test tests/smoke.mjs tests/api.test.mjs tests/graph.test.mjs tests/repos.test.mjs tests/date-format.test.mjs",
+    "test": "node --test tests/smoke.mjs tests/api.test.mjs tests/graph.test.mjs tests/repos.test.mjs tests/date-format.test.mjs tests/conflict.test.mjs tests/rollback.test.mjs",
     "version": "node -e \"const fs=require('fs');const m=JSON.parse(fs.readFileSync('dsh.plugin.json','utf8'));const v=JSON.parse(fs.readFileSync('package.json','utf8')).version;m.version=v;fs.writeFileSync('dsh.plugin.json',JSON.stringify(m,null,2)+'\\n')\" && git add dsh.plugin.json",
     "probe:settings-card": "node scripts/settings-card-probe.mjs"
   },
@@ -62,10 +61,17 @@
     "dsh-better-sidebar",
     "git",
     "git-gui",
+    "git-board",
+    "dsh-git-board",
     "source-control",
     "sidebar",
-    "commit-graph"
+    "commit-graph",
+    "staging",
+    "undo",
+    "three-way-merge",
+    "conflict-resolution"
   ],
+  "author": "dsh-git-board contributors",
   "license": "MIT",
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
@@ -79,10 +85,6 @@
     "dsh-better-sidebar": {
       "optional": true
     }
-  },
-  "homepage": "https://github.com/KannaKuron/dsh-ide-git",
-  "bugs": {
-    "url": "https://github.com/KannaKuron/dsh-ide-git/issues"
   },
   "icon": "./icon.svg"
 }

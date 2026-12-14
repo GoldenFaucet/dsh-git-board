@@ -1,5 +1,5 @@
 /**
- * dsh-ide-git — smoke test (file-level only: no Cordis runtime, no browser).
+ * dsh-git-board — smoke test (file-level only: no Cordis runtime, no browser).
  *
  * Guards the invariants that would silently break the plugin at load time:
  * manifest/bookkeeping consistency, the no-build client wrapper, the baseline
@@ -42,10 +42,17 @@ const BASELINE = new Set([
 test('release bookkeeping: package.json and dsh.plugin.json agree', () => {
   assert.equal(manifest.version, pkg.version)
   assert.equal(manifest.main, './' + pkg.main)
-  assert.equal(pkg.name, 'dsh-ide-git')
-  assert.match(manifest.id, /^dsh-external\//)
+  assert.equal(pkg.name, 'dsh-git-board')
+  assert.equal(manifest.id, 'dsh-external/dsh-git-board')
   assert.equal(pkg.license, 'MIT')
   assert.ok(exists('LICENSE'))
+  // Project name, package id and both runtime titles use the same identifier.
+  assert.equal(JSON.parse(read('locale/zh.json')).meta.title, 'dsh-git-board')
+  assert.equal(JSON.parse(read('locale/en.json')).meta.title, 'dsh-git-board')
+  assert.equal((client.match(/'title': 'dsh-git-board'/g) || []).length, 2, 'ZH and EN runtime titles match the project name')
+  for (const doc of ['CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'docs/ARCHITECTURE.md', 'docs/ROLLBACK.md']) {
+    assert.ok(exists(doc), 'open-source project document missing: ' + doc)
+  }
 })
 
 test('every published entry exists on disk', () => {
@@ -95,18 +102,18 @@ test('client half injects the alpha.3 dynamic ui-primitives row', () => {
     'dsh.client.inject must not list a package twice')
 })
 
-test('cordis patch mounts exactly one row named dsh-ide-git', () => {
+test('cordis patch mounts exactly one row named dsh-git-board', () => {
   // Commented-out examples must not count: only live YAML lines are the mount.
   const active = patch.split('\n').filter((line) => !line.trim().startsWith('#')).join('\n')
   assert.match(active, /- insert:/)
   const names = active.match(/name: '([^']+)'/g) || []
-  assert.deepEqual(names, ["name: 'dsh-ide-git'"])
-  assert.match(active, /id: ide-git/)
+  assert.deepEqual(names, ["name: 'dsh-git-board'"])
+  assert.match(active, /id: git-board/)
 })
 
 test('client half uses the no-build ModuleLoader wrapper', () => {
   assert.match(client, /window\.__ModuleLoader__\.load\(\{/)
-  assert.match(client, /id: 'dsh-ide-git'/)
+  assert.match(client, /id: 'dsh-git-board'/)
   assert.match(client, /factory: \(require\) =>/)
   assert.doesNotMatch(client, /^\s*import\s/m, 'client half must not use import')
   assert.doesNotMatch(client, /\bexport\s+(default\s+)?(const|function|class)\b/)
@@ -505,7 +512,7 @@ test('immersive width handles are hidden by descent, not sibling adjacency', () 
   // A third-party frame occupant wraps it in [data-slot-children], so the old
   // [data-conversation-scroll] ~ [data-width-handle] rule silently stops
   // matching. The content root is stable; reach the handles from there.
-  assert.match(client, /\[data-conversation-content\]:has\(\.dig-conversation-seat\[data-immersive="1"\]\) \[data-width-handle\]\{display:none\}/,
+  assert.match(client, /\[data-conversation-content\]:has\(\.board-conversation-seat\[data-immersive="1"\]\) \[data-width-handle\]\{display:none\}/,
     'the hide rule must descend from the conversation content root')
   assert.doesNotMatch(client, /\[data-conversation-scroll\][^\n]*~ \[data-width-handle\]/,
     'the width handle must not depend on being a following sibling of the scroll body')
@@ -514,7 +521,7 @@ test('immersive width handles are hidden by descent, not sibling adjacency', () 
 test('client API base is mount-relative (sub-path support, issue #4)', () => {
   // dsh 0.1.7 serves the shell with <base href="./">: document.baseURI is the
   // mount the page loaded from, and fetch() resolves relative URLs against it.
-  // An origin-absolute base ('/dsh-ide-git/api') would escape the mount and
+  // An origin-absolute base ('/dsh-git-board/api') would escape the mount and
   // 404 behind any strict prefix-stripping proxy.
   const match = client.match(/const API_BASE = '([^']+)'/)
   assert.ok(match, 'API_BASE declaration missing')
@@ -524,12 +531,12 @@ test('client API base is mount-relative (sub-path support, issue #4)', () => {
   // serving shapes: a prefix-stripping proxy mount and the origin root.
   assert.equal(
     new URL(base + '/repos', 'http://dsh.internal/dsh/').pathname,
-    '/dsh/dsh-ide-git/api/repos',
+    '/dsh/dsh-git-board/api/repos',
     'under a sub-path mount the call must stay inside the mount',
   )
   assert.equal(
     new URL(base + '/repos', 'http://dsh.internal/').pathname,
-    '/dsh-ide-git/api/repos',
+    '/dsh-git-board/api/repos',
     'at the origin root the call must keep today\'s upstream path',
   )
   // The desktop renderer is the other document owner: it loads dsh-app://app/
@@ -562,22 +569,22 @@ test('plugin API calls fall back to the remote pairing proxy on auth rejection (
     + '\nreturn { remoteFallbackUrl: remoteFallbackUrl, isAuthRejection: isAuthRejection, answersJson: answersJson }')
   const atMount = helpers({ location: { href: 'http://dsh.internal/dsh/session' } },
     { baseURI: 'http://dsh.internal/dsh/' })
-  assert.equal(atMount.remoteFallbackUrl('dsh-ide-git/api/resolve'),
-    '/remote/dsh/dsh-ide-git/api/resolve', 'under a sub-path mount the retry stays inside the mount')
+  assert.equal(atMount.remoteFallbackUrl('dsh-git-board/api/resolve'),
+    '/remote/dsh/dsh-git-board/api/resolve', 'under a sub-path mount the retry stays inside the mount')
   const atRoot = helpers({ location: { href: 'http://dsh.internal/session/x' } },
     { baseURI: 'http://dsh.internal/' })
-  assert.equal(atRoot.remoteFallbackUrl('dsh-ide-git/api/resolve'),
-    '/remote/dsh-ide-git/api/resolve', 'at the origin root the retry keeps the plugin path')
-  assert.equal(atRoot.remoteFallbackUrl('dsh-ide-git/api/list?q=1'),
-    '/remote/dsh-ide-git/api/list?q=1', 'the query string survives the rewrite')
+  assert.equal(atRoot.remoteFallbackUrl('dsh-git-board/api/resolve'),
+    '/remote/dsh-git-board/api/resolve', 'at the origin root the retry keeps the plugin path')
+  assert.equal(atRoot.remoteFallbackUrl('dsh-git-board/api/list?q=1'),
+    '/remote/dsh-git-board/api/list?q=1', 'the query string survives the rewrite')
   // Without a document (SSR / exotic hosts) the page URL is the base, and
   // without either the catch branch degrades to a plain prefix.
   const pageBase = helpers({ location: { href: 'http://dsh.internal/dsh/session/' } }, undefined)
-  assert.equal(pageBase.remoteFallbackUrl('dsh-ide-git/api/resolve'),
-    '/remote/dsh/session/dsh-ide-git/api/resolve', 'the page URL resolves relative paths against its directory')
+  assert.equal(pageBase.remoteFallbackUrl('dsh-git-board/api/resolve'),
+    '/remote/dsh/session/dsh-git-board/api/resolve', 'the page URL resolves relative paths against its directory')
   const bare = helpers(undefined, undefined)
-  assert.equal(bare.remoteFallbackUrl('dsh-ide-git/api/resolve'), '/remote/dsh-ide-git/api/resolve')
-  assert.equal(bare.remoteFallbackUrl('/dsh-ide-git/api/resolve'), '/remote/dsh-ide-git/api/resolve',
+  assert.equal(bare.remoteFallbackUrl('dsh-git-board/api/resolve'), '/remote/dsh-git-board/api/resolve')
+  assert.equal(bare.remoteFallbackUrl('/dsh-git-board/api/resolve'), '/remote/dsh-git-board/api/resolve',
     'a leading slash is not doubled')
   // Only the auth fence trips the retry; real answers (200, 404, 422…) are
   // never masked by a second request.
@@ -633,25 +640,25 @@ test('the rc.2 surface contract: theme-owned menu material on its own layer', ()
   // CSS must not override either. The old rule painted its own opaque layer fill,
   // borrowed `--dsh-any-blur-card-panels` as the filter and re-added a neutral
   // border under a hand-rolled shadow — all three are now guarded.
-  const menu = cssRule('.dig-menu')
+  const menu = cssRule('.board-menu')
   assert.match(menu, /border:0/, 'an elevated surface carries the hairline inside its shadow, not a border')
   assert.doesNotMatch(menu, /background:var\(--dsw-alias-bg-layer-/, 'the menu must not override the theme material')
   assert.doesNotMatch(menu, /--dsh-any-/, 'platform CSS must not override the theme material')
   // Filtering stays on an isolated layer: on the card itself it would become the
   // backdrop root and the containing block of every descendant.
-  const material = cssRule('.dig-menu::before')
+  const material = cssRule('.board-menu::before')
   assert.match(material, /z-index:-1/, 'the material must paint on its own layer behind the rows')
   assert.match(material, /border-radius:inherit/)
   assert.match(material, /background:var\(--dsw-specific-menu,/)
   assert.match(material, /backdrop-filter:var\(--dsw-menu-backdrop-filter,/)
   assert.match(material, /pointer-events:none/)
   // Invariant 13 (panel-internal overlays) survives the restructure: the PANEL
-  // anchor moved to the new `.dig-menu-wrap` (the submenu needs a shared
+  // anchor moved to the new `.board-menu-wrap` (the submenu needs a shared
   // positioning parent), the card itself no longer carries position — but the
-  // wrapper is still absolute inside `.dig-root`, the scroller is a separate
+  // wrapper is still absolute inside `.board-root`, the scroller is a separate
   // box, and the theme's dark-menu stroke hook rides the card exactly as
   // MenuSurface sets it.
-  assert.match(cssRule('.dig-menu-wrap'), /position:absolute/)
+  assert.match(cssRule('.board-menu-wrap'), /position:absolute/)
   assert.match(menu, /isolation:isolate/)
   // border-box so `max-height: calc(100% - 8px)` caps the WHOLE card: content-box
   // sizing let the 8px of padding escape the cap, and a tall context menu in a
@@ -662,10 +669,10 @@ test('the rc.2 surface contract: theme-owned menu material on its own layer', ()
   // only balances against `left/top >= 4` in ContextMenu.
   assert.match(menu, /box-sizing:border-box/)
   assert.match(menu, /max-height:calc\(100% - 8px\)/)
-  assert.match(cssRule('.dig-menu-wrap'), /max-width:calc\(100% - 8px\)/)
-  assert.match(client, /className: 'dig-menu-scroll'/)
+  assert.match(cssRule('.board-menu-wrap'), /max-width:calc\(100% - 8px\)/)
+  assert.match(client, /className: 'board-menu-scroll'/)
   assert.match(client, /'data-menu-material': 'translucent'/)
-  assert.doesNotMatch(client, /createPortal/, 'overlays must stay inside .dig-root')
+  assert.doesNotMatch(client, /createPortal/, 'overlays must stay inside .board-root')
 })
 
 test('the rc.2 surface contract: elevation instead of border plus shadow', () => {
@@ -673,16 +680,16 @@ test('the rc.2 surface contract: elevation instead of border plus shadow', () =>
   // (docs/web-styling.md) — the 0.5px hairline is the first elevation layer.
   // Dialogs take the panel radius; the menu keeps the compact tier (outer R12,
   // 4px padding, R8 rows) from docs/ui-radius.md.
-  for (const selector of ['.dig-menu', '.dig-dialog', '.dig-toast']) {
+  for (const selector of ['.board-menu', '.board-dialog', '.board-toast']) {
     const text = cssRule(selector)
     assert.match(text, /box-shadow:var\(--dsw-elevation-(prominent|panel)/, selector + ' must take a shared elevation')
     assert.doesNotMatch(text, /border:1px solid var\(--dsw-alias-border-/, selector + ' must not pair a neutral border with elevation')
   }
-  assert.match(cssRule('.dig-menu'), /border-radius:var\(--dsw-radius-md,/)
-  assert.match(cssRule('.dig-dialog'), /border-radius:var\(--dsw-radius-panel,/)
+  assert.match(cssRule('.board-menu'), /border-radius:var\(--dsw-radius-md,/)
+  assert.match(cssRule('.board-dialog'), /border-radius:var\(--dsw-radius-panel,/)
   // Modal masks keep the translucent dark fill and take their blur from the
   // theme (`--dsw-mask-blur` is `none`, so the declaration is a no-op today).
-  assert.match(cssRule('.dig-overlay'), /backdrop-filter:var\(--dsw-mask-blur,/)
+  assert.match(cssRule('.board-overlay'), /backdrop-filter:var\(--dsw-mask-blur,/)
 })
 
 test('the rc.2 surface contract: one focus colour, radius tokens, round capsules', () => {
@@ -691,12 +698,12 @@ test('the rc.2 surface contract: one focus colour, radius tokens, round capsules
   // not `:read-write` (ui-theme/src/styles/focus.css), so a component may own its
   // offset and width but never its colour. The old rule used `:focus` with its own
   // colour, which painted a ring on pointer clicks too.
-  assert.match(client, /\.dig-select:focus-visible\{outline:1px solid var\(--dsw-focus-ring-color,/)
-  assert.doesNotMatch(client, /\.dig-select:focus\{outline:/, 'focus feedback must follow the input modality')
+  assert.match(client, /\.board-select:focus-visible\{outline:1px solid var\(--dsw-focus-ring-color,/)
+  assert.doesNotMatch(client, /\.board-select:focus\{outline:/, 'focus feedback must follow the input modality')
   // Text controls keep their own feedback (the shipped Input.module.css pattern:
   // outline:none plus a focus-within border colour) and use the shared colour.
-  assert.match(client, /\.dig-input:focus\{border-color:var\(--dsw-alias-state-business-primary,/)
-  assert.match(client, /\.dig-textarea:focus\{border-color:var\(--dsw-alias-state-business-primary,/)
+  assert.match(client, /\.board-input:focus\{border-color:var\(--dsw-alias-state-business-primary,/)
+  assert.match(client, /\.board-textarea:focus\{border-color:var\(--dsw-alias-state-business-primary,/)
 
   const css = client.slice(client.indexOf('const CSS = ['), client.indexOf('].join('))
   // docs/ui-radius.md: consume the named scale instead of local values, except
@@ -724,7 +731,7 @@ test('the rc.2 surface contract: one focus colour, radius tokens, round capsules
 })
 
 test('client half has three doors: better-sidebar, native right sidebar, conversation view tab', () => {
-  assert.match(client, /const TAB_ID = 'dsh-ide-git:panel'/)
+  assert.match(client, /const TAB_ID = 'dsh-git-board:panel'/)
   assert.match(client, /single: true/)
   // Door 1 — dsh-better-sidebar, waited for through ctx.inject so a host that
   // loads it late still gets the tab (and the bottom workbench with it).
@@ -754,12 +761,12 @@ test('client half has three doors: better-sidebar, native right sidebar, convers
   // rides. ON by default; the row Config's `conversationTab` switch in the
   // settings card drives it live (register/unregister, no reload), and a host
   // without the row Config keeps the tab (no editor surface exists there).
-  assert.match(client, /const CONVERSATION_VIEW_ID = 'ide-git'/)
+  assert.match(client, /const CONVERSATION_VIEW_ID = 'git-board'/)
   assert.match(client, /const conversationTabEnabled = \(\) => \{/)
   assert.match(client, /return value !== false/, 'an absent or true field means the tab is shown')
   assert.match(client, /slots\.inject\('conversation\.view', \(\) => slots\.register\(/)
   assert.match(client, /name: 'conversation\.view', id: CONVERSATION_VIEW_ID, order: 30, locale: LOCALE_NS/)
-  const viewSeat = client.slice(client.indexOf("slots.inject('conversation.view'"), client.indexOf("'dsh-ide-git: conversation view tab'"))
+  const viewSeat = client.slice(client.indexOf("slots.inject('conversation.view'"), client.indexOf("'dsh-git-board: conversation view tab'"))
   assert.ok(viewSeat.length > 0, 'the conversation view registration must stay sliceable')
   assert.doesNotMatch(viewSeat, /accepts:\s*\[/,
     'the Git tab renders no timeline, so it must not claim a tool-call/request focus kind')
@@ -772,7 +779,7 @@ test('client half has three doors: better-sidebar, native right sidebar, convers
   // it is not a start-page destination).
   const nativeTypes = client.match(/tabs\.register\(\{/g) || []
   assert.equal(nativeTypes.length, 2, 'two native tab types: the main panel and the preview tab')
-  assert.match(client, /const NATIVE_PREVIEW_ID = 'dsh-ide-git-preview'/)
+  assert.match(client, /const NATIVE_PREVIEW_ID = 'dsh-git-board-preview'/)
   assert.match(client, /keepMounted: true/, 'the preview tab keeps its body across tab switches')
   assert.doesNotMatch(client, /NATIVE_PREVIEW_ID,\n\s*kind: NATIVE_PREVIEW_KIND,\n\s*title: \(\) => t\('preview\.title'\),\n\s*keepMounted: true,\n\s*guide:/,
     'the preview tab carries no guide entry (it is not a start-page destination)')
@@ -781,11 +788,11 @@ test('client half has three doors: better-sidebar, native right sidebar, convers
 })
 
 test('host half is an ESM cordis plugin with argv-only git calls', () => {
-  assert.match(host, /export const name = 'dsh-ide-git'/)
+  assert.match(host, /export const name = 'dsh-git-board'/)
   assert.match(host, /export const inject = \['webServer'\]/)
   assert.match(host, /export function apply\(ctx\)/)
   assert.match(host, /ctx\.webServer\.register\(\{ kind: 'prefix', path: ROUTE_PREFIX/)
-  assert.match(host, /spawn\(gitBinary\(\), args, \{ cwd/)
+  assert.match(host, /spawn\(gitBinary\(\), args, \{\s*cwd/)
   assert.doesNotMatch(host, /(^|[^.\w])exec\(/m, 'no shell exec')
   assert.doesNotMatch(host, /execSync\(|shell:\s*true/, 'no shell exec / shell:true')
   assert.doesNotMatch(host, /from '(?!node:|\.\/)/, 'host half may only import node: builtins or its own relative modules')
@@ -804,7 +811,7 @@ test('host half keeps the destructive-confirm guards', () => {
 })
 
 test('host half exposes the method table the client calls', () => {
-  const methods = ['summary', 'changes', 'stats', 'branches', 'log', 'me', 'merge-point', 'commitDetail', 'diff', 'compare', 'repos', 'openRepo', 'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream', 'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull', 'push', 'stashList', 'stashPush', 'stashApply', 'stashDrop', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'gitLogs', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'rebaseAbort', 'stashClear', 'undoList', 'undoApply', 'version', 'diagnostics']
+  const methods = ['summary', 'changes', 'stats', 'branches', 'log', 'me', 'merge-point', 'commitDetail', 'diff', 'compare', 'repos', 'openRepo', 'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream', 'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull', 'push', 'stashList', 'stashPush', 'stashApply', 'stashDrop', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'gitLogs', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'rebaseAbort', 'stashClear', 'undoList', 'undoApply', 'version', 'diagnostics', 'conflictGet', 'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort', 'rollbackStatus', 'rollbackRestore', 'rollbackUndo']
   for (const method of methods) {
     if (method === 'merge-point') { assert.match(host, /^  'merge-point': mergePoint,$/m, 'host method missing: merge-point'); continue }
     if (method === 'branch-upstream') { assert.match(host, /^  'branch-upstream': branchUpstream,$/m, 'host method missing: branch-upstream'); continue }
@@ -814,6 +821,46 @@ test('host half exposes the method table the client calls', () => {
     const method = call.slice(call.indexOf("'") + 1, call.length - 1)
     assert.ok(methods.includes(method), 'client calls an unregistered method: ' + method)
   }
+})
+
+test('purge rewind POST is bridged to file checkpoint restore with automatic undo on failure', () => {
+  const start = client.indexOf('function installPurgeFileRollbackBridge(')
+  const end = client.indexOf('function apply(ctx)', start)
+  assert.ok(start >= 0 && end > start, 'the rollback bridge function must exist')
+  const bridge = client.slice(start, end)
+  assert.match(bridge, /pathname\.endsWith\('\/dsh-purge\/rewind'\)/, 'only the purge rewind POST is intercepted')
+  assert.match(bridge, /request\('rollbackRestore', \{ sessionId: sessionId \}\)/, 'files are restored before purge rewinds the conversation')
+  assert.match(bridge, /error\.code === 'no-checkpoint'[\s\S]*?originalFetch\.call\(window, input, init\)/, 'a session without a checkpoint keeps purge conversation-only behavior')
+  assert.equal((bridge.match(/request\('rollbackUndo', \{ sessionId: sessionId \}\)/g) || []).length, 2, 'purge failure and network failure both undo the file restore')
+  assert.match(client, /ctx\.effect\(\(\) => installPurgeFileRollbackBridge\(\),/, 'the bridge is installed and disposed with the plugin')
+})
+
+test('composer row is compacted and locked to one line at narrow widths', () => {
+  assert.match(client, /rowNode\.setAttribute\('data-dsh-git-plus-row', ''\)/, 'the measured composer row is tagged for the layout override')
+  assert.match(client, /\[data-dsh-git-plus-row\]\{flex-wrap:nowrap!important;column-gap:8px!important\}/, 'the row never wraps into a second line')
+  assert.match(client, /parent\.hasAttribute\('data-dct-row'\) === true/, 'the row is recognised after dsh-composer-toolbar locks it to nowrap')
+  assert.match(client, /parent\.querySelector\('button\[class\*="primary"\]'\) !== null/, 'the row is found by its primary action, not only by host wrapping')
+  assert.match(client, /const next = width >= 840 \? 'wide' : width >= 700 \? 'medium' : 'narrow'/, 'width tiers follow the measured row with room reserved for the repository name')
+  assert.match(cssRule('.board-cs-context'), /background:transparent/, 'the Git context group has no default fill')
+  assert.match(cssRule('.board-cs-segment'), /padding:0 4px/, 'Git trigger hit areas are narrower than the old 7px padding')
+  assert.doesNotMatch(client, /data-density="narrow"\] \.board-cs-repo\{display:none\}/, 'the narrow tier keeps the repository selector available')
+  assert.match(client, /\.board-cs-root\[data-density="narrow"\] \.board-cs-repo-name\{display:none\}/, 'only the repo name is hidden on narrow rows')
+  assert.doesNotMatch(client, /data-density="medium"\] \.board-cs-repo-name/, 'the medium tier keeps the repository name visible')
+  assert.match(client, /:not\(\[data-density="wide"\]\) \.board-cs-unit\{display:none\}/, 'the changed unit appears only on wide rows')
+})
+
+test('composer repo and branch icons use Lucide geometry with bundled ISC attribution', () => {
+  assert.match(client, /branch: \{ viewBox: '0 0 24 24', weight: 2, paths: \['M15 6a9 9 0 0 0-9 9V3', \{ circle: \[18, 6, 3\] \}, \{ circle: \[6, 18, 3\] \}\] \}/)
+  assert.match(client, /repo: \{[\s\S]*?'M18 19a5 5 0 0 1-5-5v8'[\s\S]*?\{ circle: \[13, 12, 2\] \}[\s\S]*?\{ circle: \[20, 19, 2\] \}/)
+  assert.match(client, /branchCreate: \{[\s\S]*?'M18 15v6', 'M21 18h-6'/)
+  assert.match(client, /E\('circle', \{ key: index, cx: path\.circle\[0\], cy: path\.circle\[1\], r: path\.circle\[2\] \}\)/, 'Lucide circle nodes are rendered as SVG circles')
+  assert.match(client, /E\(Icon, \{ name: 'repo', size: 16 \}\)/, 'the composer repository trigger uses the clear 16px folder-git glyph')
+  assert.match(client, /E\(Icon, \{ name: 'branch', size: 16 \}\)/, 'the composer branch trigger uses the 16px Lucide git-branch glyph')
+  assert.ok(exists('THIRD_PARTY_NOTICES.md'))
+  const notice = read('THIRD_PARTY_NOTICES.md')
+  assert.match(notice, /ISC License/)
+  assert.match(notice, /Lucide Icons/)
+  assert.match(notice, /folder-git-2/)
 })
 
 test('slow loads name the stuck phase and the git child (load trace)', () => {
@@ -951,7 +998,7 @@ test('the tree toggle is reachable again after it was folded', () => {
   // repaired by clearing localStorage). The header button is two-way now, and the
   // rail carries the action for the chromes that have no header button. v0.26.1
   // moved it into the shared tab-strip builder (compact passes withTree=true).
-  const bar = client.slice(client.indexOf("className: 'dig-split-tabs'"), client.indexOf("className: 'dig-split-tabs'") + 1800)
+  const bar = client.slice(client.indexOf("className: 'board-split-tabs'"), client.indexOf("className: 'board-split-tabs'") + 1800)
   assert.match(bar, /'data-action': 'tree'/, 'the compact header keeps a tree control')
   assert.match(bar, /onClick: \(\) => foldTree\(!treeOpen\)/, 'and it toggles BOTH ways')
   assert.match(bar, /'aria-pressed': treeOpen \? 'true' : 'false'/)
@@ -979,7 +1026,7 @@ test('the tree toggle is reachable again after it was folded', () => {
 
 test('the native chips carry the plugin glyph next to the label', () => {
   const titles = client.slice(client.indexOf('function NativeTitle(props) {'), client.indexOf('function NativePreviewPanel(props) {'))
-  assert.match(titles, /dig-tab-title-icon/, 'the glyph sits in a non-shrinking wrapper')
+  assert.match(titles, /board-tab-title-icon/, 'the glyph sits in a non-shrinking wrapper')
   assert.match(titles, /E\(Icon, \{ name: 'commit', size: 16 \}\)/, 'the Git chip leads with the commit glyph')
   assert.match(titles, /E\(Icon, \{ name: 'diff', size: 16 \}\)/, 'the preview chip leads with the diff glyph')
   assert.match(titles, /props\.useTabInfo\(\)/, 'the label comes from the live tab, not a stale title string')
@@ -991,7 +1038,7 @@ test('the dock actions are wired on the native seat only', () => {
   // Door 2 (the native right-sidebar seat) owns a sidebarRight tab id; door 1
   // (dsh-better-sidebar) does not, and floating a foreign tab id is not a thing.
   assert.match(client, /readDockInfo\(props\.useTabInfo, props\.ctx\)/, 'the native seat reads its own tab identity')
-  const better = client.slice(client.indexOf('betterSidebar.registerTab({'), client.indexOf('dsh-ide-git: Git tab'))
+  const better = client.slice(client.indexOf('betterSidebar.registerTab({'), client.indexOf('dsh-git-board: Git tab'))
   assert.doesNotMatch(better, /dock:/, 'the better-sidebar door must not wire dock actions')
   assert.match(client, /try \{ info = useTabInfo\(\) \} catch \(error\) \{ void error \}/,
     'the slot reader throws until the tab is committed; a missing answer is a missing button')
@@ -1115,7 +1162,7 @@ function paneCore() {
 }
 
 test('pane sizes are stored per surface under one versioned key', () => {
-  assert.match(client, /const PANES_KEY = 'dsh-ide-git\.panes\.v1'/)
+  assert.match(client, /const PANES_KEY = 'dsh-git-board\.panes\.v1'/)
   assert.match(client, /localStorage\.getItem\(PANES_KEY\)/, 'reads must go through the versioned key')
   assert.match(client, /localStorage\.setItem\(PANES_KEY, JSON\.stringify\(normalizePanes\(config\)\)\)/,
     'writes must be normalised too, and wrapped in try/catch')
@@ -1171,16 +1218,17 @@ test('the pane clamps hold at both ends and never shrink a pane below its own bo
   assert.equal(fresh.bucket, 'stack:tall')
 
   // Stored ratios become px, and every one of them obeys its own limits. With
-  // 0.9 asked for all three, the two stacked panes stop exactly where the middle
-  // pane's hard floor begins: 900 - 16 (gutters) - 120 = 764 for tree + changes.
+  // 0.9 asked for all three, the lighter stacked defaults grow until the middle
+  // pane reaches its 150px reserve: changes hits its own ceiling (460) first,
+  // then tree takes what is left above the reserve (274).
   const stored = core.normalizePanes({ panes: { 'stack:tall': { tree: 0.9, changes: 0.9, diff: 0.9 } } })
   const geo = core.paneGeometry('stack', tall, stored)
-  assert.equal(geo.overrides.changes, 440, 'the changes pane stops where the middle pane begins')
-  assert.equal(geo.overrides.tree, 324, 'the tree gives way to the pane it shares the column with')
+  assert.equal(geo.overrides.changes, 460, 'the changes pane keeps its full ceiling, leaving room for history')
+  assert.equal(geo.overrides.tree, 274, 'the tree gives way to the pane it shares the column with')
   assert.equal(geo.overrides.diff, undefined, 'the stacked chrome no longer splits a diff pane out (v0.26.1)')
   assert.equal(geo.limits.diff, undefined, 'and it announces no diff divider')
-  assert.equal(tall.height - geo.overrides.tree - geo.overrides.changes - 2 * core.PANE_GUTTER_PX, core.PANE_MAIN_FLOOR_PX,
-    'the middle pane keeps exactly its hard floor when both stacked panes are maxed')
+  assert.equal(tall.height - geo.overrides.tree - geo.overrides.changes - 2 * core.PANE_GUTTER_PX, 150,
+    'the middle pane keeps its preferred reserve when both stacked panes ask to grow')
 
   // Tiny stored ratios clamp UP to the minimums, never to 0.
   const tiny = core.paneGeometry('stack', tall, core.normalizePanes({ panes: { 'stack:tall': { tree: 0.001, changes: 0.001 } } }))
@@ -1322,13 +1370,13 @@ test('border-box pane sizing preserves the cramped first-drag protection', () =>
 })
 
 test('the pane dividers are draggable, touch-safe and keyboard reachable', () => {
-  const gutter = cssRule('.dig-gutter')
+  const gutter = cssRule('.board-gutter')
   assert.match(gutter, /touch-action:none/, 'a touch drag must resize the pane, not scroll the panel')
-  assert.match(cssRule('.dig-gutter-v'), /width:8px/, 'the hit area is wider than the hairline it paints')
-  assert.match(cssRule('.dig-gutter-h'), /height:8px/)
-  assert.match(cssRule('.dig-gutter::after'), /var\(--dsw-alias-hairline,/, 'the hairline keeps the theme token')
+  assert.match(cssRule('.board-gutter-v'), /width:8px/, 'the hit area is wider than the hairline it paints')
+  assert.match(cssRule('.board-gutter-h'), /height:8px/)
+  assert.match(cssRule('.board-gutter::after'), /var\(--dsw-alias-hairline,/, 'the hairline keeps the theme token')
   assert.match(client, /setPointerCapture/, 'the drag must survive leaving the hit area')
-  assert.match(client, /\.dig-pane-dragging,\.dig-pane-dragging \*\{user-select:none\}/, 'no text selection while dragging')
+  assert.match(client, /\.board-pane-dragging,\.board-pane-dragging \*\{user-select:none\}/, 'no text selection while dragging')
   assert.match(client, /onLostPointerCapture/, 'a dropped capture must still finish the gesture')
   // Double-click resets and the arrow keys nudge (Shift = 4x).
   assert.match(client, /onDoubleClick: \(\) => props\.onReset\(\)/)
@@ -1370,15 +1418,15 @@ test('a divider only exists when it can move something', () => {
 
 test('the changes header keeps its count right after the title (v0.26.2)', () => {
   // User report: the number after "变更" floated in the middle of the header row.
-  // `.dig-count` pins itself to the right edge (that is right for the branch /
+  // `.board-count` pins itself to the right edge (that is right for the branch /
   // folder groups), so the changes head opts back out of that for its own badge.
-  assert.match(client, /'\.dig-count\{margin-left:auto;opacity:\.6;font-weight:400\}'/,
+  assert.match(client, /'\.board-count\{margin-left:auto;opacity:\.6;font-weight:400\}'/,
     'the shared badge still right-aligns in the group rows')
-  assert.match(client, /'\.dig-changes-head \.dig-count\{margin-left:0\}'/,
+  assert.match(client, /'\.board-changes-head \.board-count\{margin-left:0\}'/,
     'the changes header pulls its own count back beside the title')
-  const head = client.slice(client.indexOf("const head = props.hideHeader === true ? null : E('div', { className: 'dig-section-head dig-changes-head' }"),
-    client.indexOf("const head = props.hideHeader === true ? null : E('div', { className: 'dig-section-head dig-changes-head' }") + 700)
-  assert.match(head, /E\('span', \{ className: 'dig-count' \}, String\(total\)\)/,
+  const head = client.slice(client.indexOf("const head = props.hideHeader === true ? null : E('div', { className: 'board-section-head board-changes-head' }"),
+    client.indexOf("const head = props.hideHeader === true ? null : E('div', { className: 'board-section-head board-changes-head' }") + 700)
+  assert.match(head, /E\('span', \{ className: 'board-count' \}, String\(total\)\)/,
     'and the header badge is the changes total it sits beside')
 })
 
@@ -1501,7 +1549,7 @@ test('a rail switch writes exactly its own field, and a refused write rolls back
   assert.doesNotMatch(cardCode, /values\[field\] !== false\) !== true/,
     'the precedence trap must not come back: parenthesize the whole fallback')
   for (const field of ['conversationTab', 'immersive', 'composerStatus']) {
-    assert.match(card, new RegExp("const field = '" + field + "'\\n\\s+const inputId = 'dig-placement-' \\+ field\\n\\s+const shown = placementShown\\(field\\)"),
+    assert.match(card, new RegExp("const field = '" + field + "'\\n\\s+const inputId = 'board-placement-' \\+ field\\n\\s+const shown = placementShown\\(field\\)"),
       field + ' must read its switch state through placementShown')
   }
   assert.match(card, /const wanted = placementTarget\(field, fromControl\)/,
@@ -1529,9 +1577,9 @@ test('the settings card folds into collapsible sections, collapsed by default', 
   const card = client.slice(client.indexOf('function RailSettingsCard('), client.indexOf('function RailSettings('))
   assert.match(card, /const \[folds, setFolds\] = useState\(\{\}\)/,
     'the fold state is a hook, declared above every early return')
-  assert.match(card, /className: 'dig-foldHead'/, 'each section header is a real button')
+  assert.match(card, /className: 'board-foldHead'/, 'each section header is a real button')
   assert.match(card, /'aria-expanded': open \? 'true' : 'false'/, 'the header announces its state to assistive tech')
-  assert.match(card, /open \? E\('div', \{ className: 'dig-stack' \}, body\) : null/,
+  assert.match(card, /open \? E\('div', \{ className: 'board-stack' \}, body\) : null/,
     'a collapsed section renders no body at all')
   for (const key of ['settings.rail.title', 'settings.placement.title', 'settings.commit.title']) {
     assert.match(card, new RegExp("fold\\('" + key.replace(/\./g, '\\.') + "'"),
@@ -1539,7 +1587,7 @@ test('the settings card folds into collapsible sections, collapsed by default', 
   }
   const titleOccurrences = client.split("'settings.rail.title'").length - 1
   assert.ok(titleOccurrences >= 22, 'settings.rail.title must ship in ZH + EN + every LOCALES entry (saw ' + titleOccurrences + ')')
-  assert.doesNotMatch(card, /className: 'dig-settings-sub'/,
+  assert.doesNotMatch(card, /className: 'board-settings-sub'/,
     'the flat section titles are gone, replaced by fold headers')
 })
 
@@ -1673,7 +1721,7 @@ test('the legacy rail migration lands every field, or does not claim to have run
     }
     const writeRailFields = (ops, form) => { calls.push({ ops: ops, form: form }); return outcome }
     const run = new Function('window', 'RAIL_KEY', 'RAIL_MIGRATED_KEY', 'RAIL_IDS', 'railFieldOf', 'railValuesOfConfig', 'normalizeRail', 'railFormReady', 'writeRailFields', 'console',
-      'let railMigrating = false\n' + source + '\nreturn migrateRailConfig')(window, 'dsh-ide-git.rail.v1', 'dsh-ide-git.rail.v1.migrated',
+      'let railMigrating = false\n' + source + '\nreturn migrateRailConfig')(window, 'dsh-git-board.rail.v1', 'dsh-git-board.rail.v1.migrated',
       ['refresh', 'tag', 'push'],
       (id) => 'rail' + id.charAt(0).toUpperCase() + id.slice(1),
       (config) => ({ railRefresh: config.hidden.indexOf('refresh') < 0, railTag: config.hidden.indexOf('tag') < 0, railPush: config.hidden.indexOf('push') < 0 }),
@@ -1685,36 +1733,36 @@ test('the legacy rail migration lands every field, or does not claim to have run
   }
 
   // 1 — every legacy field goes in ONE atomic mutation, and the marker follows the write.
-  const ok = build({ 'dsh-ide-git.rail.v1': JSON.stringify({ order: [], hidden: ['refresh', 'tag'] }) }, { sent: true, settled: Promise.resolve(true) }, { railRefresh: true, railTag: true, railPush: true })
+  const ok = build({ 'dsh-git-board.rail.v1': JSON.stringify({ order: [], hidden: ['refresh', 'tag'] }) }, { sent: true, settled: Promise.resolve(true) }, { railRefresh: true, railTag: true, railPush: true })
   ok.run(ok.form)
   assert.equal(ok.calls.length, 1, 'the migration submits exactly one write')
   assert.deepEqual(ok.calls[0].ops, [
     { op: 'set', path: ['railRefresh'], value: false },
     { op: 'set', path: ['railTag'], value: false },
   ], 'only the fields that actually differ are submitted, one op each')
-  assert.equal(ok.storage['dsh-ide-git.rail.v1.migrated'], undefined, 'the marker must not be stamped before the Host answers')
+  assert.equal(ok.storage['dsh-git-board.rail.v1.migrated'], undefined, 'the marker must not be stamped before the Host answers')
   await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.equal(ok.storage['dsh-ide-git.rail.v1.migrated'], '1', 'the marker is stamped once the write was accepted')
+  assert.equal(ok.storage['dsh-git-board.rail.v1.migrated'], '1', 'the marker is stamped once the write was accepted')
 
   // 2 — a refused write leaves the migration unmarked, and the next load retries.
-  const refused = build({ 'dsh-ide-git.rail.v1': JSON.stringify({ order: [], hidden: ['push'] }) }, { sent: true, settled: Promise.resolve(false) }, {})
+  const refused = build({ 'dsh-git-board.rail.v1': JSON.stringify({ order: [], hidden: ['push'] }) }, { sent: true, settled: Promise.resolve(false) }, {})
   refused.run(refused.form)
   await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.equal(refused.storage['dsh-ide-git.rail.v1.migrated'], undefined, 'a refused write must not be marked as migrated')
+  assert.equal(refused.storage['dsh-git-board.rail.v1.migrated'], undefined, 'a refused write must not be marked as migrated')
   refused.run(refused.form)
   assert.equal(refused.calls.length, 2, 'the next load retries the migration')
-  const notReady = build({ 'dsh-ide-git.rail.v1': JSON.stringify({ order: [], hidden: ['push'] }) }, { sent: false, reason: 'read-only' }, {})
+  const notReady = build({ 'dsh-git-board.rail.v1': JSON.stringify({ order: [], hidden: ['push'] }) }, { sent: false, reason: 'read-only' }, {})
   notReady.run(notReady.form)
-  assert.equal(notReady.storage['dsh-ide-git.rail.v1.migrated'], undefined, 'an unwritable document must not be marked as migrated')
+  assert.equal(notReady.storage['dsh-git-board.rail.v1.migrated'], undefined, 'an unwritable document must not be marked as migrated')
 
   // 3 — once migrated, it never runs twice, and a config that already agrees is a no-op.
-  const already = build({ 'dsh-ide-git.rail.v1': JSON.stringify({ order: [], hidden: ['push'] }), 'dsh-ide-git.rail.v1.migrated': '1' }, { sent: true, settled: Promise.resolve(true) }, {})
+  const already = build({ 'dsh-git-board.rail.v1': JSON.stringify({ order: [], hidden: ['push'] }), 'dsh-git-board.rail.v1.migrated': '1' }, { sent: true, settled: Promise.resolve(true) }, {})
   already.run(already.form)
   assert.equal(already.calls.length, 0, 'a migrated profile is not migrated again')
-  const same = build({ 'dsh-ide-git.rail.v1': JSON.stringify({ order: [], hidden: [] }) }, { sent: true, settled: Promise.resolve(true) }, { railRefresh: true, railTag: true, railPush: true })
+  const same = build({ 'dsh-git-board.rail.v1': JSON.stringify({ order: [], hidden: [] }) }, { sent: true, settled: Promise.resolve(true) }, { railRefresh: true, railTag: true, railPush: true })
   same.run(same.form)
   assert.equal(same.calls.length, 0, 'a document that already matches is not rewritten')
-  assert.equal(same.storage['dsh-ide-git.rail.v1.migrated'], '1', 'and it still counts as migrated')
+  assert.equal(same.storage['dsh-git-board.rail.v1.migrated'], '1', 'and it still counts as migrated')
 })
 
 test('the overwrite-draft confirmation carries both button labels in every dictionary', () => {
@@ -1834,13 +1882,13 @@ test('the rail settings live in the row Config, and the order is persisted there
 
   // Client wiring: the detail-page seat, the rc.1 configForms service, one-shot
   // migration, and a gear that always opens the editor with the reorder controls.
-  assert.match(client, /const SETTINGS_BUNDLE = 'dsh-ide-git'/)
-  assert.match(client, /const RAIL_NS = 'ide-git'/)
+  assert.match(client, /const SETTINGS_BUNDLE = 'dsh-git-board'/)
+  assert.match(client, /const RAIL_NS = 'git-board'/)
   assert.match(client, /slots\.inject\('plugins\.bundle\.config'/)
   assert.match(client, /\{ name: 'plugins\.bundle\.config', key: SETTINGS_BUNDLE, locale: LOCALE_NS \}/)
   assert.doesNotMatch(client, /settings\.plugin\.item/, 'the legacy settings-list seat must stay gone')
   assert.match(client, /ctx\.inject\(\['configForms'\]/)
-  assert.match(client, /const RAIL_MIGRATED_KEY = 'dsh-ide-git\.rail\.v1\.migrated'/)
+  assert.match(client, /const RAIL_MIGRATED_KEY = 'dsh-git-board\.rail\.v1\.migrated'/)
   assert.match(client, /const scope = railForm/, 'the card reads the module configForms handle directly')
   assert.match(client, /onClick: \(\) => setRailSettings\(true\)/, 'the gear always opens the in-panel editor')
   assert.doesNotMatch(client, /railSettingsTarget|navigation\.openBundle|props\.openSettings/,
@@ -1852,19 +1900,19 @@ test('every overlay is clamped to the panel it lives in', () => {
   // narrower than the overlays' own minimum, and a fixed min-width BEATS max-width
   // in CSS — so the context menu came out wider than the panel and hung past its
   // right edge. Invariant 13 is about the panel's box, not just its origin.
-  assert.match(cssRule('.dig-menu'), /box-sizing:border-box/)
-  assert.match(cssRule('.dig-menu'), /min-width:200px/, 'the menu keeps a readable floor; the panel cap lives on .dig-menu-wrap')
-  assert.match(cssRule('.dig-menu-wrap'), /max-width:calc\(100% - 8px\)/, 'the panel cap moved to the wrapper')
-  assert.match(cssRule('.dig-dialog'), /box-sizing:border-box/, 'a content-box dialog adds its padding on top of the clamp')
-  assert.match(cssRule('.dig-dialog'), /min-width:min\(240px,100%\)/)
-  assert.match(cssRule('.dig-dialog'), /max-width:min\(420px,94%\)/)
-  assert.match(cssRule('.dig-dialog-wide'), /min-width:min\(360px,92%\)/)
-  assert.match(cssRule('.dig-toasts'), /max-width:min\(340px,92%\)/)
+  assert.match(cssRule('.board-menu'), /box-sizing:border-box/)
+  assert.match(cssRule('.board-menu'), /min-width:200px/, 'the menu keeps a readable floor; the panel cap lives on .board-menu-wrap')
+  assert.match(cssRule('.board-menu-wrap'), /max-width:calc\(100% - 8px\)/, 'the panel cap moved to the wrapper')
+  assert.match(cssRule('.board-dialog'), /box-sizing:border-box/, 'a content-box dialog adds its padding on top of the clamp')
+  assert.match(cssRule('.board-dialog'), /min-width:min\(240px,100%\)/)
+  assert.match(cssRule('.board-dialog'), /max-width:min\(420px,94%\)/)
+  assert.match(cssRule('.board-dialog-wide'), /min-width:min\(360px,92%\)/)
+  assert.match(cssRule('.board-toasts'), /max-width:min\(340px,92%\)/)
   // Under the compact threshold the panel marks itself, and the nowrap labels that
   // would otherwise be clipped start wrapping inside the clamped box.
-  assert.match(client, /compact \? ' dig-root-narrow' : ''/)
-  assert.match(client, /\.dig-root-narrow \.dig-menu-item\{white-space:normal\}/)
-  assert.match(client, /\.dig-root-narrow \.dig-toast-text\{white-space:normal\}/)
+  assert.match(client, /compact \? ' board-root-narrow' : ''/)
+  assert.match(client, /\.board-root-narrow \.board-menu-item\{white-space:normal\}/)
+  assert.match(client, /\.board-root-narrow \.board-toast-text\{white-space:normal\}/)
 })
 
 test('every pane name a divider announces exists in every dictionary', () => {  const mapped = client.match(/const PANE_NAME_KEYS = \{([^}]*)\}/)
@@ -2009,12 +2057,12 @@ test('block separators paint on border-l2, not the hairline token (v0.13.1 style
   // The pane/block separators used the faintest token; users could not see the
   // block structure. These eleven are the BLOCK borders; dialog innards and
   // menu separators deliberately keep the hairline.
-  for (const selector of ['.dig-topbar', '.dig-rail', '.dig-rail-row', '.dig-pane-tree', '.dig-pane-tree-stack',
-    '.dig-pane-changes', '.dig-pane-changes-stack', '.dig-compact-tree', '.dig-filters', '.dig-commit-box', '.dig-diff-pane']) {
+  for (const selector of ['.board-topbar', '.board-rail', '.board-rail-row', '.board-pane-tree', '.board-pane-tree-stack',
+    '.board-pane-changes', '.board-pane-changes-stack', '.board-compact-tree', '.board-filters', '.board-commit-box', '.board-diff-pane']) {
     const rule = cssRule(selector)
     assert.match(rule, /var\(--dsw-alias-border-l2\)/, selector + ' must draw its block border on border-l2')
   }
-  for (const selector of ['.dig-settings-list', '.dig-menu-sep']) {
+  for (const selector of ['.board-settings-list', '.board-menu-sep']) {
     const rule = cssRule(selector)
     assert.doesNotMatch(rule, /border-l2/, selector + ' stays on the hairline (not a block)')
   }
@@ -2079,7 +2127,7 @@ test('split + wrap rows share one source, and the preview carries a render bound
   assert.match(boundary, /componentDidCatch\(error\) \{\s*try \{ console\.error/, 'diagnostics are logged and can never rethrow')
   assert.match(client, /E\(RenderBoundary, \{ message: t\('preview\.boundary'\) \}, E\(LineDiff, \{/,
     'the preview body renders LineDiff inside the boundary with a localized fallback')
-  assert.match(cssRule('.dig-preview-boundary'), /var\(--dsw-alias-label-secondary\)/, 'the fallback line stays quiet, not alarm-red')
+  assert.match(cssRule('.board-preview-boundary'), /var\(--dsw-alias-label-secondary\)/, 'the fallback line stays quiet, not alarm-red')
 })
 
 test('the remote branch tree folds by path like the local one (v0.19.9)', () => {
@@ -2243,8 +2291,8 @@ describe('change-list structure, rendering and selection', () => {
     const t = (key) => language + ':' + key
     const data = changes([file('z/deep/a/b.js'), file('root.js'), file('z/other/c.js')])
     const first = h.render({ t, summary: { changes: data }, groupBy: 'dir' })
-    assert.deepEqual(first.elements.filter((entry) => entry.props.className === 'dig-folder-name').map((entry) => entry.children[0]), ['en:changes.rootDir', 'z', 'deep/a', 'other'])
-    assert.deepEqual(first.elements.filter((entry) => entry.props.className === 'dig-folder-head').map((entry) => entry.children.find((child) => child?.props?.className === 'dig-count').children[0]), ['1', '2', '1', '1'])
+    assert.deepEqual(first.elements.filter((entry) => entry.props.className === 'board-folder-name').map((entry) => entry.children[0]), ['en:changes.rootDir', 'z', 'deep/a', 'other'])
+    assert.deepEqual(first.elements.filter((entry) => entry.props.className === 'board-folder-head').map((entry) => entry.children.find((child) => child?.props?.className === 'board-count').children[0]), ['1', '2', '1', '1'])
     const initial = { ...h.counts }
     h.render({ selection: new Set(['unstaged:root.js']) })
     const incoming = structuredClone(data)
@@ -2387,12 +2435,12 @@ test('the composer badge splits files added/deleted and lazily sums uncommitted 
   assert.ok(fp(clean) !== fp(Object.assign({ changes: clean }, { head: 'def456' })), 'a new HEAD invalidates line counts (checkout/pull)')
   assert.equal(fingerprint(null), '')
 
-  // Wiring: the ± chip embeds the small +n −n file split; the line badges
-  // render only for the CURRENT repository (stale numbers from a repo the
-  // pill just left must not leak in) and the tooltip reads as one sentence.
+  // Wiring: the compact composer status shows one count + dot; the complete
+  // file/line breakdown stays in the tooltip and names only the CURRENT repo.
   assert.match(client, /composerFileSplitOf\(summary\)/, 'the render computes the file split from the live summary')
-  assert.match(client, /className: 'dig-cs-split dig-cs-add'/, 'added FILES ride inside the ± chip in green')
-  assert.match(client, /className: 'dig-cs-split dig-cs-del'/, 'deleted FILES ride inside the ± chip in red')
+  assert.match(client, /className: 'board-cs-dot'/, 'the dirty indicator is one small dot')
+  assert.match(client, /className: 'board-cs-count'/, 'the count is the only visible number on the bar')
+  assert.match(client, /className: 'board-cs-unit'/, 'the human-readable changed unit sits beside the count')
   assert.match(client, /lineStats !== null && lineStats\.root === repoRoot \? lineStats : null/, 'line stats carry the repository root and only live for it')
   assert.match(client, /fill\(t\(\'composer\.fileHint'\)\, \{ a: fileSplit\.added, d: fileSplit\.deleted \}\)/, 'the tooltip names added/deleted file counts')
   assert.match(client, /fill\(t\(\'composer\.linesHint'\)\, \{ ins: linesLive\.additions, del: linesLive\.deletions \}\)/, 'the tooltip sums the line churn')
@@ -2403,15 +2451,10 @@ test('the composer badge splits files added/deleted and lazily sums uncommitted 
   assert.match(client, /if \(count === 0\) \{[\s\S]*?setLineStats\(\{ root: repoRoot, additions: 0, deletions: 0 \}\)/, 'a clean tree zeroes the line badges without a git call')
   assert.match(client, /await request\('stats', \{ cwd: cwd, repoRoot: repoRoot \}\)/, 'the fetch reuses the host read-only stats method')
   assert.match(client, /setLineStats\(Object\.assign\(\{ root: repoRoot \}, composerStatsLinesOf\(pack\)\)\)/, 'the result is tagged with its root before it reaches state')
-  // CSS: two visual levels — 11px file split inside the chip, full-size line
-  // badges in their own group with the wider group gap.
-  assert.match(cssRule('.dig-cs-split'), /font-size:11px/, 'the file split is one step down from the badge digits')
-  assert.match(cssRule('.dig-cs-add'), /var\(--dsw-alias-state-success-primary\)/, 'additions are green in both groups')
-  assert.match(cssRule('.dig-cs-del'), /var\(--dsw-alias-state-error-primary\)/, 'deletions are red in both groups')
-  assert.match(cssRule('.dig-cs-lines'), /margin-left:5px/, 'the line-badge group keeps its own gap from the file chip')
   // 21 gates carry both new keys (the key-set equality test pins the rest).
   assert.equal((client.match(/'composer\.fileHint':/g) || []).length, 21)
   assert.equal((client.match(/'composer\.linesHint':/g) || []).length, 21)
+  assert.equal((client.match(/'composer\.changedUnit':/g) || []).length, 21)
 })
 
 test('the composer change counters open the Git panel on the working-tree diff', () => {
@@ -2446,7 +2489,7 @@ test('the composer change counters open the Git panel on the working-tree diff',
   assert.equal(store.visiblePanelSeatOf('s1'), shownSeat, 'a visible panel takes the reveal instead of a second seat opening')
   assert.equal(store.visiblePanelSeatOf('s2'), null, 'seats are scoped to their own session')
 
-  assert.match(client, /className: 'dig-cs-stats'/, 'the counters render as one clickable group')
+  assert.match(client, /className: 'board-cs-stats'/, 'the counters render as one clickable group')
   assert.match(client, /title: panelSeat === null \? t\('diff\.sidebar\.unavailable'\) : changesTitle \+ ' · ' \+ t\('action\.showDiff'\)/, 'the tooltip keeps the breakdown and names the verb')
   assert.match(client, /onClick: panelSeat === null \? undefined : openPanelDiff/, 'clicking the counters is the diff verb')
   assert.match(client, /if \(visiblePanelSeatOf\(sessionId\) !== null\) \{ requestPanelReveal\(sessionId, repoRoot\); return \}/, 'an already-visible panel takes the request instead of a second seat')
@@ -2457,8 +2500,8 @@ test('the composer change counters open the Git panel on the working-tree diff',
   assert.match(client, /if \(request\.repoRoot !== repoRoot\) \{ pickRepo\(request\.repoRoot\); return \}/, 'a request for another repository moves the panel there first')
   assert.match(client, /revealRootRef\.current !== repoRoot \|\| summary === null/, 'the diff waits for the matching summary')
   assert.match(client, /revealRootRef\.current = null\n        showWorkingDiff\(\)/, 'the accept reuses the working-tree diff funnel')
-  assert.match(cssRule('.dig-cs-stats'), /cursor:pointer/, 'the counters read as clickable')
-  assert.match(cssRule('.dig-cs-stats:disabled'), /cursor:default/, 'no pointer cursor without a right sidebar')
+  assert.match(cssRule('.board-cs-stats'), /cursor:pointer/, 'the counters read as clickable')
+  assert.match(cssRule('.board-cs-stats:disabled'), /cursor:default/, 'no pointer cursor without a right sidebar')
 })
 
 test('the composer counters only trust a better-sidebar seat that can really open', () => {
@@ -2472,7 +2515,7 @@ test('the composer counters only trust a better-sidebar seat that can really ope
     const reveals = []
     const api = new Function('TAB_ID', 'NATIVE_KIND', 'betterSidebarTargets', 'sidebarServicesOf', 'requestPanelReveal',
       client.slice(start, end) + '; return { gitPanelSeatOf: gitPanelSeatOf, openGitPanel: openGitPanel, betterSidebarPanelOpens: betterSidebarPanelOpens }')(
-      'dsh-ide-git:panel', 'ide-git', targets, () => services, (sessionId, repoRoot) => { reveals.push([sessionId, repoRoot]) })
+      'dsh-git-board:panel', 'git-board', targets, () => services, (sessionId, repoRoot) => { reveals.push([sessionId, repoRoot]) })
     return { api: api, reveals: reveals }
   }
 
@@ -2490,7 +2533,7 @@ test('the composer counters only trust a better-sidebar seat that can really ope
   const disabledTab = make({
     betterSidebar: {
       capabilities: ['targetedOpen'],
-      getTab: () => ({ id: 'dsh-ide-git:panel' }),
+      getTab: () => ({ id: 'dsh-git-board:panel' }),
       isTabEnabled: () => false,
       openTab: () => { betterCalls += 1 },
     },
@@ -2515,7 +2558,7 @@ test('the composer counters only trust a better-sidebar seat that can really ope
   const enabled = make({
     betterSidebar: {
       capabilities: ['targetedOpen'],
-      getTab: () => ({ id: 'dsh-ide-git:panel' }),
+      getTab: () => ({ id: 'dsh-git-board:panel' }),
       isTabEnabled: () => true,
       openTab: () => { opened += 1 },
     },
@@ -2527,7 +2570,7 @@ test('the composer counters only trust a better-sidebar seat that can really ope
   assert.deepEqual(enabled.reveals, [['s1', '/r']], 'the reveal follows the successful better-sidebar open')
 
   const throwing = make({
-    betterSidebar: { capabilities: ['targetedOpen'], getTab: () => ({ id: 'dsh-ide-git:panel' }), isTabEnabled: () => true, openTab: () => { throw new Error('boom') } },
+    betterSidebar: { capabilities: ['targetedOpen'], getTab: () => ({ id: 'dsh-git-board:panel' }), isTabEnabled: () => true, openTab: () => { throw new Error('boom') } },
     sidebarRight: { openTab: () => { nativeCalls += 1 } },
   })
   const nativeBeforeThrow = nativeCalls
@@ -2536,7 +2579,7 @@ test('the composer counters only trust a better-sidebar seat that can really ope
   assert.deepEqual(throwing.reveals, [['s1', '/r']], 'the fallback owns the reveal request, not the failed attempt')
 
   const failed = make({
-    betterSidebar: { capabilities: ['targetedOpen'], getTab: () => ({ id: 'dsh-ide-git:panel' }), isTabEnabled: () => true, openTab: () => { throw new Error('boom') } },
+    betterSidebar: { capabilities: ['targetedOpen'], getTab: () => ({ id: 'dsh-git-board:panel' }), isTabEnabled: () => true, openTab: () => { throw new Error('boom') } },
     sidebarRight: undefined,
   })
   assert.equal(failed.api.openGitPanel({}, 's1', '/w', '/r'), false, 'no native fallback means the open fails honestly')
@@ -2557,16 +2600,16 @@ test('long pill names widen to 260px and scroll only on hover, seamlessly (v0.19
   assert.match(client, /fonts\.ready/, 'webfont landing re-measures once')
   // The animation lives ONLY in the :hover rule (non-hovering labels are
   // static); duration follows the text width via the CSS custom property.
-  assert.match(client, /\.dig-cs-mrun:hover \.dig-cs-run\{animation:dig-cs-marquee var\(--dig-cs-marquee-dur,10s\) linear infinite\}/, 'hover alone starts the scroll')
-  assert.equal((client.match(/animation:dig-cs-marquee/g) || []).length, 1, 'no non-hover animation rule exists')
-  assert.match(client, /@keyframes dig-cs-marquee\{from\{transform:translateX\(0\)\}to\{transform:translateX\(-50%\)\}\}/, 'the loop translates half the duplicated run (seamless)')
+  assert.match(client, /\.board-cs-mrun:hover \.board-cs-run\{animation:board-cs-marquee var\(--board-cs-marquee-dur,10s\) linear infinite\}/, 'hover alone starts the scroll')
+  assert.equal((client.match(/animation:board-cs-marquee/g) || []).length, 1, 'no non-hover animation rule exists')
+  assert.match(client, /@keyframes board-cs-marquee\{from\{transform:translateX\(0\)\}to\{transform:translateX\(-50%\)\}\}/, 'the loop translates half the duplicated run (seamless)')
   assert.match(client, /const MARQUEE_PX_PER_S = 28/, 'the scroll speed is a named constant')
   assert.match(client, /box\.scrollWidth \/ 2 : box\.scrollWidth/, 'duration divides the doubled run back to one chunk')
   // CSS: the running label clips (no stale ellipsis) with a right-fade mask
   // hinting at more text; chunks stay on one line with a seam gap.
-  assert.match(cssRule('.dig-cs-mrun'), /mask-image:linear-gradient/, 'the running label fades at its right edge')
-  assert.match(cssRule('.dig-cs-mrun .dig-cs-chunk'), /padding-right:28px/, 'the seam gap equals the mask fade')
-  assert.match(cssRule('.dig-cs-mrun .dig-cs-run'), /will-change:transform/, 'the scroll rides the compositor')
+  assert.match(cssRule('.board-cs-mrun'), /mask-image:linear-gradient/, 'the running label fades at its right edge')
+  assert.match(cssRule('.board-cs-mrun .board-cs-chunk'), /padding-right:28px/, 'the seam gap equals the mask fade')
+  assert.match(cssRule('.board-cs-mrun .board-cs-run'), /will-change:transform/, 'the scroll rides the compositor')
 })
 
 
@@ -2622,11 +2665,11 @@ test('panel model picker rides the official model directories (v0.21.0, issue #1
   // Outside close rides pointerdown in capture phase (the v0.19.2 lesson:
   // the change list captures pointerdown for the rubber band).
   assert.match(client, /document\.addEventListener\('pointerdown', close, true\)/, 'outside close is a capturing pointerdown')
-  // CSS: the menu reuses the pill menu card (.dig-cs-menu) and the trigger
+  // CSS: the menu reuses the pill menu card (.board-cs-menu) and the trigger
   // carries the picker-specific chrome.
-  assert.match(cssRule('.dig-mrp-trigger'), /max-width:220px/, 'the trigger cap exists')
-  assert.match(cssRule('.dig-mrp-menu'), /max-width:300px/, 'the menu narrows to the panel')
-  assert.match(cssRule('.dig-mrp-error'), /word-break:break-word/, 'errors wrap instead of overflowing')
+  assert.match(cssRule('.board-mrp-trigger'), /max-width:220px/, 'the trigger cap exists')
+  assert.match(cssRule('.board-mrp-menu'), /max-width:300px/, 'the menu narrows to the panel')
+  assert.match(cssRule('.board-mrp-error'), /word-break:break-word/, 'errors wrap instead of overflowing')
   // Dictionary: the six picker keys exist in every gate (21 × 6).
   assert.equal((client.match(/'modelRoute\.[\w.]+':/g) || []).length, 126, 'the six picker keys exist in all 21 gates')
 })
@@ -2661,10 +2704,10 @@ test('upstream management: bind, drop and create-tracking from menus (v0.20.0, i
   // text starved the label, so long branch names cut off early. The row title
   // still carries "name → upstream" (one hover away), and the label itself
   // keeps the full remaining width with an ellipsis.
-  assert.doesNotMatch(client, /className: 'dig-row-upstream'/, 'local rows no longer print the upstream inline')
-  assert.doesNotMatch(client, /\.dig-row-upstream\{/, 'the inline rule is gone with it')
+  assert.doesNotMatch(client, /className: 'board-row-upstream'/, 'local rows no longer print the upstream inline')
+  assert.doesNotMatch(client, /\.board-row-upstream\{/, 'the inline rule is gone with it')
   assert.match(client, /const where = entry\.upstream === null \|\| entry\.upstream === undefined \? entry\.name : entry\.name \+ ' → ' \+ entry\.upstream/, 'the hover title still carries the binding')
-  assert.match(cssRule('.dig-row-label'), /text-overflow:ellipsis/, 'the label ellipsises instead of yielding width to a second column')
+  assert.match(cssRule('.board-row-label'), /text-overflow:ellipsis/, 'the label ellipsises instead of yielding width to a second column')
   // v0.21.2: on a local row the two high-frequency verbs sit 2nd/3rd (right
   // under 签出) instead of past 删除, and the fetch verb is spelled 拉取.
   assert.match(client, /isLocal \? updateItem : null,\n\s+isLocal \? pushItem : null,/, 'local rows put 拉取/推送 right under 签出')
@@ -2674,8 +2717,8 @@ test('upstream management: bind, drop and create-tracking from menus (v0.20.0, i
   // v0.21.2: selection paints a frame, never a recolour — the checked-out row
   // keeps its amber; and both seats learn about a switch immediately instead
   // of waiting for the 30s poll.
-  assert.match(client, /\.dig-row-head\.dig-row-selected\{color:var\(--dsw-alias-state-warn-primary/, 'a selected HEAD row keeps the amber label')
-  assert.match(client, /body\[data-ds-dark-theme\] \.dig-row-selected\{background:rgba\(0,0,0,\.55\)\}/, 'the dark theme paints a black selection frame')
+  assert.match(client, /\.board-row-head\.board-row-selected\{color:var\(--dsw-alias-state-warn-primary/, 'a selected HEAD row keeps the amber label')
+  assert.match(client, /body\[data-ds-dark-theme\] \.board-row-selected\{background:rgba\(0,0,0,\.55\)\}/, 'the dark theme paints a black selection frame')
   assert.match(client, /function notifyBranchSwitched\(sessionId, repoRoot, source\)/, 'the branch notifier names the acting seat')
   assert.match(client, /notifyBranchSwitched\(sessionId, repoRoot, 'panel'\)/, 'in-panel writes refresh the composer pill')
   assert.match(client, /notifyBranchSwitched\(sessionId, repoRoot, 'composer'\)/, 'a composer checkout refreshes the panel')
@@ -2684,7 +2727,7 @@ test('upstream management: bind, drop and create-tracking from menus (v0.20.0, i
   assert.match(client, /if \(repoRoot === null \|\| root !== repoRoot\) return/, 'the panel only follows a branch move in the repo on screen')
   // v0.21.2: the flat/by-directory view is a habit, not tab state — one
   // localStorage home read on mount, both writers go through the wrapper.
-  assert.match(client, /const CHANGES_GROUP_KEY = 'dsh-ide-git\.groupBy\.v1'/, 'the changes view mode has its own localStorage home')
+  assert.match(client, /const CHANGES_GROUP_KEY = 'dsh-git-board\.groupBy\.v1'/, 'the changes view mode has its own localStorage home')
   assert.match(client, /useState\(readChangesGroupBy\)/, 'the mode is seeded from that home on every mount')
   assert.match(client, /setGroupByState\(value\)\n\s+rememberChangesGroupBy\(value\)/, 'every writer persists the mode')
   assert.match(client, /onGroupBy: setGroupBy/, 'the panel and the ⋯ menu share the persisting writer')
@@ -2702,21 +2745,21 @@ test('clicking a changed file shows its diff in every chrome (v0.25.1)', () => {
     'a plain click on a changed file opens its diff')
   assert.match(client, /const stableOnDiff = useCallback\(\(item, group\) => \{[\s\S]{0,180}latestPropsRef\.current\.onDiff/,
     'the row keeps a stable diff handler while calling the latest parent closure')
-  assert.match(client, /'dig-diff-pane' \+ \(fill === true \? ' dig-diff-pane-fill' : ''\)/,
+  assert.match(client, /'board-diff-pane' \+ \(fill === true \? ' board-diff-pane-fill' : ''\)/,
     'the compact chrome can render a filling diff pane')
   assert.match(client, /const diffActive = splitTab === 'diff' && fillDiff !== null/,
     'the compact diff is a tab beside the history window (v0.26.0)')
   // v0.26.3: switching tabs must not unmount the history list — it used to lose
   // its scroll position and the commit detail its expanded state.
-  assert.match(client, /const tabPane = \(active, node\) => node === null \? null : E\('div', \{ className: 'dig-tab-pane' \+ \(active === true \? '' : ' dig-tab-pane-hidden'\) \}, node\)/,
+  assert.match(client, /const tabPane = \(active, node\) => node === null \? null : E\('div', \{ className: 'board-tab-pane' \+ \(active === true \? '' : ' board-tab-pane-hidden'\) \}, node\)/,
     'both tab bodies stay mounted, the inactive one just hides')
-  assert.match(client, /'\.dig-tab-pane\{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0\}'/,
+  assert.match(client, /'\.board-tab-pane\{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0\}'/,
     'the pane wrapper fills the tab window')
-  assert.match(client, /'\.dig-tab-pane-hidden\{display:none\}'/,
+  assert.match(client, /'\.board-tab-pane-hidden\{display:none\}'/,
     'and the hidden pane keeps its scrollTop')
   assert.match(client, /'data-action': 'diff-tab'/, 'the compact chrome has a diff tab')
   assert.match(client, /'data-action': 'history-tab'/, 'and a history tab next to it')
-  assert.match(client, /E\('div', \{ className: 'dig-pane dig-pane-changes-stack', 'data-pane': 'changes', style: paneStyle\('changes'\) \}, changesPane\)/,
+  assert.match(client, /E\('div', \{ className: 'board-pane board-pane-changes-stack', 'data-pane': 'changes', style: paneStyle\('changes'\) \}, changesPane\)/,
     'the changes list keeps the top of the compact chrome')
   assert.match(client, /compact: \['tree', 'changes'\]/,
     'the compact chrome hands its divider to the changes list, not the tabbed diff')
@@ -2725,9 +2768,9 @@ test('clicking a changed file shows its diff in every chrome (v0.25.1)', () => {
   // squeezed in at the bottom under a shrinking history list.
   assert.match(client, /stack: \['tree', 'changes'\]/,
     'the stacked chrome hands its divider to the changes list as well')
-  assert.match(client, /dig-body-stack[\s\S]{0,1400}splitTabs\(false, false\)/,
+  assert.match(client, /board-body-stack[\s\S]{0,1400}splitTabs\(false, false\)/,
     'the stacked chrome renders the shared tab strip above the history window')
-  assert.equal((client.match(/className: 'dig-pane dig-pane-main' \}, historyPane, diffGutter, diffPane/g) || []).length, 1,
+  assert.equal((client.match(/className: 'board-pane board-pane-main' \}, historyPane, diffGutter, diffPane/g) || []).length, 1,
     'only the three-column chrome still splits the diff out under the history')
   assert.match(client, /const diffPaneOf = \(fill\) => [^\n]*style: fill === true \? null : paneStyle\('diff'\)/,
     'the split pane still consumes the stored size')
@@ -2770,7 +2813,7 @@ test('the inline diff can add a right-sidebar view without closing itself (issue
   // effect runs before LineDiff's early returns so hook order stays legal.
   assert.match(client, /const shownDiffPath = diffPath === null \? \(selectedPath === null \? '' : selectedPath\) : diffPath/,
     'the header path mirrors the active file')
-  assert.match(client, /E\('span', \{ className: 'dig-mono dig-diff-path' \}, diffPathCrumbs\)/,
+  assert.match(client, /E\('span', \{ className: 'board-mono board-diff-path' \}, diffPathCrumbs\)/,
     'the header renders the mirrored path as per-level crumbs')
   assert.match(client, /onContextMenu: \(event\) => \{ event\.preventDefault\(\); diffPathMenu\(event, prefix, isFolder\) \}/,
     'every path level opens the folder/file menu on right-click')
@@ -2780,10 +2823,10 @@ test('the inline diff can add a right-sidebar view without closing itself (issue
   assert.match(client, /onActiveFile: setDiffPath/, 'the inline DiffBody forwards that report')
   // Disabled, never a silent failure: the wrapper carries the reason so a
   // disabled button (which cannot show a native title) still explains itself.
-  assert.match(client, /className: 'dig-diff-action', title: sidebarBlocked === null \? t\('diff\.sidebar\.open'\) : sidebarBlocked/,
+  assert.match(client, /className: 'board-diff-action', title: sidebarBlocked === null \? t\('diff\.sidebar\.open'\) : sidebarBlocked/,
     'the wrapper title carries either the action or the reason')
   assert.match(client, /disabled: sidebarBlocked !== null/, 'unavailable and loading both disable the button')
-  assert.ok(client.includes("'.dig-diff-action{display:inline-flex;flex:none;align-items:center}'"), 'the action sits flush in the head row')
+  assert.ok(client.includes("'.board-diff-action{display:inline-flex;flex:none;align-items:center}'"), 'the action sits flush in the head row')
   for (const key of ['diff.sidebar.open', 'diff.sidebar.unavailable', 'diff.sidebar.loading', 'diff.sidebar.failed']) {
     assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 21,
       '21 gates carry ' + key)
@@ -2840,7 +2883,7 @@ test('every repository in the workspace gets its own card (issue #37)', () => {
   // per repository, and a commit was easy to forget. The overview renders one
   // card per repository; the host routes already take { cwd, repoRoot }, so each
   // card drives them on its own and the session binding is never touched.
-  assert.match(client, /const VIEW_MODE_KEY = 'dsh-ide-git\.view\.v1'/,
+  assert.match(client, /const VIEW_MODE_KEY = 'dsh-git-board\.view\.v1'/,
     'the mode is remembered per browser, like the tree and pane state')
   assert.match(client, /return raw === 'all' \? 'all' : 'repo'/,
     'anything unrecognised falls back to the single-repository view (the default)')
@@ -2900,7 +2943,7 @@ test('every repository in the workspace gets its own card (issue #37)', () => {
   // One top bar per mode; the repository verbs belong to the cards, not the bar.
   const allBar = client.slice(client.indexOf('const allTopBar ='), client.indexOf('const topBar = allMode'))
   assert.ok(allBar.length > 0, 'the overview header exists')
-  assert.match(allBar, /dig-all-count/, 'the overview header carries the roll-up count')
+  assert.match(allBar, /board-all-count/, 'the overview header carries the roll-up count')
   assert.ok(allBar.indexOf('RepoSelect') < 0, 'the repository switcher is gone in the overview')
   assert.match(client, /const topBar = allMode === true \? allTopBar : repoTopBar/, 'one top bar per mode')
   assert.match(client, /columns === true \|\| repoRoot === null \|\| allMode === true \? null : renderRail\(false\)/,
@@ -2910,13 +2953,13 @@ test('every repository in the workspace gets its own card (issue #37)', () => {
   assert.match(client, /if \(next === 'repo' && repoRoot !== null\) void refresh\(\)/,
     'coming back re-reads the bound repository it never refreshed')
 
-  assert.ok(client.includes("'.dig-all-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px;align-items:start}'"),
-    'cards flow into as many columns as the width allows')
-  assert.ok(client.includes("'.dig-root-narrow .dig-all-grid{grid-template-columns:1fr}'"),
-    'the narrow sidebar gets exactly one column')
-  assert.ok(client.includes("'.dig-all-card{position:relative;"), 'cards are positioned inside the panel (no fixed overlays)')
-  assert.ok(client.includes("'.dig-all-diff .dig-lf-body{max-height:300px}'"), 'a card diff scrolls inside its own box')
-  assert.ok(client.includes("'.dig-icon-btn.dig-viewmode{gap:4px;width:auto;padding:0 6px;flex:none;color:var(--dsw-alias-label-secondary)}'"),
+  assert.ok(client.includes("'.board-all-grid{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:flex-start;gap:14px}'"),
+    'cards wrap into bounded columns from one shared grid')
+  assert.ok(client.includes("'.board-all-grid > .board-all-card,.board-all-grid > .board-all-clean{box-sizing:border-box;flex:1 1 440px;width:auto;min-width:0;max-width:500px}'"),
+    'dirty and clean cards share the same capped width; a trailing card never stretches to the full row')
+  assert.ok(client.includes("'.board-all-card{position:relative;"), 'cards are positioned inside the panel (no fixed overlays)')
+  assert.ok(client.includes("'.board-all-diff .board-lf-body{max-height:300px}'"), 'a card diff scrolls inside its own box')
+  assert.ok(client.includes("'.board-icon-btn.board-viewmode{gap:4px;width:auto;padding:0 6px;flex:none;color:var(--dsw-alias-label-secondary)}'"),
     'the overview toggle outranks the 20px icon-button width (PR #41)')
   for (const key of ['all.show', 'all.back', 'all.summary', 'all.retry', 'all.open']) {
     assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 21,
@@ -2994,26 +3037,26 @@ test('repo and branch switchers search on type and fold slash namespaces (v0.27.
   // without the plugin, leaving the stock opaque fallback untouched. It must
   // not depend on html.dab-input-frost: the user can keep input blur at 0
   // while still wanting a readable menu surface.
-  const pickerCard = cssRule('.dig-cs-menu.dig-cs-picker')
+  const pickerCard = cssRule('.board-cs-menu.board-cs-picker')
   assert.match(pickerCard, /background-color:var\(--dsh-any-op-menu-cordis,var\(--dsw-static-neutral-bluish-00,#fff\)\)/,
     'the picker keeps the plugin transparency variable and a theme-safe fallback')
   assert.match(pickerCard, /background-image:linear-gradient\(var\(--dsh-any-op-menu-cordis,transparent\),var\(--dsh-any-op-menu-cordis,transparent\)\)/,
     'the picker stacks the plugin fill once so a low-alpha menu still reads as a surface')
   assert.doesNotMatch(pickerCard, /backdrop-filter/,
     'the picker must not install a second backdrop root; data-cordis-panel already blurs')
-  assert.equal(client.includes("'.dab-input-frost .dig-cs-menu.dig-cs-picker{"), false,
+  assert.equal(client.includes("'.dab-input-frost .board-cs-menu.board-cs-picker{"), false,
     'the surface must not depend on the input-frost marker (blur can be 0)')
-  const menuCard = cssRule('.dig-cs-menu')
+  const menuCard = cssRule('.board-cs-menu')
   assert.doesNotMatch(menuCard, /--dsw-alias-bg-layer-[12]:/,
     'the menu must not pin the host layer tokens into every child')
   assert.match(menuCard, /background-color:var\(--dsh-any-op-menu-cordis,var\(--dsw-static-neutral-bluish-00,#fff\)\)/,
     'the menu surface falls back to the light static token, not a child-pinned alias')
-  const menuDark = cssRule('body[data-ds-dark-theme] .dig-cs-menu')
+  const menuDark = cssRule('body[data-ds-dark-theme] .board-cs-menu')
   assert.match(menuDark, /--dsw-static-neutral-bluish-850/,
     'the dark menu keeps its own static fallback (issue #15)')
-  const pickSearch = cssRule('.dig-pick-search')
+  const pickSearch = cssRule('.board-pick-search')
   assert.match(pickSearch, /background:transparent/, 'the sticky search strip paints no extra surface')
-  const pickInput = cssRule('.dig-pick-input')
+  const pickInput = cssRule('.board-pick-input')
   assert.match(pickInput, /background:transparent/, 'the search field is glass over the menu, not a white box')
 })
 
@@ -3067,8 +3110,8 @@ test('the commit detail is a drawer over the history list (issue #43)', () => {
   assert.match(client, /const historyPane = E\(HistoryList, \{/, 'the history list is unconditional')
   assert.doesNotMatch(client, /const historyPane = view === 'detail'/, 'the replacement branch is gone')
   assert.match(client, /const detailOverlay = view === 'detail'/, 'the drawer is its own overlay')
-  assert.match(client, /className: 'dig-detail-overlay'/, 'the overlay wrapper is panel-internal')
-  assert.match(client, /className: 'dig-detail-drawer'/, 'the drawer has its own surface')
+  assert.match(client, /className: 'board-detail-overlay'/, 'the overlay wrapper is panel-internal')
+  assert.match(client, /className: 'board-detail-drawer'/, 'the drawer has its own surface')
   assert.match(client, /onBack: closeDetail/, 'the drawer closes through the reset funnel')
   assert.match(client, /onKeyDown: \(event\) => \{\s*if \(event\.key !== 'Escape'\) return/, 'Escape closes the drawer')
 })
@@ -3094,4 +3137,3 @@ test('the commit menu offers an explicit view-changed-files entry (issue #43)', 
   const occurrences = client.split("'action.viewFiles'").length - 1
   assert.ok(occurrences >= 21, 'action.viewFiles must exist in ZH + EN + every LOCALES entry (saw ' + occurrences + ')')
 })
-

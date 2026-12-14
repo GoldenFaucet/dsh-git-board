@@ -1,8 +1,8 @@
-# dsh-ide-git bundle patch.
+# dsh-git-board bundle patch.
 #
 # Installed through the official CLI —
 #
-#   dsh plugin --profile <name> add dsh-ide-git
+#   dsh plugin --profile <name> add dsh-git-board
 #
 # — the command reconciles dsh.profile.bundles against installed packages and,
 # seeing this declaration, merges THIS patch exactly like the manual mount line
@@ -11,12 +11,13 @@
 # Manual mount equivalent (profile cordis.patch.yml):
 #
 #   - insert:
-#       - id: ide-git
-#         name: 'dsh-ide-git'
+#       - id: git-board
+#         name: 'dsh-git-board'
 #
-# Only the Node half loads through this row (the /dsh-ide-git/api git routes).
+# Only the Node half loads through this row (the /dsh-git-board/api git routes).
 # The web client half is served through exports["./client"] and mounted by the
-# browser boot graph; there it registers one dsh-better-sidebar tab.
+# browser boot graph; there it registers the workbench in the available DSH
+# surfaces (native sidebar / conversation view, or dsh-better-sidebar when present).
 - insert:
-    - id: ide-git
-      name: 'dsh-ide-git'
+    - id: git-board
+      name: 'dsh-git-board'

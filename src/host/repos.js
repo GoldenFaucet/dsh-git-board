@@ -1,4 +1,4 @@
-/** dsh-ide-git host: repository discovery for the picker, plus git --version. */
+/** dsh-git-board host: repository discovery for the picker, plus git --version. */
 
 import { existsSync, realpathSync, readdirSync } from 'node:fs'
 

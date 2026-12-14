@@ -1,5 +1,5 @@
 /**
- * dsh-ide-git host: shared errors, payload validation and the per-repository
+ * dsh-git-board host: shared errors, payload validation and the per-repository
  * write queue. No git process runs here; see ./git.js.
  */
 import path from 'node:path'
@@ -77,6 +77,8 @@ const WRITE_METHODS = new Set([
   'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream',
   'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull',
   'push', 'stashPush', 'stashApply', 'stashDrop', 'stashClear', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'undoApply',
+  'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort',
+  'rollbackRestore', 'rollbackUndo',
 ])
 
 function lockKeyOf(payload) {

@@ -1,16 +1,23 @@
-name: ci
+name: CI
 
-# Lightweight checks only: the smoke test is file-level (no Cordis runtime, no
-# browser). npm publishing is intentionally NOT wired up in this repo yet —
-# packaging/registry work lands after the feature set stabilises.
+# Offline checks: every suite uses Node's built-in test runner with temporary
+# Git fixtures, so no dependency install, network or browser is needed.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  smoke:
+  test:
+    name: Node 24 / npm test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -18,5 +25,5 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Smoke test
+      - name: Run test suite
         run: npm test
