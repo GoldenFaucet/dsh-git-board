@@ -15830,6 +15830,60 @@ window.__ModuleLoader__.load({
         readOnly ? null : E('button', { type: 'button', className: 'board-mini board-mini-discard', title: props.discardLabel, onClick: (event) => { event.stopPropagation(); props.onDiscard(item, props.group) } }, E(Icon, { name: 'undo', size: 12 })))
     }, (prev, next) => prev.item === next.item && prev.group === next.group && prev.t === next.t && prev.stageLabel === next.stageLabel && prev.unstageLabel === next.unstageLabel && prev.discardLabel === next.discardLabel && prev.selected === next.selected && prev.depth === next.depth && prev.onRowClick === next.onRowClick && prev.onDblClick === next.onDblClick && prev.onMenu === next.onMenu && prev.onStage === next.onStage && prev.onUnstage === next.onUnstage && prev.onDiscard === next.onDiscard)
 
+    const AI_COMMIT_LANG_KEY = 'dsh-git-board:ai-commit-lang'
+    let aiCommitLangCache = null
+    const aiCommitLangListeners = new Set()
+
+    function readAiCommitLang() {
+      if (aiCommitLangCache !== null) return aiCommitLangCache
+      try {
+        const raw = localStorage.getItem(AI_COMMIT_LANG_KEY)
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          if (parsed && typeof parsed.zh === 'boolean' && typeof parsed.en === 'boolean') {
+            aiCommitLangCache = { zh: parsed.zh, en: parsed.en }
+            return aiCommitLangCache
+          }
+        }
+      } catch (error) { void error }
+      aiCommitLangCache = { zh: true, en: false }
+      return aiCommitLangCache
+    }
+
+    function writeAiCommitLang(next) {
+      const normalized = { zh: next.zh === true, en: next.en === true }
+      aiCommitLangCache = normalized
+      try { localStorage.setItem(AI_COMMIT_LANG_KEY, JSON.stringify(normalized)) } catch (error) { void error }
+      for (const listener of aiCommitLangListeners) {
+        try { listener(normalized) } catch (error) { void error }
+      }
+      return normalized
+    }
+
+    function aiLangDirectiveOf(lang) {
+      if (lang.zh && lang.en) {
+        return 'Write a bilingual commit message with Chinese and English parallel translation: provide the complete commit message in Simplified Chinese first, followed by one blank line and the corresponding English translation.'
+      }
+      if (lang.zh) return 'Write the commit message in Simplified Chinese (简体中文).'
+      if (lang.en) return 'Write the commit message in English.'
+      return ''
+    }
+
+    function useAiCommitLang() {
+      const [lang, setLang] = useState(readAiCommitLang)
+      useEffect(() => {
+        const sync = (next) => setLang(next)
+        aiCommitLangListeners.add(sync)
+        setLang(readAiCommitLang())
+        return () => { aiCommitLangListeners.delete(sync) }
+      }, [])
+      const toggle = useCallback((key, checked) => {
+        const cur = readAiCommitLang()
+        writeAiCommitLang(Object.assign({}, cur, { [key]: checked === true }))
+      }, [])
+      return [lang, toggle]
+    }
+
     function ChangesPanel(props) {
       const t = props.t
       const summary = props.summary
@@ -15965,23 +16019,7 @@ window.__ModuleLoader__.load({
       const untracked = changes === null ? EMPTY_CHANGE_FILES : changes.untracked
       const ignored = changes === null || changes.ignored === undefined ? EMPTY_CHANGE_FILES : changes.ignored
       const total = conflicted.length + staged.length + unstaged.length + untracked.length
-      const [aiLang, setAiLang] = useState(() => {
-        try {
-          const raw = localStorage.getItem('dsh-git-board:ai-commit-lang')
-          if (raw) {
-            const parsed = JSON.parse(raw)
-            if (parsed && typeof parsed.zh === 'boolean' && typeof parsed.en === 'boolean') return parsed
-          }
-        } catch (error) { void error }
-        return { zh: true, en: false }
-      })
-      const toggleAiLang = (key, checked) => {
-        setAiLang((prev) => {
-          const next = Object.assign({}, prev, { [key]: checked })
-          try { localStorage.setItem('dsh-git-board:ai-commit-lang', JSON.stringify(next)) } catch (error) { void error }
-          return next
-        })
-      }
+      const [aiLang, toggleAiLang] = useAiCommitLang()
       const aiRun = async () => {
         setAiAsk(false)
         setAiBusy(true)
@@ -15994,10 +16032,7 @@ window.__ModuleLoader__.load({
           /* `base` carries the picked repository ({ cwd, repoRoot }) exactly like
              every other request: without it the host resolves the repository from
              the session cwd, which need not be one (several sibling repos). */
-          const langDirective = aiLang.zh && aiLang.en
-            ? 'Write the commit message in bilingual Chinese and English (中英文混写).'
-            : aiLang.zh ? 'Write the commit message in Simplified Chinese (简体中文).'
-              : aiLang.en ? 'Write the commit message in English.' : ''
+          const langDirective = aiLangDirectiveOf(readAiCommitLang())
           const basePrompt = typeof settings.prompt === 'string' ? settings.prompt.trim() : ''
           const effectivePrompt = [langDirective, basePrompt].filter(Boolean).join('\n')
           const data = await props.request('commit-message', Object.assign(
@@ -16163,6 +16198,12 @@ window.__ModuleLoader__.load({
               title: t('changes.aiQuota'),
               onClick: () => { if (message.trim() === '') void aiRun(); else setAiAsk(true) },
             }, aiBusy === true ? t('changes.aiBusy') : t('changes.aiWrite')),
+            E('label', { className: 'board-check' },
+              E('input', { type: 'checkbox', checked: aiLang.zh, onChange: (event) => toggleAiLang('zh', event.target.checked) }),
+              E('span', null, t('changes.aiLangZh'))),
+            E('label', { className: 'board-check' },
+              E('input', { type: 'checkbox', checked: aiLang.en, onChange: (event) => toggleAiLang('en', event.target.checked) }),
+              E('span', null, t('changes.aiLangEn'))),
             E(ModelRoutePicker, { sessionId: props.sessionId, t: t, ctx: props.ctx }),
             E('button', {
               type: 'button', className: 'board-btn board-btn-primary board-btn-small',
@@ -16179,12 +16220,6 @@ window.__ModuleLoader__.load({
               onClick: () => setCompactMore((value) => !value),
             }, E(Icon, { name: 'more', size: 14 })),
             compactMore === true ? E('div', { className: 'board-commit-compact-extra' },
-              E('label', { className: 'board-check' },
-                E('input', { type: 'checkbox', checked: aiLang.zh, onChange: (event) => toggleAiLang('zh', event.target.checked) }),
-                E('span', null, t('changes.aiLangZh'))),
-              E('label', { className: 'board-check' },
-                E('input', { type: 'checkbox', checked: aiLang.en, onChange: (event) => toggleAiLang('en', event.target.checked) }),
-                E('span', null, t('changes.aiLangEn'))),
               E('label', { className: 'board-check' },
                 E('input', { type: 'checkbox', checked: amend, onChange: (event) => setAmend(event.target.checked) }),
                 E('span', null, t('changes.amend'))),
@@ -21021,10 +21056,10 @@ window.__ModuleLoader__.load({
         setSplitTab('history')
       }
       const combinedBranchWorktreePane = E('div', { className: 'board-pane board-pane-main' },
-        E('div', { className: 'board-pane board-pane-half' },
+        E('div', { className: 'board-pane board-pane-branch-top' },
           E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })),
         E('div', { className: 'board-gutter board-gutter-h', 'aria-hidden': 'true' }),
-        E('div', { className: 'board-pane board-pane-half' }, worktreesPane))
+        E('div', { className: 'board-pane board-pane-wt-bottom' }, worktreesPane))
       const narrowLowerPane = diffActive
         ? E('div', { className: 'board-pane board-pane-main' },
             E('div', { className: 'board-nav-backbar' },
@@ -21074,11 +21109,15 @@ window.__ModuleLoader__.load({
         body = E('div', { className: 'board-body board-body-compact', ref: bodyRef },
           narrowStackBody)
       } else if (columns) {
+        const leftSidebarOpen = treeOpen || worktreeActive
+        const leftSidebarContent = treeOpen && worktreeActive
+          ? combinedBranchWorktreePane
+          : treeOpen
+            ? E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })
+            : worktreesPane
         body = E('div', { className: 'board-body board-body-columns', ref: bodyRef },
-          treeOpen ? E('div', { className: 'board-pane board-pane-tree', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
-          treeOpen ? gutter('tree', 'prev') : null,
-          worktreeActive ? E('div', { className: 'board-pane board-pane-tree', 'data-pane': 'worktrees' }, worktreesPane) : null,
-          worktreeActive ? E('div', { className: 'board-gutter board-gutter-v', 'aria-hidden': 'true' }) : null,
+          leftSidebarOpen ? E('div', { className: 'board-pane board-pane-tree', 'data-pane': 'tree', style: paneStyle('tree') }, leftSidebarContent) : null,
+          leftSidebarOpen ? gutter('tree', 'prev') : null,
           E('div', { className: 'board-pane board-pane-main' },
             commitDetailView !== null ? commitDetailView : historyPane,
             diffGutter,
@@ -21743,7 +21782,8 @@ window.__ModuleLoader__.load({
          hosts the changes count and the tree toggle in it). */
       '.board-split-tabs{display:flex;align-items:center;gap:4px;padding:4px 6px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       '.board-rail-badge{position:absolute;top:-1px;right:-2px;display:inline-flex;align-items:center;justify-content:center;min-width:13px;height:13px;padding:0 3px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-inverted,#fff);font-size:9px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;pointer-events:none}',
-      '.board-pane-half{flex:1 1 50%;min-height:0}',
+      '.board-pane-branch-top{flex:7 1 0;min-height:0}',
+      '.board-pane-wt-bottom{flex:3 1 0;min-height:0}',
       '.board-nav-backbar{display:flex;align-items:center;gap:8px;padding:6px 10px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
       '.board-nav-back{flex:none;padding:0 8px}',
       '.board-nav-title{flex:1;min-width:0;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',

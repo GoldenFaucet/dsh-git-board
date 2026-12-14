@@ -3256,9 +3256,9 @@ test('stage controls stay discoverable and group heads show hierarchy', () => {
     'commit button carries the pending staged count')
 })
 
-test('worktrees live inside the normal layouts (columns pane + narrow branches sub-tab), not a drawer', () => {
+test('worktrees live inside the normal layouts (combined 70/30 branch+worktree pane), not a drawer', () => {
   const columnsBody = client.slice(client.indexOf("} else if (columns) {"), client.indexOf("} else {\n        body = E('div', { className: 'board-body board-body-stack'"))
-  assert.match(columnsBody, /worktreeActive \? E\('div', \{ className: '[^']*', 'data-pane': 'worktrees' \}, worktreesPane\) : null/, 'columns toggles worktrees as its own pane beside branch tree')
+  assert.match(columnsBody, /leftSidebarOpen = treeOpen \|\| worktreeActive/, 'columns hosts branches and worktrees in one shared left sidebar')
   assert.match(client, /combinedBranchWorktreePane/, 'narrow chromes combine branches and worktrees in one view without wasting space')
   assert.match(client, /const worktreesPane = E\(WorktreesPane, \{/, 'one worktree element feeds every layout')
   assert.doesNotMatch(client, /worktreesOverlay|board-wt-drawer|board-wt-back|closeWorktrees/, 'the floating drawer, its back button and Escape hook are gone')
