@@ -14866,11 +14866,14 @@ window.__ModuleLoader__.load({
       const ref = useRef(null)
       useEffect(() => { if (ref.current !== null) ref.current.focus() }, [])
       const submit = () => { if (value.trim() !== '') props.onSubmit(value.trim()) }
+      const options = Array.isArray(props.options) && props.options.length > 0 ? props.options : null
+      const listId = options !== null ? 'board-prompt-list-' + String(props.title || 'opt').replace(/\W+/g, '') : undefined
       return E('div', { className: 'board-overlay' },
         E('div', { className: 'board-dialog' },
           E('div', { className: 'board-dialog-title' }, props.title),
           E('input', {
             ref: ref, className: 'board-input', value: value, spellCheck: false,
+            list: listId,
             placeholder: props.placeholder === undefined ? '' : props.placeholder,
             onChange: (event) => setValue(event.target.value),
             onKeyDown: (event) => {
@@ -14878,6 +14881,7 @@ window.__ModuleLoader__.load({
               if (event.key === 'Escape') { event.preventDefault(); props.onCancel() }
             },
           }),
+          options === null ? null : E('datalist', { id: listId }, options.map((opt) => E('option', { key: opt, value: opt }))),
           E('div', { className: 'board-dialog-actions' },
             E('button', { type: 'button', className: 'board-btn', onClick: props.onCancel }, props.cancelLabel),
             E('button', { type: 'button', className: 'board-btn board-btn-primary', onClick: submit }, props.okLabel))))
@@ -20149,6 +20153,9 @@ window.__ModuleLoader__.load({
                   })
                 },
               }),
+          entry.tag === true && branches !== null && Array.isArray(branches.remotes) && branches.remotes.length > 0
+            ? { id: 'deleteRemoteTag', icon: 'trash', tone: 'danger', label: t('more.tagDeleteRemote'), danger: true, disabled: blocked, reason: blocked ? t('operation.hint') : reason, run: () => setDialog({ kind: 'deleteRemoteTag', initialValue: entry.name }) }
+            : null,
           null,
           isLocal ? null : updateItem,
           isLocal ? null : pushItem,
@@ -20647,8 +20654,24 @@ window.__ModuleLoader__.load({
           if (pulled !== undefined) await run('push', { confirm: true })
         })()
       }
+      const localizeHostError = (raw) => {
+        if (typeof raw !== 'string' || raw === '' || t('title') !== 'Git 面板') return raw
+        if (/contains invalid characters/i.test(raw)) return '名称包含无效字符（不能含空格或控制字符）'
+        if (/must not be empty|is required/i.test(raw)) return '输入内容不能为空'
+        if (/nothing to describe/i.test(raw)) return '没有可生成提交信息的改动，请先修改或暂存文件'
+        if (/lock files or binary files/i.test(raw)) return '当前只有锁文件或二进制改动，无法生成提交信息'
+        if (/already being written/i.test(raw)) return '正在生成提交信息，请稍候'
+        if (/no model route|no served models/i.test(raw)) return '未配置可用模型，请先在会话或设置中选择模型'
+        if (/not a git repository/i.test(raw)) return '当前目录不是 Git 仓库'
+        if (/already exists/i.test(raw)) return '目标分支或标签已存在'
+        if (/non-fast-forward|\[rejected\]/i.test(raw)) return '推送被远端拒绝（非快进更新），请先拉取合并远端变更'
+        if (/Authentication failed|could not read Username/i.test(raw)) return '远端鉴权失败，请检查 Git 凭据或 SSH 密钥'
+        if (/Could not resolve host|Failed to connect/i.test(raw)) return '无法连接远程仓库，请检查网络或代理设置'
+        return raw
+      }
+      const displayError = errorHint !== null ? errorHint : localizeHostError(error)
       const banner = error === null ? null : E('div', { className: 'board-banner' },
-        E('span', { className: 'board-banner-text', title: errorHint === null ? undefined : error }, errorHint === null ? error : errorHint),
+        E('span', { className: 'board-banner-text', title: error }, displayError),
         errorHint !== null && (errorCode === 'push-rejected' || errorCode === 'pull-diverged')
           ? E('button', { type: 'button', className: 'board-link', onClick: syncFromBanner }, t('more.sync'))
           : null,
@@ -21746,11 +21769,13 @@ window.__ModuleLoader__.load({
         }))
       }
       if (dialog !== null && dialog.kind === 'deleteRemoteTag') {
+        const tagOptions = branches !== null && Array.isArray(branches.tags) ? branches.tags.map((item) => item.name) : []
         overlays.push(E(PromptDialog, {
           key: 'deleteRemoteTag',
           title: t('more.tagDeleteRemote'),
           placeholder: fill(t('prompt.deleteRemoteTag'), { remote: remoteNames[0] === undefined ? 'origin' : remoteNames[0] }),
-          initialValue: '',
+          initialValue: typeof dialog.initialValue === 'string' ? dialog.initialValue : (tagOptions.length === 1 ? tagOptions[0] : ''),
+          options: tagOptions,
           okLabel: t('confirm.ok'), cancelLabel: t('confirm.cancel'),
           onCancel: () => setDialog(null),
           onSubmit: (name) => { setDialog(null); void run('tagDeleteRemote', { remote: remoteNames[0] === undefined ? 'origin' : remoteNames[0], name: name, confirm: true }) },
