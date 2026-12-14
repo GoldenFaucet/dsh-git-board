@@ -8,6 +8,8 @@
 
 DeepSeek Harness（DSH）的内置 Git 面板插件。无需构建步骤，安装后即可在会话页签或侧栏中管理分支、提交历史、工作区变更与合并冲突。
 
+![三栏仓库工作台](docs/screenshots/workbench.png)
+
 ## 功能
 
 - 仓库工作台：宽屏三栏（分支树、提交图谱、变更与提交），窄侧栏自动切换为纵向布局。
@@ -17,6 +19,15 @@ DeepSeek Harness（DSH）的内置 Git 面板插件。无需构建步骤，安�
 - 全部仓库总览：一屏查看工作区内所有 Git 仓库的状态，每张卡片可独立暂存和提交。
 - 输入框状态胶囊：在对话输入框底栏显示当前仓库、分支、领先/落后与改动数量。
 - 每轮文件回退：配合 `dsh-purge` 使用时，回退对话前会先核对并恢复该轮改动的工作区文件，详见 [回退说明](docs/ROLLBACK.md)。
+
+<details>
+<summary>更多界面预览（三方冲突编辑器 / 全部仓库总览）</summary>
+
+![三方冲突编辑器](docs/screenshots/conflict.png)
+
+![全部仓库总览](docs/screenshots/overview.png)
+
+</details>
 
 ## 安装
 

@@ -8,6 +8,8 @@
 
 A Git panel plugin for DeepSeek Harness (DSH). No build step required; manage branches, commit history, working-tree changes, and merge conflicts directly in a session tab or sidebar.
 
+![Three-column repository workbench](docs/screenshots/workbench.png)
+
 ## Features
 
 - Repository workbench: three-column layout (branch tree, commit graph, changes & commit) on wide screens, switching automatically to a stacked layout in narrow sidebars.
@@ -17,6 +19,15 @@ A Git panel plugin for DeepSeek Harness (DSH). No build step required; manage br
 - All-repositories overview: inspect all Git repositories in the workspace as cards, each supporting independent staging and commits.
 - Composer status capsule: shows the active repository, branch, ahead/behind counts, and dirty file count in the chat composer bar.
 - Per-turn file rollback: when paired with `dsh-purge`, verifies and restores workspace files modified during a turn before rewinding the conversation. See [docs/ROLLBACK.md](docs/ROLLBACK.md).
+
+<details>
+<summary>More screenshots (Three-way conflict editor / All-repositories overview)</summary>
+
+![Three-way conflict editor](docs/screenshots/conflict.png)
+
+![All-repositories overview](docs/screenshots/overview.png)
+
+</details>
 
 ## Install
 
