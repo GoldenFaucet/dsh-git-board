@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "dsh-git-board",
+    "title": "Git 面板",
     "description": "A visual Git workspace for DeepSeek Harness: repository overview, branch tree, commit graph, changes and line diffs, staging and commits, selectable pull strategies, and a three-way conflict resolver with per-hunk choices and manual editing."
   }
 }

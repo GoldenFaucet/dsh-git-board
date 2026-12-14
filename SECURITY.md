@@ -24,4 +24,4 @@ Maintainers will acknowledge the report, assess impact and coordinate disclosure
 - Conflict writes are restricted to repository-relative paths that remain unmerged in `git status`; manual text saves are limited to UTF-8 files of at most 1 MiB.
 - Rollback checkpoints stay under `DSH_HOME/plugin-data/dsh-git-board/rollback`. Restore verifies current content and refuses to overwrite files edited after the turn.
 - No telemetry is collected. The plugin does not store cloud tokens, Git credentials or SSH private keys. AI commit messages call the model configured in DSH only when clicked; review that model provider's data policy separately.
-- If you suspect a vulnerability in DeepSeek Harness, `dsh-better-sidebar` or `dsh-purge`, report it to the corresponding project's maintainers.
+- If you suspect a vulnerability in DeepSeek Harness or `dsh-better-sidebar`, report it to the corresponding project's maintainers.

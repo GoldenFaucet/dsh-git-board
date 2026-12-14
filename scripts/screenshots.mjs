@@ -114,7 +114,7 @@ async function openBottomPanel() {
   }
   await page.locator('.nArs4W_tabBarPlus').first().click({ timeout: 8000 })
   await settle(1500)
-  await page.getByText('Git', { exact: true }).first().click({ timeout: 8000 })
+  await page.getByText('Git 面板', { exact: true }).first().click({ timeout: 8000 })
   await settle(6000)
 }
 
@@ -174,7 +174,7 @@ try {
   await settle(3000)
   // A freshly opened right sidebar shows its start page, whose cards open a tab
   // directly — no plus menu involved.
-    await page.locator('button:visible').filter({ hasText: /^dsh-git-board$/ }).last().click({ timeout: 8000 })
+    await page.locator('button:visible').filter({ hasText: /^Git 面板$/ }).last().click({ timeout: 8000 })
   await settle(6000)
   await shot('6-right-sidebar.png')
   log('done')

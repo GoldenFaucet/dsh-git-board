@@ -18,7 +18,7 @@ DeepSeek Harness（DSH）的内置 Git 面板插件，基于现有开源项目 [
 - 三方冲突解决：并排对比 base / ours / theirs，支持逐块采纳、手动编辑保存并继续或中止当前 Git 操作。
 - 全部仓库总览：一屏查看工作区内所有 Git 仓库的状态，每张卡片可独立暂存和提交。
 - 输入框状态胶囊：在对话输入框底栏显示当前仓库、分支、领先/落后与改动数量。
-- 每轮文件回退：配合 `dsh-purge` 使用时，回退对话前会先核对并恢复该轮改动的工作区文件，详见 [回退说明](docs/ROLLBACK.md)。
+- 精准回退到对话某一处：每条用户消息提供「回退到此处」按钮，校验并恢复该消息及之后多轮的工作区文件，移除该消息及之后的对话并把原文填回输入框，详见 [回退说明](docs/ROLLBACK.md)。
 
 <details>
 <summary>更多界面预览（三方冲突编辑器 / 全部仓库总览）</summary>
@@ -54,7 +54,7 @@ npm install dsh-git-board
 - 操作系统：支持 Windows、macOS、Linux（依赖宿主机环境变量中的 `git`）。
 - 本机与远程访问：HTTP 路由挂载在 DSH Web 服务下，沿用同源/局域网信任围栏；远程部署时通过浏览器直接访问 DSH 即可使用，无需额外开放端口。
 - 宿主机运行：修改 `src/host/` 后需重启 DSH 生效，前端 `src/client.js` 刷新页面即生效。
-- 可选配套插件：安装 [`dsh-better-sidebar`](https://www.npmjs.com/package/dsh-better-sidebar) `>=0.12.0` 可在底部工作台或浮动面板打开；安装 `dsh-purge` 可启用每轮文件回退。未安装时插件仍可独立运行。
+- 可选配套插件：安装 [`dsh-better-sidebar`](https://www.npmjs.com/package/dsh-better-sidebar) `>=0.12.0` 可在底部工作台或浮动面板打开；未安装时插件仍可独立运行。
 
 ## 安全与数据
 

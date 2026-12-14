@@ -190,7 +190,7 @@ const guideCard = async () => {
     const found = page.locator(selector).first()
     if (await found.count() > 0) return found
   }
-  const described = page.locator('button').filter({ hasText: 'dsh-git-board' }).first()
+  const described = page.locator('button').filter({ hasText: 'Git 面板' }).first()
   return await described.count() > 0 ? described : null
 }
 

@@ -4,7 +4,7 @@
  *
  * What it asserts, in order:
  *   1. after a session starts inside a workspace, the conversation tab ring
- *      carries a "Git" tab (the seat our client half registers);
+ *      carries a "Git 面板" tab (the seat our client half registers);
  *   2. clicking it mounts the panel (.board-root) with repository data — the
  *      session's own cwd is the repository, resolved through the sessions
  *      service, not the sidebar props;
@@ -281,7 +281,7 @@ async function ensureConversation() {
   return await page.getByText('对话', { exact: true }).first().isVisible().catch(() => false)
 }
 
-/* The tab ring row that carries 对话; our seat renders a plain "Git" button in
+/* The tab ring row that carries 对话; our seat renders a "Git 面板" button in
    it. Scoped to the row so the sidebar's Git card never matches. */
 async function gitTabButton() {
   return page.evaluateHandle((title) => {
@@ -289,7 +289,7 @@ async function gitTabButton() {
     if (anchor === undefined) return null
     let row = anchor.closest('div, nav, ul, header')
     for (let depth = 0; depth < 5 && row !== null; depth++) {
-      const git = [...row.querySelectorAll('button, [role="tab"]')].find((el) => (el.textContent || '').trim() === 'Git')
+      const git = [...row.querySelectorAll('button, [role="tab"]')].find((el) => (el.textContent || '').trim() === 'Git 面板')
       if (git !== undefined) return git
       row = row.parentElement
     }
@@ -613,7 +613,7 @@ try {
       for (const el of document.querySelectorAll('button')) {
         const r = el.getBoundingClientRect()
         if (r.width === 0 || r.height === 0) continue
-        if ((el.textContent || '').trim() !== 'Git') continue
+        if ((el.textContent || '').trim() !== 'Git 面板') continue
         points.push({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
       }
       return points

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "dsh-git-board",
+    "title": "Git 面板",
     "description": "dsh-git-board：DeepSeek Harness 的可视化 Git 面板，提供仓库总览、分支树、提交图谱、变更与逐行差异、暂存提交、可选拉取策略，以及可逐块采用或手动编辑的三方冲突解决器。"
   }
 }

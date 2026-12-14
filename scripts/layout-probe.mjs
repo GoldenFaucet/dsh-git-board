@@ -175,7 +175,7 @@ async function openPanel() {
     const found = page.locator(selector).first()
     if (await found.count() > 0) { card = found; break }
   }
-  if (card === null) card = page.locator('button').filter({ has: page.locator('span', { hasText: 'dsh-git-board' }) }).first()
+  if (card === null) card = page.locator('button').filter({ has: page.locator('span', { hasText: 'Git 面板' }) }).first()
   if (await card.count() === 0) throw new Error('the Git card is not on the sidebar start page')
   await card.click({ timeout: 8000 })
   await settle(6000)

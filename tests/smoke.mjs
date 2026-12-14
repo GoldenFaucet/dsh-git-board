@@ -46,10 +46,14 @@ test('release bookkeeping: package.json and dsh.plugin.json agree', () => {
   assert.equal(manifest.id, 'dsh-external/dsh-git-board')
   assert.equal(pkg.license, 'MIT')
   assert.ok(exists('LICENSE'))
-  // Project name, package id and both runtime titles use the same identifier.
-  assert.equal(JSON.parse(read('locale/zh.json')).meta.title, 'dsh-git-board')
-  assert.equal(JSON.parse(read('locale/en.json')).meta.title, 'dsh-git-board')
-  assert.equal((client.match(/'title': 'dsh-git-board'/g) || []).length, 2, 'ZH and EN runtime titles match the project name')
+  // Package/id identifiers stay dsh-git-board; every visible title is the
+  // Chinese display name so tabs read the same in every UI language.
+  const displayTitle = 'Git 面板'
+  assert.equal(JSON.parse(read('locale/zh.json')).meta.title, displayTitle)
+  assert.equal(JSON.parse(read('locale/en.json')).meta.title, displayTitle)
+  const runtimeTitles = [...client.matchAll(/^ +'title': '([^']+)',$/gm)].map((match) => match[1])
+  assert.equal(runtimeTitles.length, 21, 'ZH, EN and every shipped locale expose one runtime title')
+  assert.deepEqual([...new Set(runtimeTitles)], [displayTitle], 'every runtime dictionary uses the Chinese display title')
   for (const doc of ['CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'docs/ARCHITECTURE.md', 'docs/ROLLBACK.md']) {
     assert.ok(exists(doc), 'open-source project document missing: ' + doc)
   }
@@ -430,13 +434,15 @@ test('the diff pane context menu reads the selection before the menu opens (v0.1
     'a chip that landed reads as sent even when the text leg lost its race')
 
   // The pane context rides the patch state and clears wherever the patch does
-  // (pickRepo, selectCommit, onBack, pane close, view switch).
+  // (pickRepo, selectCommit, detail close, inline pane close). Switching the
+  // main pane to the worktree tab keeps the loaded diff, exactly like the
+  // history/diff tabs already do.
   assert.match(client, /const \[diffContext, setDiffContext\] = useState\(null\)/)
   // v0.27: the clear moved into one resetDiff funnel so it could also bump
-  // the request stamp and drop the dedupe window; the five entry points call it.
+  // the request stamp and drop the dedupe window; those entry points call it.
   assert.match(client, /const resetDiff = useCallback\(\(\) => \{[\s\S]*?setDiffContext\(null\)/)
   const resets = (client.match(/resetDiff\(\)/g) || []).length
-  assert.ok(resets >= 5, 'the diff context must clear wherever the patch clears (saw ' + resets + ' resetDiff calls)')
+  assert.ok(resets >= 4, 'the diff context must clear wherever the patch clears (saw ' + resets + ' resetDiff calls)')
   // v0.14: the open verbs moved into ONE funnel, showDiff (external preview
   // first, inline pane as the fallback). The context contract survives
   // verbatim inside the funnel's inline legs.
@@ -811,7 +817,7 @@ test('host half keeps the destructive-confirm guards', () => {
 })
 
 test('host half exposes the method table the client calls', () => {
-  const methods = ['summary', 'changes', 'stats', 'branches', 'log', 'me', 'merge-point', 'commitDetail', 'diff', 'compare', 'repos', 'openRepo', 'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream', 'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull', 'push', 'stashList', 'stashPush', 'stashApply', 'stashDrop', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'gitLogs', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'rebaseAbort', 'stashClear', 'undoList', 'undoApply', 'version', 'diagnostics', 'conflictGet', 'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort', 'rollbackStatus', 'rollbackRestore', 'rollbackUndo']
+  const methods = ['summary', 'changes', 'stats', 'branches', 'log', 'me', 'merge-point', 'commitDetail', 'diff', 'compare', 'repos', 'openRepo', 'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream', 'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull', 'push', 'stashList', 'stashPush', 'stashApply', 'stashDrop', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'gitLogs', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'rebaseAbort', 'stashClear', 'undoList', 'undoApply', 'version', 'diagnostics', 'conflictGet', 'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort', 'rollbackStatus', 'rollbackToPoint', 'rollbackRestore']
   for (const method of methods) {
     if (method === 'merge-point') { assert.match(host, /^  'merge-point': mergePoint,$/m, 'host method missing: merge-point'); continue }
     if (method === 'branch-upstream') { assert.match(host, /^  'branch-upstream': branchUpstream,$/m, 'host method missing: branch-upstream'); continue }
@@ -823,16 +829,39 @@ test('host half exposes the method table the client calls', () => {
   }
 })
 
-test('purge rewind POST is bridged to file checkpoint restore with automatic undo on failure', () => {
-  const start = client.indexOf('function installPurgeFileRollbackBridge(')
-  const end = client.indexOf('function apply(ctx)', start)
-  assert.ok(start >= 0 && end > start, 'the rollback bridge function must exist')
-  const bridge = client.slice(start, end)
-  assert.match(bridge, /pathname\.endsWith\('\/dsh-purge\/rewind'\)/, 'only the purge rewind POST is intercepted')
-  assert.match(bridge, /request\('rollbackRestore', \{ sessionId: sessionId \}\)/, 'files are restored before purge rewinds the conversation')
-  assert.match(bridge, /error\.code === 'no-checkpoint'[\s\S]*?originalFetch\.call\(window, input, init\)/, 'a session without a checkpoint keeps purge conversation-only behavior')
-  assert.equal((bridge.match(/request\('rollbackUndo', \{ sessionId: sessionId \}\)/g) || []).length, 2, 'purge failure and network failure both undo the file restore')
-  assert.match(client, /ctx\.effect\(\(\) => installPurgeFileRollbackBridge\(\),/, 'the bridge is installed and disposed with the plugin')
+test('undo-to-point UI injects a per-message action, confirmation/error feedback, composer fill and persistent hide guard', () => {
+  assert.match(client, /function RollbackPointAction\(props\) \{/, 'the per-message action component must exist')
+  assert.match(client, /rollbackSlots\.inject\('conversation\.chat\.user-actions', \(\) => rollbackSlots\.register\(/,
+    'the action rides the official user-message action list slot')
+  assert.match(client, /name: 'conversation\.chat\.user-actions', id: ROLLBACK_POINT_SLOT_ID, order: 20, locale: LOCALE_NS/,
+    'the action slot registration carries a stable id and locale')
+  assert.match(client, /className: 'board-rw-point'/, 'the action renders an icon button in the message action row')
+  assert.match(client, /title: label,[\s\S]*?'aria-label': label,/, 'the icon button has a tooltip/label')
+  assert.match(client, /request\('rollbackToPoint', \{ sessionId: sessionId, messageId: messageId \}\)/,
+    'confirming calls the precise rollback host method for this message')
+  assert.match(client, /data-rollback-confirm/, 'the action opens a confirmation popover')
+  assert.match(client, /role: 'alert'/, 'rollback failures render an alert in the confirmation popover')
+  assert.match(client, /setRollbackHiddenTurns\(sessionId, hidden\)/, 'a successful rollback hides the returned turns')
+  assert.match(client, /fillComposerDraft\(ctx, sessionId, typeof result\.text === 'string' \? result\.text : ''\)/,
+    'the target message text is put back into the composer')
+  assert.match(client, /function fillComposerDraft\(ctx, sessionId, text\) \{[\s\S]*?input\.setDraft\(/,
+    'the composer fill uses the SessionInput draft facade')
+  assert.match(client, /function RollbackVisibilityGuard\(props\) \{[\s\S]*?request\('rollbackStatus', \{ sessionId: sessionId \}\)/,
+    'the reload guard fetches persisted hidden turns')
+  assert.match(client, /name: 'conversation\.input\.left', id: ROLLBACK_VISIBILITY_SLOT_ID, order: 21, locale: LOCALE_NS/,
+    'the guard mounts with the conversation composer row')
+  assert.match(client, /querySelectorAll\('\[data-chat-flow\] \[data-chat-turn\]'\)/,
+    'rendered conversation rows are matched by their turn number')
+  assert.match(client, /\[data-board-rewound="1"\]\{display:none!important\}/,
+    'hidden turns are removed from the rendered page')
+  assert.match(client, /\.board-rw-confirm\{position:absolute;/, 'the confirmation popover stays positioned inside the host flow')
+  assert.match(client, /ctx\.effect\(\(\) => installRollbackVisibility\(\), 'dsh-git-board: rollback visibility'\)/,
+    'the visibility observer is installed and disposed with the plugin')
+  assert.doesNotMatch(client, /window\.fetch\s*=/, 'rollback must not monkey-patch host fetch routes')
+  for (const key of ['rollback.toPoint', 'rollback.confirm', 'rollback.confirmDetail', 'rollback.confirmOk', 'rollback.cancel', 'rollback.busy', 'rollback.failed']) {
+    assert.equal((client.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length, 21,
+      '21 dictionaries carry ' + key)
+  }
 })
 
 test('composer row is compacted and locked to one line at narrow widths', () => {
@@ -840,7 +869,7 @@ test('composer row is compacted and locked to one line at narrow widths', () => 
   assert.match(client, /\[data-dsh-git-plus-row\]\{flex-wrap:nowrap!important;column-gap:8px!important\}/, 'the row never wraps into a second line')
   assert.match(client, /parent\.hasAttribute\('data-dct-row'\) === true/, 'the row is recognised after dsh-composer-toolbar locks it to nowrap')
   assert.match(client, /parent\.querySelector\('button\[class\*="primary"\]'\) !== null/, 'the row is found by its primary action, not only by host wrapping')
-  assert.match(client, /const next = width >= 840 \? 'wide' : width >= 700 \? 'medium' : 'narrow'/, 'width tiers follow the measured row with room reserved for the repository name')
+  assert.match(client, /const next = width >= 760 \? 'wide' : width >= 520 \? 'medium' : 'narrow'/, 'width tiers follow the measured row with room reserved for the repository name')
   assert.match(cssRule('.board-cs-context'), /background:transparent/, 'the Git context group has no default fill')
   assert.match(cssRule('.board-cs-segment'), /padding:0 4px/, 'Git trigger hit areas are narrower than the old 7px padding')
   assert.doesNotMatch(client, /data-density="narrow"\] \.board-cs-repo\{display:none\}/, 'the narrow tier keeps the repository selector available')
@@ -2140,10 +2169,14 @@ test('the remote branch tree folds by path like the local one (v0.19.9)', () => 
   const end = client.indexOf('\n    function ', start + 10)
   assert.ok(end > start, 'remoteTreeStripOf must be followed by a sibling function')
   const strip = new Function(client.slice(start, end) + '; return remoteTreeStripOf')()
-  assert.equal(strip(['origin/feature/a', 'origin/feature/b', 'origin/main', 'origin/fix/c']), 'origin/')
+  // Always keep the "<remote>/" prefix so single-remote repos still show the
+  // remote folder (e.g. "origin > main") instead of a bare "main" that looks
+  // identical to local branches.
+  assert.equal(strip(['origin/feature/a', 'origin/feature/b', 'origin/main', 'origin/fix/c']), '', 'single remote keeps its remote folder prefix')
   assert.equal(strip(['origin/a', 'upstream/b']), '', 'mixed remotes keep full names')
   assert.equal(strip(['origin/main', 'main']), '', 'a bare name beside prefixed ones keeps full names')
   assert.equal(strip([]), '')
+  assert.match(client, /kind === 'remote' \? 'cloud'/, 'remote branches render with the cloud icon')
   // Wiring: the remote section joins the grouped renderer under its own fold
   // namespace (its folder state stays independent of the local one), and the
   // visible-leaves mirror walks the SAME tree so Shift-ranges and Ctrl+A
@@ -2749,8 +2782,8 @@ test('clicking a changed file shows its diff in every chrome (v0.25.1)', () => {
     'the row keeps a stable diff handler while calling the latest parent closure')
   assert.match(client, /'board-diff-pane' \+ \(fill === true \? ' board-diff-pane-fill' : ''\)/,
     'the compact chrome can render a filling diff pane')
-  assert.match(client, /const diffActive = splitTab === 'diff' && fillDiff !== null/,
-    'the compact diff is a tab beside the history window (v0.26.0)')
+  assert.match(client, /const diffActive = view !== 'worktrees' && splitTab === 'diff' && fillDiff !== null/,
+    'the diff is a tab beside the history window and yields to the worktree tab (v0.26.0)')
   // v0.26.3: switching tabs must not unmount the history list — it used to lose
   // its scroll position and the commit detail its expanded state.
   assert.match(client, /const tabPane = \(active, node\) => node === null \? null : E\('div', \{ className: 'board-tab-pane' \+ \(active === true \? '' : ' board-tab-pane-hidden'\) \}, node\)/,
@@ -2772,8 +2805,8 @@ test('clicking a changed file shows its diff in every chrome (v0.25.1)', () => {
     'the stacked chrome hands its divider to the changes list as well')
   assert.match(client, /board-body-stack[\s\S]{0,1400}splitTabs\(false, false\)/,
     'the stacked chrome renders the shared tab strip above the history window')
-  assert.equal((client.match(/className: 'board-pane board-pane-main' \}, historyPane, diffGutter, diffPane/g) || []).length, 1,
-    'only the three-column chrome still splits the diff out under the history')
+  assert.match(client, /tabPane\(worktreeActive === false, E\(Fragment, null, historyPane, diffGutter, diffPane\)\)/,
+    'the three-column chrome keeps its history + diff split mounted behind the worktree tab')
   assert.match(client, /const diffPaneOf = \(fill\) => [^\n]*style: fill === true \? null : paneStyle\('diff'\)/,
     'the split pane still consumes the stored size')
   assert.match(client, /setSelectedPath\(seed\.path === undefined \? null : seed\.path\)/,
@@ -3101,7 +3134,8 @@ test('closing a diff invalidates the in-flight response and the dedupe window (v
   assert.match(client, /onBack: closeDetail/, 'leaving commit detail goes through that funnel')
   assert.match(client, /onClick: \(\) => \{ resetDiff\(\); setSelectedPath\(null\); setSplitTab\('history'\) \}/,
     'closing the diff pane cancels a pending patch request')
-  assert.match(client, /entry\.run = \(\) => \{ resetDiff\(\); setView\(view === 'worktrees'/, 'switching views does too')
+  assert.match(client, /entry\.run = \(\) => setView\(view === 'worktrees' \? 'history' : 'worktrees'\)/,
+    'switching to the worktree tab keeps an already loaded diff for the return trip')
   assert.doesNotMatch(client, /entry\.run = \(\) => \{ setPatch\(''\)/, 'no clear path bypasses resetDiff')
 })
 
@@ -3228,14 +3262,42 @@ test('stage controls stay discoverable and group heads show hierarchy', () => {
     'commit button carries the pending staged count')
 })
 
-test('worktrees open in a non-modal drawer with a clear back control and Escape', () => {
-  assert.match(client, /const worktreesOverlay = view === 'worktrees'/, 'worktrees overlay is its own drawer')
-  assert.match(client, /className: 'board-detail-drawer board-wt-drawer'/, 'the drawer reuses the non-modal side drawer surface')
-  assert.match(client, /className: 'board-wt-back'/, 'the drawer header carries a dedicated back control')
-  assert.match(client, /'← ' \+ t\('worktrees\.back'\)/, 'the back control is labelled with a clear arrow and text')
-  assert.match(client, /document\.addEventListener\('keydown', onKeyDown\)/, 'Escape closes the worktree drawer')
-  assert.match(client, /worktreesOverlay,/, 'the worktree drawer is mounted outside the body')
-  assert.doesNotMatch(client, /else if \(view === 'worktrees'\) \{/, 'worktrees no longer replace the main workbench')
+test('worktrees live inside the normal layouts as a main-pane tab, not a drawer', () => {
+  // Stack and compact (the narrow right sidebar and the bottom workbench when
+  // stacked) already share one tabbed window for history and diff. Worktrees
+  // join that strip and keep the changes list, commit box and branch tree in
+  // place; there is no back button or Escape handler because it is no longer a
+  // dialog layered over the panel.
+  const stripStart = client.indexOf('const splitTabs = (')
+  const stripEnd = client.indexOf('const tabPane = (', stripStart)
+  const strip = client.slice(stripStart, stripEnd)
+  assert.match(strip, /'data-action': 'worktrees-tab'/, 'the shared main-pane strip carries a worktree tab')
+  assert.match(strip, /'data-active': worktreeActive \? 'true' : 'false'/, 'the tab reflects the active main-pane view')
+  assert.match(strip, /onClick: \(\) => setView\('worktrees'\)/, 'choosing it updates the same view state as the rail')
+  assert.match(strip, /t\('worktrees\.title'\)/, 'the tab reuses the translated worktree label')
+  assert.match(strip, /withDiff === false \? null : E\('button'/, 'columns hides the diff tab because it already splits the diff under history')
+
+  const compactBody = client.slice(client.indexOf("} else if (compact) {"), client.indexOf("} else if (columns) {"))
+  const columnsBody = client.slice(client.indexOf("} else if (columns) {"), client.indexOf("} else {\n        body = E('div', { className: 'board-body board-body-stack'"))
+  const stackBody = client.slice(client.indexOf("body = E('div', { className: 'board-body board-body-stack'"), client.indexOf('/* ---------- overlays ---------- */'))
+  for (const [name, section] of [['compact', compactBody], ['columns', columnsBody], ['stack', stackBody]]) {
+    assert.match(section, /tabPane\(worktreeActive, worktreesPane\)|tabPane\(true, worktreesPane\)/, name + ' mounts the worktree list inside its main pane')
+    assert.match(section, /splitTabs\(/, name + ' keeps the main-pane strip')
+  }
+  assert.match(columnsBody, /splitTabs\(false, false, false\)/, 'columns offers only the history/worktree switch; diff stays beside history')
+  assert.match(columnsBody, /tabPane\(worktreeActive === false, E\(Fragment, null, historyPane, diffGutter, diffPane\)\)/,
+    'columns hides rather than unmounts the familiar history+diff split while worktrees are active')
+  assert.match(columnsBody, /tabPane\(worktreeActive, worktreesPane\)/, 'columns swaps the middle pane through the same hidden-tab helper')
+  assert.doesNotMatch(columnsBody, /worktreeActive\s*\n?\s*\?\s*tabPane/,
+    'no ternary unmounts history, diff or worktrees when the columns tab changes')
+  assert.match(stackBody, /tabPane\(historyActive, historyPane\)[\s\S]*fillDiff === null \? null : tabPane\(diffActive, fillDiff\)[\s\S]*tabPane\(worktreeActive, worktreesPane\)/,
+    'stack keeps history and diff mounted beside the new worktree tab')
+
+  assert.match(client, /const worktreesPane = E\(WorktreesPane, \{/, 'one worktree element feeds every layout')
+  assert.doesNotMatch(client, /worktreesOverlay|board-wt-drawer|board-wt-back|closeWorktrees/, 'the floating drawer, its back button and Escape hook are gone')
+  assert.match(client, /setSelectedPath\(seed\.path === undefined \? null : seed\.path\)[\s\S]{0,900}setView\(\(current\) => current === 'worktrees' \? 'history' : current\)/,
+    'opening an inline diff leaves the worktree tab so the diff is actually visible')
+  assert.match(client, /setView\('history'\)\s*setSplitTab\('history'\)/, 'picking a worktree repository returns every chrome to history')
 })
 
 test('single click previews diffs while modifier clicks stay pure multi-select', () => {

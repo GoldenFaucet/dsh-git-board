@@ -78,7 +78,7 @@ const WRITE_METHODS = new Set([
   'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull',
   'push', 'stashPush', 'stashApply', 'stashDrop', 'stashClear', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'undoApply',
   'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort',
-  'rollbackRestore', 'rollbackUndo',
+  'rollbackToPoint', 'rollbackRestore',
 ])
 
 function lockKeyOf(payload) {

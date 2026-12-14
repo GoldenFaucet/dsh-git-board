@@ -1,6 +1,6 @@
 # Contributing / 参与贡献
 
-Thanks for improving dsh-git-board. Before filing an issue or pull request, check whether the problem belongs to this repository rather than to DeepSeek Harness itself, `dsh-better-sidebar` or `dsh-purge`.
+Thanks for improving dsh-git-board. Before filing an issue or pull request, check whether the problem belongs to this repository rather than to DeepSeek Harness itself or `dsh-better-sidebar`.
 
 ## Development setup
 

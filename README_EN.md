@@ -18,7 +18,7 @@ A Git panel plugin for DeepSeek Harness (DSH), built on top of [KannaKuron/dsh-i
 - Three-way conflict editor: side-by-side base / ours / theirs view with per-hunk resolution, manual editing, and continue/abort controls.
 - All-repositories overview: inspect all Git repositories in the workspace as cards, each supporting independent staging and commits.
 - Composer status capsule: shows the active repository, branch, ahead/behind counts, and dirty file count in the chat composer bar.
-- Per-turn file rollback: when paired with `dsh-purge`, verifies and restores workspace files modified during a turn before rewinding the conversation. See [docs/ROLLBACK.md](docs/ROLLBACK.md).
+- Undo to a point: every user message has an **Undo to this point** action that verifies and restores workspace files across that message and later turns, removes that message and everything after it, and puts the original text back into the composer. See [docs/ROLLBACK.md](docs/ROLLBACK.md).
 
 <details>
 <summary>More screenshots (Three-way conflict editor / All-repositories overview)</summary>
@@ -54,7 +54,7 @@ Starting with 0.4.0, legacy namespaces are no longer supported. The package name
 - Operating systems: works on Windows, macOS, and Linux using the host `git` binary.
 - Local and remote hosts: HTTP routes mount under the DSH web server and inherit its same-origin / LAN trust boundary; remote deployments work through the browser with no extra ports required.
 - Runtime reload: changes under `src/host/` require restarting DSH; `src/client.js` takes effect on page reload.
-- Optional companions: [`dsh-better-sidebar`](https://www.npmjs.com/package/dsh-better-sidebar) `>=0.12.0` enables bottom dock and floating panes; `dsh-purge` enables per-turn file rollback. Both are optional.
+- Optional companions: [`dsh-better-sidebar`](https://www.npmjs.com/package/dsh-better-sidebar) `>=0.12.0` enables bottom dock and floating panes. It is optional.
 
 ## Security & Data
 

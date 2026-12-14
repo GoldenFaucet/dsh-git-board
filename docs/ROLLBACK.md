@@ -1,27 +1,28 @@
-# Per-turn file rollback
+# Undo to a point
 
-Per-turn file checkpoints ship with the plugin. They let "rewind this turn" undo the workspace files changed by that turn as well as the conversation. The conversation rewind button is provided by the optional `dsh-purge` plugin; without it, the host APIs still expose checkpoint status and restore.
+Every user message has an **Undo to this point** action in its action row. Rewinding to a message restores workspace files to the state before that message, removes that message and every later turn from the conversation, and puts the original message text back into the composer. The feature ships with `dsh-git-board` alone.
 
 ## What is recorded
 
-- `turn/start` stores the workspace baseline before the turn. `tools/pre-execute` waits for that baseline so a tool cannot write before the snapshot exists. `turn/end` stores the final state.
-- Checkpoints are stored under `DSH_HOME/plugin-data/dsh-git-board/rollback`, never inside the managed repository.
-- The latest 24 checkpoints per session are kept. Objects are content-addressed, so identical content is not duplicated.
-- Scope: regular files and symlinks under the session working directory. Omitted: `.git`, `.hg`, `.svn`, `node_modules`, `.tmp`, `.venv`, caches, `dist` / `build` / `target`, `backup-*` directories, and single files larger than 8 MiB. Dependency installs, generated build output and oversized assets are therefore not guaranteed to be restorable.
+- `turn/start` stores the workspace baseline before the turn runs. `tools/pre-execute` waits for the baseline so tools cannot write before the snapshot exists. The turn-opening `user/message` is linked to the turn by message id, text and event seq. `turn/end` stores the final workspace state.
+- Checkpoints live under `DSH_HOME/plugin-data/dsh-git-board/rollback`, never inside the managed repository. Rewind ranges are stored beside them in `rewinds.json`.
+- The latest 24 checkpoints per session are kept. Content-addressed blobs avoid duplicating identical files.
+- Scope: regular files and symlinks under the session working directory. Omitted: `.git`, `.hg`, `.svn`, `node_modules`, `.tmp`, `.venv`, caches, `dist` / `build` / `target`, `backup-*` directories, and files larger than 8 MiB.
 
-## Restore rules
+## Rewind rules
 
-1. Only paths changed during that turn are touched: modified, deleted, newly created and binary files.
-2. Before restoring, the current content is compared with the recorded end-of-turn content. If a file was changed afterwards by the user or another turn, restore refuses to overwrite it and reports the conflicting paths.
-3. Working-tree overwrites that support undo return an undo handle so the original content can be recovered.
-4. For `dsh-purge`, the client bridges `POST /dsh-purge/rewind`: it restores files first, then requests the conversation rewind. If the rewind request fails, the client attempts to undo the file restoration. Turns without checkpoints keep purge's original conversation-only behavior.
+1. A rewind targets a user message id (or a turn index). Files are verified and restored turn by turn from the latest completed turn back through the target turn.
+2. Before touching the workspace, the current content of every changed path is compared with the recorded end-of-turn state for its turn. If the user or another turn changed a file afterwards, the rewind refuses to overwrite it and reports the conflicting paths.
+3. Conversation truncation uses the DSH session log: an empty `user/message` surface replacement marker with id prefix `board-rewind-` replaces the target message and every later model-visible surface node. The marker is durable, so a reload cannot restore the removed messages. The host wraps `session.deriveMessages()` to keep the empty marker out of model history and flushes the session when available.
+4. Persisted rewind ranges hide the target and later rendered turns on the conversation page, including after a page reload. The client also fills the composer draft with the target message's original text.
+5. Truncation is atomic with the file restore: if appending the surface marker fails, the restored workspace files are put back and the request fails without changing conversation state.
 
 ## Host APIs
 
 | Method | Purpose |
 | --- | --- |
-| `rollbackStatus` | Report checkpoint availability for a turn or session. |
-| `rollbackRestore` | Restore pre-turn files for a checkpoint after content verification. |
-| `rollbackUndo` | Undo a completed restore and return to the post-turn files. |
+| `rollbackStatus` | Report available checkpoints, message ids/texts, and persisted hidden turn ranges. |
+| `rollbackToPoint` | Restore files through the target message/turn, truncate the conversation at that message, and return the message text and hidden turns. |
+| `rollbackRestore` | Compatibility alias for `rollbackToPoint` (defaults to the latest completed turn). |
 
-These methods use the same routed POST transport and trust fence as other host methods. Restore/undo are writes and enter the per-repository write queue.
+All methods use the routed POST transport and trust fence. `rollbackToPoint` and `rollbackRestore` are writes and enter the per-repository write queue.

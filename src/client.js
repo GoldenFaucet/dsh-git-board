@@ -110,7 +110,7 @@ window.__ModuleLoader__.load({
     /* ============================== i18n ============================== */
 
     const ZH = {
-      'title': 'dsh-git-board',
+      'title': 'Git 面板',
       'description': '仓库总览、分支图谱、变更提交与三方冲突解决',
       'repo.label': '仓库',
       'repo.workspace': '工作区',
@@ -480,7 +480,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': '工作树',
         'worktrees.new': '新建工作树',
         'worktrees.prune': '清理失效记录',
-        'worktrees.back': '返回',
         'worktrees.current': '当前',
         'worktrees.primary': '主工作树',
         'worktrees.locked': '已锁定',
@@ -611,10 +610,17 @@ window.__ModuleLoader__.load({
       'all.summary': '{repos} 个仓库 · {changes} 处改动',
       'all.retry': '重试',
       'all.open': '打开仓库',
+      'rollback.toPoint': '回退到此处',
+      'rollback.confirm': '回退到此处？',
+      'rollback.confirmDetail': '将恢复该消息之前的工作区文件，并移除该消息及之后的对话。',
+      'rollback.confirmOk': '确认回退',
+      'rollback.cancel': '取消',
+      'rollback.busy': '正在回退…',
+      'rollback.failed': '回退失败：',
     }
 
     const EN = {
-      'title': 'dsh-git-board',
+      'title': 'Git 面板',
       'description': 'Repository overview, commit graph, staging and three-way conflict resolution',
       'repo.label': 'Repository',
       'repo.workspace': 'workspace',
@@ -984,7 +990,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'Worktrees',
         'worktrees.new': 'New worktree',
         'worktrees.prune': 'Prune stale entries',
-        'worktrees.back': 'Back',
         'worktrees.current': 'Current',
         'worktrees.primary': 'Primary',
         'worktrees.locked': 'Locked',
@@ -1115,6 +1120,13 @@ window.__ModuleLoader__.load({
       'all.summary': '{repos} repositories · {changes} changes',
       'all.retry': 'Retry',
       'all.open': 'Open repository',
+      'rollback.toPoint': 'Undo to this point',
+      'rollback.confirm': 'Undo to this point?',
+      'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+      'rollback.confirmOk': 'Undo',
+      'rollback.cancel': 'Cancel',
+      'rollback.busy': 'Undoing…',
+      'rollback.failed': 'Undo failed: ',
     }
 
     /* Third-language dictionaries, keyed by lowercase BCP-47 tag. Every entry
@@ -1190,7 +1202,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'IDE 級 Git 面板:分支樹 / 提交圖譜 / 變更',
         'repo.label': '存放庫',
         'repo.workspace': '工作區',
@@ -1560,7 +1572,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': '工作樹',
         'worktrees.new': '新增工作樹',
         'worktrees.prune': '清理失效記錄',
-        'worktrees.back': '返回',
         'worktrees.current': '目前',
         'worktrees.primary': '主工作樹',
         'worktrees.locked': '已鎖定',
@@ -1627,6 +1638,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} 個倉庫 · {changes} 處改動',
         'all.retry': '重試',
         'all.open': '開啟倉庫',
+        'rollback.toPoint': '回退到此處',
+        'rollback.confirm': '回退到此處？',
+        'rollback.confirmDetail': '將恢復該訊息之前的工作區檔案，並移除該訊息及之後的對話。',
+        'rollback.confirmOk': '確認回退',
+        'rollback.cancel': '取消',
+        'rollback.busy': '正在回退…',
+        'rollback.failed': '回退失敗：',
       },
       /* locale: zh-tw */
       'zh-tw': {
@@ -1694,7 +1712,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'IDE 級 Git 面板:分支樹 / 提交圖形 / 變更',
         'repo.label': '版本庫',
         'repo.workspace': '工作區',
@@ -2064,7 +2082,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': '工作樹',
         'worktrees.new': '新增工作樹',
         'worktrees.prune': '清理失效記錄',
-        'worktrees.back': '返回',
         'worktrees.current': '目前',
         'worktrees.primary': '主工作樹',
         'worktrees.locked': '已鎖定',
@@ -2131,6 +2148,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} 個儲存庫 · {changes} 處變更',
         'all.retry': '重試',
         'all.open': '開啟儲存庫',
+        'rollback.toPoint': '回退到此處',
+        'rollback.confirm': '回退到此處？',
+        'rollback.confirmDetail': '將恢復該訊息之前的工作區檔案，並移除該訊息及之後的對話。',
+        'rollback.confirmOk': '確認回退',
+        'rollback.cancel': '取消',
+        'rollback.busy': '正在回退…',
+        'rollback.failed': '回退失敗：',
       },
       /* locale: zh-mo */
       'zh-mo': {
@@ -2198,7 +2222,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'IDE 級 Git 面板:分支樹 / 提交圖譜 / 變更',
         'repo.label': '存放庫',
         'repo.workspace': '工作區',
@@ -2568,7 +2592,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': '工作樹',
         'worktrees.new': '新增工作樹',
         'worktrees.prune': '清理失效記錄',
-        'worktrees.back': '返回',
         'worktrees.current': '目前',
         'worktrees.primary': '主工作樹',
         'worktrees.locked': '已鎖定',
@@ -2635,6 +2658,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} 個倉庫 · {changes} 處改動',
         'all.retry': '重試',
         'all.open': '開啟倉庫',
+        'rollback.toPoint': '回退到此處',
+        'rollback.confirm': '回退到此處？',
+        'rollback.confirmDetail': '將恢復該訊息之前的工作區檔案，並移除該訊息及之後的對話。',
+        'rollback.confirmOk': '確認回退',
+        'rollback.cancel': '取消',
+        'rollback.busy': '正在回退…',
+        'rollback.failed': '回退失敗：',
       },
       /* locale: ja */
       'ja': {
@@ -2702,7 +2732,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'IDE 級の Git パネル:ブランチツリー / コミットグラフ / 変更',
         'repo.label': 'リポジトリ',
         'repo.workspace': 'ワークスペース',
@@ -3072,7 +3102,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'ワークツリー',
         'worktrees.new': '新しいワークツリー',
         'worktrees.prune': '古い記録を整理',
-        'worktrees.back': '戻る',
         'worktrees.current': '現在',
         'worktrees.primary': 'メイン',
         'worktrees.locked': 'ロック中',
@@ -3139,6 +3168,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} 個のリポジトリ · {changes} 件の変更',
         'all.retry': '再試行',
         'all.open': 'リポジトリを開く',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: ko */
       'ko': {
@@ -3206,7 +3242,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'IDE 급 Git 패널: 브랜치 트리 / 커밋 그래프 / 변경',
         'repo.label': '저장소',
         'repo.workspace': '워크스페이스',
@@ -3576,7 +3612,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': '워크트리',
         'worktrees.new': '새 워크트리',
         'worktrees.prune': '오래된 기록 정리',
-        'worktrees.back': '뒤로',
         'worktrees.current': '현재',
         'worktrees.primary': '기본',
         'worktrees.locked': '잠김',
@@ -3643,6 +3678,13 @@ window.__ModuleLoader__.load({
         'all.summary': '저장소 {repos}개 · 변경 {changes}건',
         'all.retry': '다시 시도',
         'all.open': '저장소 열기',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: de */
       'de': {
@@ -3710,7 +3752,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'Git-Panel auf IDE-Niveau: Branch-Baum / Commit-Graph / Änderungen',
         'repo.label': 'Repository',
         'repo.workspace': 'Arbeitsbereich',
@@ -4080,7 +4122,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'Worktrees',
         'worktrees.new': 'Neuer Worktree',
         'worktrees.prune': 'Verwaiste Einträge bereinigen',
-        'worktrees.back': 'Zurück',
         'worktrees.current': 'Aktuell',
         'worktrees.primary': 'Primär',
         'worktrees.locked': 'Gesperrt',
@@ -4147,6 +4188,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} Repositorys · {changes} Änderungen',
         'all.retry': 'Erneut versuchen',
         'all.open': 'Repository öffnen',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: fr */
       'fr': {
@@ -4214,7 +4262,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'Panneau Git de niveau IDE : arbre des branches / graphe des commits / modifications',
         'repo.label': 'Dépôt',
         'repo.workspace': 'espace de travail',
@@ -4584,7 +4632,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'Arbres de travail',
         'worktrees.new': 'Nouvel arbre de travail',
         'worktrees.prune': 'Nettoyer les entrées obsolètes',
-        'worktrees.back': 'Retour',
         'worktrees.current': 'Actuel',
         'worktrees.primary': 'Principal',
         'worktrees.locked': 'Verrouillé',
@@ -4651,6 +4698,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} dépôts · {changes} modifications',
         'all.retry': 'Réessayer',
         'all.open': 'Ouvrir le dépôt',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: ru */
       'ru': {
@@ -4718,7 +4772,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'Панель Git уровня IDE: дерево веток / граф коммитов / изменения',
         'repo.label': 'Репозиторий',
         'repo.workspace': 'рабочая область',
@@ -5088,7 +5142,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'Рабочие деревья',
         'worktrees.new': 'Новое рабочее дерево',
         'worktrees.prune': 'Очистить устаревшие записи',
-        'worktrees.back': 'Назад',
         'worktrees.current': 'Текущее',
         'worktrees.primary': 'Основное',
         'worktrees.locked': 'Заблокировано',
@@ -5155,6 +5208,13 @@ window.__ModuleLoader__.load({
         'all.summary': 'Репозиториев: {repos} · изменений: {changes}',
         'all.retry': 'Повторить',
         'all.open': 'Открыть репозиторий',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: pt */
       'pt': {
@@ -5222,7 +5282,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'Painel Git de nível IDE: árvore de branches / grafo de commits / alterações',
         'repo.label': 'Repositório',
         'repo.workspace': 'área de trabalho',
@@ -5592,7 +5652,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'Árvores de trabalho',
         'worktrees.new': 'Nova árvore de trabalho',
         'worktrees.prune': 'Limpar registros obsoletos',
-        'worktrees.back': 'Voltar',
         'worktrees.current': 'Atual',
         'worktrees.primary': 'Principal',
         'worktrees.locked': 'Bloqueada',
@@ -5659,6 +5718,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} repositórios · {changes} alterações',
         'all.retry': 'Tentar de novo',
         'all.open': 'Abrir repositório',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: it */
       'it': {
@@ -5726,7 +5792,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'Pannello Git di livello IDE: albero dei branch / grafo dei commit / modifiche',
         'repo.label': 'Repository',
         'repo.workspace': 'area di lavoro',
@@ -6096,7 +6162,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'Alberi di lavoro',
         'worktrees.new': 'Nuovo albero di lavoro',
         'worktrees.prune': 'Pulisci record obsoleti',
-        'worktrees.back': 'Indietro',
         'worktrees.current': 'Attuale',
         'worktrees.primary': 'Principale',
         'worktrees.locked': 'Bloccato',
@@ -6163,6 +6228,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} repository · {changes} modifiche',
         'all.retry': 'Riprova',
         'all.open': 'Apri repository',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: nl */
       'nl': {
@@ -6230,7 +6302,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'Git-paneel op IDE-niveau: branchboom / commit-graaf / wijzigingen',
         'repo.label': 'Repository',
         'repo.workspace': 'werkruimte',
@@ -6600,7 +6672,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'Werkbomen',
         'worktrees.new': 'Nieuwe werkboom',
         'worktrees.prune': 'Verouderde records opschonen',
-        'worktrees.back': 'Terug',
         'worktrees.current': 'Huidige',
         'worktrees.primary': 'Primair',
         'worktrees.locked': 'Vergrendeld',
@@ -6667,6 +6738,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} repositories · {changes} wijzigingen',
         'all.retry': 'Opnieuw proberen',
         'all.open': 'Repository openen',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: pl */
       'pl': {
@@ -6734,7 +6812,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'Panel Git na poziomie IDE: drzewo gałęzi / graf commitów / zmiany',
         'repo.label': 'Repozytorium',
         'repo.workspace': 'obszar roboczy',
@@ -7104,7 +7182,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'Drzewa robocze',
         'worktrees.new': 'Nowe drzewo robocze',
         'worktrees.prune': 'Wyczyść nieaktualne wpisy',
-        'worktrees.back': 'Wstecz',
         'worktrees.current': 'Bieżące',
         'worktrees.primary': 'Główne',
         'worktrees.locked': 'Zablokowane',
@@ -7171,6 +7248,13 @@ window.__ModuleLoader__.load({
         'all.summary': 'Repozytoria: {repos} · zmiany: {changes}',
         'all.retry': 'Ponów',
         'all.open': 'Otwórz repozytorium',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: sv */
       'sv': {
@@ -7238,7 +7322,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'Git-panel i IDE-klass: grensträd / commit-graf / ändringar',
         'repo.label': 'Arkiv',
         'repo.workspace': 'arbetsyta',
@@ -7608,7 +7692,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'Arbetsträd',
         'worktrees.new': 'Nytt arbetsträd',
         'worktrees.prune': 'Rensa inaktuella poster',
-        'worktrees.back': 'Tillbaka',
         'worktrees.current': 'Aktuellt',
         'worktrees.primary': 'Primärt',
         'worktrees.locked': 'Låst',
@@ -7675,6 +7758,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} repon · {changes} ändringar',
         'all.retry': 'Försök igen',
         'all.open': 'Öppna repo',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: tr */
       'tr': {
@@ -7742,7 +7832,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'IDE düzeyinde Git paneli: dal ağacı / commit grafiği / değişiklikler',
         'repo.label': 'Depo',
         'repo.workspace': 'çalışma alanı',
@@ -8112,7 +8202,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'Çalışma ağaçları',
         'worktrees.new': 'Yeni çalışma ağacı',
         'worktrees.prune': 'Eskimiş kayıtları temizle',
-        'worktrees.back': 'Geri',
         'worktrees.current': 'Geçerli',
         'worktrees.primary': 'Birincil',
         'worktrees.locked': 'Kilitli',
@@ -8179,6 +8268,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} depo · {changes} değişiklik',
         'all.retry': 'Yeniden dene',
         'all.open': 'Depoyu aç',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: id */
       'id': {
@@ -8246,7 +8342,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'Panel Git kelas IDE: pohon branch / grafik commit / perubahan',
         'repo.label': 'Repositori',
         'repo.workspace': 'ruang kerja',
@@ -8616,7 +8712,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'Worktree',
         'worktrees.new': 'Worktree baru',
         'worktrees.prune': 'Bersihkan catatan usang',
-        'worktrees.back': 'Kembali',
         'worktrees.current': 'Saat ini',
         'worktrees.primary': 'Utama',
         'worktrees.locked': 'Terkunci',
@@ -8683,6 +8778,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} repositori · {changes} perubahan',
         'all.retry': 'Coba lagi',
         'all.open': 'Buka repositori',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: vi */
       'vi': {
@@ -8750,7 +8852,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'Bảng Git chuẩn IDE: cây nhánh / đồ thị commit / thay đổi',
         'repo.label': 'Kho',
         'repo.workspace': 'không gian làm việc',
@@ -9120,7 +9222,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'Cây làm việc',
         'worktrees.new': 'Cây làm việc mới',
         'worktrees.prune': 'Dọn bản ghi cũ',
-        'worktrees.back': 'Quay lại',
         'worktrees.current': 'Hiện tại',
         'worktrees.primary': 'Chính',
         'worktrees.locked': 'Đã khóa',
@@ -9187,6 +9288,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} kho · {changes} thay đổi',
         'all.retry': 'Thử lại',
         'all.open': 'Mở kho lưu trữ',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: ar */
       'ar': {
@@ -9254,7 +9362,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'لوحة Git بمستوى IDE: شجرة الفروع / رسم الالتزامات / التغييرات',
         'repo.label': 'المستودع',
         'repo.workspace': 'مساحة العمل',
@@ -9624,7 +9732,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'أشجار العمل',
         'worktrees.new': 'شجرة عمل جديدة',
         'worktrees.prune': 'تنظيف السجلات القديمة',
-        'worktrees.back': 'رجوع',
         'worktrees.current': 'الحالي',
         'worktrees.primary': 'الرئيسي',
         'worktrees.locked': 'مقفل',
@@ -9691,6 +9798,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} مستودعات · {changes} تغييرات',
         'all.retry': 'إعادة المحاولة',
         'all.open': 'فتح المستودع',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: hi */
       'hi': {
@@ -9758,7 +9872,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'IDE स्तर का Git पैनल: शाखा वृक्ष / कमिट ग्राफ़ / परिवर्तन',
         'repo.label': 'रिपॉज़िटरी',
         'repo.workspace': 'कार्यक्षेत्र',
@@ -10128,7 +10242,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'वर्कट्री',
         'worktrees.new': 'नई वर्कट्री',
         'worktrees.prune': 'पुराने रिकॉर्ड साफ़ करें',
-        'worktrees.back': 'वापस',
         'worktrees.current': 'मौजूदा',
         'worktrees.primary': 'प्राथमिक',
         'worktrees.locked': 'लॉक किया गया',
@@ -10195,6 +10308,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} रिपॉज़िटरी · {changes} बदलाव',
         'all.retry': 'पुनः प्रयास',
         'all.open': 'रिपॉज़िटरी खोलें',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
       /* locale: th */
       'th': {
@@ -10262,7 +10382,7 @@ window.__ModuleLoader__.load({
         'cx.pull.hint.rebase': 'git pull --rebase: replays local commits on top of the remote branch. Each replayed commit may need conflict resolution.',
         'cx.pull.hint.ff-only': 'git pull --ff-only: updates only when fast-forward is possible and stops when the branches diverged.',
         'cx.pull.run': 'Start pull',
-        'title': 'Git',
+        'title': 'Git 面板',
         'description': 'แผง Git ระดับ IDE: ทรีแบรนช์ / กราฟคอมมิต / การเปลี่ยนแปลง',
         'repo.label': 'รีโพซิทอรี',
         'repo.workspace': 'เวิร์กสเปซ',
@@ -10632,7 +10752,6 @@ window.__ModuleLoader__.load({
         'worktrees.title': 'เวิร์กทรี',
         'worktrees.new': 'เวิร์กทรีใหม่',
         'worktrees.prune': 'ล้างบันทึกที่ค้างอยู่',
-        'worktrees.back': 'กลับ',
         'worktrees.current': 'ปัจจุบัน',
         'worktrees.primary': 'หลัก',
         'worktrees.locked': 'ถูกล็อก',
@@ -10699,6 +10818,13 @@ window.__ModuleLoader__.load({
         'all.summary': '{repos} ที่เก็บ · {changes} การเปลี่ยนแปลง',
         'all.retry': 'ลองใหม่',
         'all.open': 'เปิดที่เก็บ',
+        'rollback.toPoint': 'Undo to this point',
+        'rollback.confirm': 'Undo to this point?',
+        'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
+        'rollback.confirmOk': 'Undo',
+        'rollback.cancel': 'Cancel',
+        'rollback.busy': 'Undoing…',
+        'rollback.failed': 'Undo failed: ',
       },
     }
 
@@ -10791,18 +10917,12 @@ window.__ModuleLoader__.load({
       return kind + ':' + entry.name
     }
 
-    /* v0.19.9: the REMOTE section folds by path exactly like the local one. In
-       the common single-remote repo every row starts with the same "<remote>/"
-       prefix, which would nest every tree under one folder named after the
-       remote — noise, not grouping — so the strip applies only when EVERY name
-       shares that first segment AND carries it (a bare "main" beside
-       "origin/main" means mixed shapes and keeps full names). */
-    function remoteTreeStripOf(names) {
-      if (names.length === 0) return ''
-      const first = names.map((name) => String(name).split('/')[0])
-      if (new Set(first).size !== 1) return ''
-      const prefix = first[0] + '/'
-      return names.every((name) => String(name).startsWith(prefix) === true) ? prefix : ''
+    /* Remote branches always keep their "<remote>/" prefix so the remote name
+       (e.g. "origin") is visible as a folder under the REMOTE section, matching
+       standard Git clients and avoiding bare "main" rows that look identical to
+       local branches. */
+    function remoteTreeStripOf() {
+      return ''
     }
 
     /* Join selected values for the clipboard — one per line, the shape a
@@ -13313,6 +13433,7 @@ window.__ModuleLoader__.load({
            pull  — a solid stem pointing down: the remote lands here;
            push  — a solid stem pointing up: the local goes out. */
       fetch: [{ d: 'M8 1.5v8.3', dash: '2.4 2.6' }, { d: 'M4.6 6.4 8 9.8l3.4-3.4' }, { d: 'M3 13h10', w: 2 }],
+      cloud: { viewBox: '0 0 24 24', weight: 2, paths: ['M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'] },
       pull: ['M8 2v7.8', 'M4.6 6.4 8 9.8l3.4-3.4', 'M3 13h10'],
       push: ['M8 9.8V2.2', 'M4.6 5.6 8 2.2l3.4 3.4', 'M3 13h10'],
       plus: ['M8 3v10', 'M3 8h10'],
@@ -15009,7 +15130,7 @@ window.__ModuleLoader__.load({
       // its plain kind glyph, so a starred branch read as "not favorited".
       const starred = props.starred === true
       const tone = starred ? 'warn' : kind === 'tag' ? 'warn' : kind === 'remote' ? 'violet' : kind === 'head' ? 'success' : 'accent'
-      const glyph = kind === 'tag' ? 'tag' : kind === 'remote' ? 'fetch' : kind === 'head' ? 'star' : 'branch'
+      const glyph = kind === 'tag' ? 'tag' : kind === 'remote' ? 'cloud' : kind === 'head' ? 'star' : 'branch'
       const where = entry.upstream === null || entry.upstream === undefined ? entry.name : entry.name + ' → ' + entry.upstream
       // A single click only SELECTS (now with Shift/Ctrl+click multi-select —
       // the modifiers are resolved one level up in BranchTree): checking a
@@ -15886,6 +16007,11 @@ window.__ModuleLoader__.load({
               E('label', { className: 'board-check' },
                 E('input', { type: 'checkbox', checked: amend, onChange: (event) => setAmend(event.target.checked) }),
                 E('span', null, t('changes.amend'))),
+              E('button', {
+                type: 'button', className: 'board-btn',
+                disabled: changes === null || changes === undefined || ((changes.unstaged ? changes.unstaged.length : 0) + (changes.untracked ? changes.untracked.length : 0)) === 0 || props.busy === true,
+                onClick: () => { if (props.onStageAll !== undefined && changes !== null && changes !== undefined) props.onStageAll((changes.unstaged || []).concat(changes.untracked || [])) },
+              }, t('changes.stageAll')),
               E('button', {
                 type: 'button', className: 'board-btn board-btn-primary',
                 disabled: message.trim() === '' || props.busy === true,
@@ -16774,11 +16900,13 @@ window.__ModuleLoader__.load({
     }
 
     /* Worktrees view (v0.22.0): the repository's real working trees, read from
-       summary.worktrees (git worktree list --porcelain -z). It is a full-body
-       view rather than a fourth pane: opening one switches the panel's
-       repository to that path, and every row action stays inside the current
-       panel. Current / primary / locked / prunable trees are protected here for
-       the same reasons the host refuses them; the host is still the authority. */
+       summary.worktrees (git worktree list --porcelain -z). It is a native tab
+       body in the same pane that already hosts history and diff, so the branch
+       tree, changes and commit box stay exactly where they are in every chrome.
+       Opening a tree switches the panel's repository to that path, and every
+       row action stays inside the current panel. Current / primary / locked /
+       prunable trees are protected here for the same reasons the host refuses
+       them; the host is still the authority. */
     function WorktreesPane(props) {
       const t = props.t
       const items = Array.isArray(props.worktrees) ? props.worktrees : []
@@ -16797,12 +16925,8 @@ window.__ModuleLoader__.load({
         return badges
       }
       const removable = (item) => item.current !== true && item.primary !== true && item.locked !== true && item.prunable !== true
-      return E('div', { className: 'board-wt board-body-worktrees' },
+      return E('div', { className: 'board-wt board-body-worktrees', role: 'region', 'aria-label': t('worktrees.title') },
         E('div', { className: 'board-wt-head' },
-          E('button', {
-            type: 'button', className: 'board-wt-back', title: t('worktrees.back'),
-            onClick: props.onBack,
-          }, '← ' + t('worktrees.back')),
           E('span', { className: 'board-wt-title' }, t('worktrees.title')),
           E('span', { className: 'board-wt-count' }, String(items.length)),
           E('span', { className: 'board-topbar-spacer' }),
@@ -18501,6 +18625,7 @@ window.__ModuleLoader__.load({
         setConflictPath(null)
         resetDiff()
         setView('history')
+        setSplitTab('history')
         setPathFilter('')
       }, [sessionId, resetDiff])
 
@@ -18680,8 +18805,12 @@ window.__ModuleLoader__.load({
            again, so the inline path owns selectedPath here too. */
         setSelectedPath(seed.path === undefined ? null : seed.path)
         setDiffPath(seed.path === undefined || seed.path === null ? null : seed.path)
-        /* Compact chrome: the diff lives in a tab, so opening a file shows it. */
+        /* Stacked chromes: the diff lives in a tab, so opening a file shows it.
+           The worktree list shares that main window, so an inline diff also
+           leaves the worktree tab for history (the diff sits beside history in
+           columns, and in its own tab above it in stack/compact). */
         setSplitTab('diff')
+        setView((current) => current === 'worktrees' ? 'history' : current)
         if (seed.hash !== undefined && seed.hash !== null) {
           setDiffContext({ kind: 'commit', hash: seed.hash, subject: seed.subject || '' })
           void openDiff({ hash: seed.hash, path: seed.path })
@@ -18764,26 +18893,6 @@ window.__ModuleLoader__.load({
         setSelectedPath(null)
         resetDiff()
       }, [resetDiff])
-
-      /* The worktree view is also a non-modal side drawer over the history /
-         change workbench: opening it no longer replaces the three-column body,
-         so the main graph and changes stay visible and interactive. */
-      const closeWorktrees = useCallback(() => {
-        resetDiff()
-        setView('history')
-      }, [resetDiff])
-
-      useEffect(() => {
-        if (view !== 'worktrees') return undefined
-        if (typeof document === 'undefined') return undefined
-        const onKeyDown = (event) => {
-          if (event.key !== 'Escape' || event.defaultPrevented === true) return
-          event.stopPropagation()
-          closeWorktrees()
-        }
-        document.addEventListener('keydown', onKeyDown)
-        return () => document.removeEventListener('keydown', onKeyDown)
-      }, [view, closeWorktrees])
 
       const checkout = useCallback(async (entry) => {
         if (entry.tag === true) { void run('checkout', { branch: entry.name }); return }
@@ -19963,29 +20072,20 @@ window.__ModuleLoader__.load({
             })))
         : null
 
-      const worktreesOverlay = view === 'worktrees'
-        ? E('div', { className: 'board-detail-overlay' },
-            E('div', {
-              className: 'board-detail-drawer board-wt-drawer',
-              role: 'dialog',
-              'aria-label': t('worktrees.title'),
-              onKeyDown: (event) => {
-                if (event.key !== 'Escape') return
-                event.stopPropagation()
-                closeWorktrees()
-              },
-            }, E(WorktreesPane, {
-              t: t,
-              worktrees: worktrees,
-              busy: busy,
-              onBack: closeWorktrees,
-              onCreate: () => setDialog({ kind: 'worktreeAdd' }),
-              onPrune: () => setDialog({ kind: 'worktreePrune' }),
-              onOpen: pickRepo,
-              onCopy: (path) => copyValues([path]),
-              onRemove: (tree) => setDialog({ kind: 'worktreeRemove', tree: tree, force: false }),
-            })))
-        : null
+      /* Worktrees are a first-class view of the main pane, not an overlay:
+         stack/compact host it as a sibling tab of history/diff, and columns
+         swaps the middle history+diff split to it while tree and changes stay
+         put. One element, mounted inside the normal pane shells below. */
+      const worktreesPane = E(WorktreesPane, {
+        t: t,
+        worktrees: worktrees,
+        busy: busy,
+        onCreate: () => setDialog({ kind: 'worktreeAdd' }),
+        onPrune: () => setDialog({ kind: 'worktreePrune' }),
+        onOpen: pickRepo,
+        onCopy: (path) => copyValues([path]),
+        onRemove: (tree) => setDialog({ kind: 'worktreeRemove', tree: tree, force: false }),
+      })
 
       /* The compact chrome renders the diff INSTEAD of the changes list (the
          narrow right column has no neighbour to show it beside), so it needs a
@@ -20422,7 +20522,9 @@ window.__ModuleLoader__.load({
         else if (spec.id === 'tree') { entry.active = treeOpen; entry.run = () => foldTree(!treeOpen) }
         else if (spec.id === 'worktrees') {
           entry.active = view === 'worktrees'
-          entry.run = () => { resetDiff(); setView(view === 'worktrees' ? 'history' : 'worktrees') }
+          /* Same toggle as the in-pane tab: returning puts the main pane back
+             on whichever of history / diff was open before the worktree list. */
+          entry.run = () => setView(view === 'worktrees' ? 'history' : 'worktrees')
         }
         else if (spec.id === 'float') {
           // Label AND icon follow where the panel actually is: floating panels get
@@ -20583,27 +20685,42 @@ window.__ModuleLoader__.load({
          file flips that window to the diff tab instead of splitting the diff out
          and squeezing the history. `withCount` only matters on compact, whose
          changes head (and with it the "changes {n}" badge) is hidden; `withTree`
-         adds the tree toggle that chrome has no other way to reach. */
+         adds the tree toggle that chrome has no other way to reach.
+         Worktrees are the third tab of that same window. Columns already keeps
+         history and diff side by side, so its main pane gets a lighter strip
+         that only switches between history and worktrees (`withDiff` false):
+         no floating drawer, no separate page, same pane furniture everywhere. */
       const noDiff = patch === '' && patchLoading === false
       const fillDiff = diffPaneOf(true)
-      const splitTabs = (withCount, withTree) => E('div', { className: 'board-split-tabs' },
+      const worktreeActive = view === 'worktrees'
+      const diffActive = view !== 'worktrees' && splitTab === 'diff' && fillDiff !== null
+      const historyActive = view !== 'worktrees' && diffActive === false
+      const splitTabs = (withCount, withTree, withDiff = true) => E('div', { className: 'board-split-tabs' },
         withCount === true ? E('span', { className: 'board-compact-count' }, fill(t('seg.changes'), { n: dirty })) : null,
         E('button', {
           type: 'button',
           className: 'board-tab',
-          'data-active': splitTab === 'history' ? 'true' : 'false',
+          'data-active': historyActive ? 'true' : 'false',
           'data-action': 'history-tab',
-          onClick: () => setSplitTab('history'),
+          onClick: () => { setView('history'); setSplitTab('history') },
         }, t('seg.history')),
-        E('button', {
+        withDiff === false ? null : E('button', {
           type: 'button',
           className: 'board-tab',
-          'data-active': splitTab === 'diff' ? 'true' : 'false',
+          'data-active': diffActive ? 'true' : 'false',
           'data-action': 'diff-tab',
           disabled: noDiff,
           title: noDiff ? t('diff.empty') : t('diff.codeLabel'),
-          onClick: () => setSplitTab('diff'),
+          onClick: () => { setView('history'); setSplitTab('diff') },
         }, t('diff.codeLabel')),
+        E('button', {
+          type: 'button',
+          className: 'board-tab',
+          'data-active': worktreeActive ? 'true' : 'false',
+          'data-action': 'worktrees-tab',
+          title: t('worktrees.title'),
+          onClick: () => setView('worktrees'),
+        }, t('worktrees.title')),
         E('span', { className: 'board-topbar-spacer' }),
         withTree === true ? E('button', {
           type: 'button',
@@ -20614,14 +20731,13 @@ window.__ModuleLoader__.load({
           onClick: () => foldTree(!treeOpen),
         }, E(Icon, { name: treeOpen ? 'eye' : 'eyeOff' })) : null)
 
-      /* v0.26.3: a tabbed window keeps BOTH panes mounted and only hides the
-         inactive one. Swapping the elements out unmounted the history list (and
-         the commit detail) on every diff switch, which threw away its scroll
+      /* v0.26.3: a tabbed window keeps its panes mounted and only hides the
+         inactive ones. Swapping the elements out unmounted the history list (and
+         the commit detail) on every tab switch, which threw away its scroll
          position and the windowed list's state. `display:none` keeps the
          scrollTop (verified in Chromium). The hidden diff measures 0 tall and
          is dropped by measurePanes' `live > 0` filter, so pane geometry stays
          honest. */
-      const diffActive = splitTab === 'diff' && fillDiff !== null
       const tabPane = (active, node) => node === null ? null : E('div', { className: 'board-tab-pane' + (active === true ? '' : ' board-tab-pane-hidden') }, node)
 
       let body
@@ -20665,9 +20781,9 @@ window.__ModuleLoader__.load({
         }))
       } else if (compact) {
         /* v0.26.0: the changes list sits on TOP and the lower window is a tab
-           pair (history | diff) instead of a split — opening a file no longer
-           takes the history list away, and the changes list never disappears.
-           The diff tab only exists while there is a patch to show. */
+           set (history | diff | worktrees) instead of a split — opening a file
+           no longer takes the history list away, and the changes list never
+           disappears. The diff tab only enables while there is a patch to show. */
         body = E('div', { className: 'board-body board-body-compact', ref: bodyRef },
           treeOpen ? E('div', { className: 'board-compact-tree', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
           treeOpen ? gutter('tree', 'prev') : null,
@@ -20675,13 +20791,21 @@ window.__ModuleLoader__.load({
           gutter('changes', 'prev'),
           E('div', { className: 'board-pane board-pane-main' },
             splitTabs(true, true),
-            tabPane(diffActive === false, historyPane),
-            fillDiff === null ? null : tabPane(diffActive, fillDiff)))
+            tabPane(historyActive, historyPane),
+            fillDiff === null ? null : tabPane(diffActive, fillDiff),
+            tabPane(worktreeActive, worktreesPane)))
       } else if (columns) {
         body = E('div', { className: 'board-body board-body-columns', ref: bodyRef },
           treeOpen ? E('div', { className: 'board-pane board-pane-tree', 'data-pane': 'tree', style: paneStyle('tree') }, E(BranchTree, { t: t, branches: branches, favorites: favorites, onCheckout: checkout, onBrowse: browseBranch, onBranchMenu: branchMenu, onDeleteEntries: deleteBranchEntries, onCopyValues: copyValues, onPicksChange: onBranchPicks, clearSignal: pickEpochs.tree })) : null,
           treeOpen ? gutter('tree', 'prev') : null,
-          E('div', { className: 'board-pane board-pane-main' }, historyPane, diffGutter, diffPane),
+          E('div', { className: 'board-pane board-pane-main' },
+            splitTabs(false, false, false),
+            /* Keep the history + diff split mounted while worktrees are shown,
+               exactly like the stacked chromes: filters, scroll offsets and the
+               active file inside a multi-file diff survive a trip to worktrees
+               and back. Only the wrapper is hidden, never unmounted. */
+            tabPane(worktreeActive === false, E(Fragment, null, historyPane, diffGutter, diffPane)),
+            tabPane(worktreeActive, worktreesPane)),
           gutter('changes', 'next'),
           E('div', { className: 'board-pane board-pane-changes', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane))
       } else {
@@ -20690,13 +20814,14 @@ window.__ModuleLoader__.load({
           treeOpen ? gutter('tree', 'prev') : null,
           E('div', { className: 'board-pane board-pane-changes-stack', 'data-pane': 'changes', style: paneStyle('changes') }, changesPane),
           gutter('changes', 'prev'),
-          /* v0.26.1: below the commit box the history list and the diff share
+          /* v0.26.1: below the commit box history, diff and worktrees share
              one tabbed window — a click on a changed file flips to the diff tab
              and leaves the list (and its scroll position) alone. */
           E('div', { className: 'board-pane board-pane-main' },
             splitTabs(false, false),
-            tabPane(diffActive === false, historyPane),
-            fillDiff === null ? null : tabPane(diffActive, fillDiff)))
+            tabPane(historyActive, historyPane),
+            fillDiff === null ? null : tabPane(diffActive, fillDiff),
+            tabPane(worktreeActive, worktreesPane)))
       }
 
       /* ---------- overlays ---------- */
@@ -21131,7 +21256,6 @@ window.__ModuleLoader__.load({
           columns === true && repoRoot !== null && allMode !== true ? renderRail(true) : null,
           body),
         detailOverlay,
-        worktreesOverlay,
         gitOutput === null ? null : E(GitOutputDrawer, {
           t: t, entries: gitOutput,
           onRefresh: () => { void openGitOutput() },
@@ -21662,7 +21786,6 @@ window.__ModuleLoader__.load({
          keeps its own clicks, scroll and filters; only the drawer takes input. */
       '.board-detail-overlay{position:absolute;inset:0;z-index:50;display:flex;justify-content:flex-end;pointer-events:none}',
       '.board-detail-drawer{pointer-events:auto;box-sizing:border-box;width:min(480px,94%);height:100%;display:flex;flex-direction:column;min-height:0;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));border-left:1px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-elevation-prominent,-12px 0 28px rgba(0,0,0,.3));outline:none}',
-      '.board-detail-drawer.board-wt-drawer{width:min(540px,96%);padding:0}',
       '.board-detail-drawer .board-detail{flex:1;min-height:0}',
       '.board-detail{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto;padding:6px 8px;gap:6px}',
       '.board-detail-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
@@ -21925,12 +22048,10 @@ window.__ModuleLoader__.load({
       /* ---- worktrees view (v0.22.0) ---- */
       '.board-body-worktrees{flex-direction:column;min-width:0}',
       '.board-wt{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}',
-      '.board-wt-head{flex:none;display:flex;align-items:center;gap:5px;padding:4px 8px;min-height:26px;box-sizing:border-box;border-bottom:1px solid var(--dsw-alias-border-l1)}',
+      '.board-wt-head{flex:none;display:flex;align-items:center;gap:5px;padding:4px 8px;min-height:30px;box-sizing:border-box;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 24%,transparent)}',
       '.board-wt-title{font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.board-wt-count{flex:none;min-width:16px;padding:0 5px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:10px;line-height:16px;text-align:center;font-variant-numeric:tabular-nums}',
       '.board-wt-head .board-icon-btn{flex:none}',
-      '.board-wt-back{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;flex:none;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .12s ease,color .12s ease}',
-      '.board-wt-back:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.board-wt-scroll{flex:1;min-height:0;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:4px}',
       '.board-wt-row{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;padding:7px 8px;min-width:0;border:1px solid transparent;border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1)}',
       '.board-wt-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
@@ -22094,6 +22215,19 @@ window.__ModuleLoader__.load({
       '.board-all-clean .board-link{flex:none;margin-left:auto;font-size:12px;font-weight:500}',
       '.board-root-narrow .board-all-clean-branch{max-width:34%}',
       '.board-root-narrow .board-all-clean-note{display:none}',
+      '[data-board-rewound="1"]{display:none!important}',
+      '.board-rw-action{position:relative;display:inline-flex;align-items:center}',
+      '.board-rw-point{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;transition:color .12s ease,background .12s ease}',
+      '.board-rw-point:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-rw-point:disabled{opacity:.5;cursor:default}',
+      '.board-rw-confirm{position:absolute;right:0;top:calc(100% + 6px);z-index:40;box-sizing:border-box;width:min(260px,78vw);padding:10px;border-radius:var(--dsw-radius-md,12px);background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)));color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent,0 8px 22px rgba(0,0,0,.32));display:flex;flex-direction:column;gap:8px;text-align:left}',
+      '.board-rw-confirm-title{font-size:13px;font-weight:600;line-height:1.35}',
+      '.board-rw-confirm-detail{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);white-space:normal}',
+      '.board-rw-error{font-size:12px;line-height:1.5;color:var(--dsw-alias-state-error-primary);white-space:normal;overflow-wrap:anywhere}',
+      '.board-rw-confirm-actions{display:flex;justify-content:flex-end;gap:6px}',
+      '.board-rw-cancel{height:24px;padding:0 10px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:500;cursor:pointer}',
+      '.board-rw-confirm-ok{height:24px;padding:0 10px;border-radius:var(--dsw-radius-sm,8px);border:1px solid transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-inverted,#fff);font:inherit;font-size:12px;font-weight:600;cursor:pointer}',
+      '.board-rw-cancel:disabled,.board-rw-confirm-ok:disabled{opacity:.55;cursor:default}',
     ].concat(LANE_TRACE_RULES).join('\n')
 
     /* ============================== plugin ============================== */
@@ -22699,7 +22833,7 @@ window.__ModuleLoader__.load({
         rowNode.setAttribute('data-dsh-git-plus-row', '')
         const measure = () => {
           const width = rowNode.clientWidth || 0
-          const next = width >= 840 ? 'wide' : width >= 700 ? 'medium' : 'narrow'
+          const next = width >= 760 ? 'wide' : width >= 520 ? 'medium' : 'narrow'
           setDensity((previous) => (previous === next ? previous : next))
         }
         measure()
@@ -23400,7 +23534,7 @@ window.__ModuleLoader__.load({
     /* Only this plugin's own surfaces explain themselves. `.board-root` is the
        panel (native and better-sidebar seats alike), `.board-cs-root` the
        composer status pill, `.board-preview-root` the external diff seat. */
-    const TIP_ROOTS = '.board-root, .board-cs-root, .board-preview-root'
+    const TIP_ROOTS = '.board-root, .board-cs-root, .board-preview-root, .board-rw-action'
 
     function installHoverTips() {
       /* The SSR self-check drives apply() with a minimal document stub: it has
@@ -23570,66 +23704,163 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /* Purge's rewind button and dropdown are the conversation-side entry
-       points. Upgrade those POSTs in-place: restore the matching file
-       checkpoint first, let purge rewind the conversation, and put the files
-       back if purge refuses. A session without a checkpoint keeps purge's
-       original conversation-only behavior. */
-    function installPurgeFileRollbackBridge() {
-      if (typeof window === 'undefined' || typeof window.fetch !== 'function') return () => {}
-      const originalFetch = window.fetch
-      const wrapped = async function (input, init) {
-        let pathname = ''
-        try {
-          const raw = typeof input === 'string' ? input : (input instanceof URL ? input.href : (input !== null && input !== undefined ? input.url : ''))
-          pathname = new URL(raw, window.location.href).pathname
-        } catch (error) { void error }
-        const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase()
-        if (method !== 'POST' || !pathname.endsWith('/dsh-purge/rewind')) return originalFetch.call(window, input, init)
-        let payload = null
-        try { payload = JSON.parse(String((init && init.body) || '{}')) } catch (error) { void error }
-        const sessionId = payload !== null && typeof payload === 'object' && typeof payload.sessionId === 'string' ? payload.sessionId : ''
-        if (sessionId === '') return originalFetch.call(window, input, init)
-        let rollback = null
-        try {
-          rollback = await request('rollbackRestore', { sessionId: sessionId })
-        } catch (error) {
-          if (error !== null && error !== undefined && error.code === 'no-checkpoint') {
-            return originalFetch.call(window, input, init)
-          }
-          const message = error !== null && error !== undefined && typeof error.message === 'string' ? error.message : String(error)
-          return new Response(JSON.stringify({ ok: false, error: '文件回退失败：' + message }), {
-            status: error !== null && error !== undefined && typeof error.status === 'number' ? error.status : 409,
-            headers: { 'content-type': 'application/json; charset=utf-8' },
-          })
-        }
-        let response
-        try {
-          response = await originalFetch.call(window, input, init)
-        } catch (error) {
-          await request('rollbackUndo', { sessionId: sessionId }).catch(() => {})
-          throw error
-        }
-        let data = null
-        try { data = await response.clone().json() } catch (error) { void error }
-        if (!response.ok || data === null || data.ok !== true) {
-          await request('rollbackUndo', { sessionId: sessionId }).catch(() => {})
-          return response
-        }
-        const enriched = Object.assign({}, data, {
-          fileRollback: {
-            restored: rollback !== null && typeof rollback === 'object' ? rollback.restored === true : false,
-            changed: rollback !== null && typeof rollback === 'object' ? rollback.changed || 0 : 0,
-            turn: rollback !== null && typeof rollback === 'object' ? rollback.turn : null,
-          },
-        })
-        return new Response(JSON.stringify(enriched), {
-          status: response.status, statusText: response.statusText,
-          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-        })
+    /* ---- rollback to this point ----
+       The per-message action rides the host's official user-actions list slot;
+       the guard in the composer row fetches persisted hidden turns after a
+       reload. Rows are hidden by turn on the rendered flow only; the durable
+       session surface cut lives in the host session log. */
+    const ROLLBACK_HIDDEN_ATTR = 'data-board-rewound'
+    const ROLLBACK_POINT_SLOT_ID = 'dsh-git-board:rollback-point'
+    const ROLLBACK_VISIBILITY_SLOT_ID = 'dsh-git-board:rollback-visibility'
+    const rollbackHidden = { activeSessionId: '', turns: new Map() }
+
+    function normalizeHiddenTurns(value) {
+      const out = new Set()
+      if (Array.isArray(value) === false) return out
+      for (const item of value) {
+        const turn = Number(item)
+        if (Number.isSafeInteger(turn) && turn >= 0) out.add(turn)
       }
-      window.fetch = wrapped
-      return () => { if (window.fetch === wrapped) window.fetch = originalFetch }
+      return out
+    }
+
+    function applyRewoundVisibility() {
+      if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return
+      const active = rollbackHidden.activeSessionId
+      const set = active === '' ? null : rollbackHidden.turns.get(active)
+      const hidden = set === undefined || set === null ? new Set() : set
+      for (const row of document.querySelectorAll('[data-chat-flow] [data-chat-turn]')) {
+        const raw = row.getAttribute('data-chat-turn')
+        const turn = raw === null ? NaN : Number(raw)
+        if (Number.isSafeInteger(turn) && hidden.has(turn)) {
+          if (row.getAttribute(ROLLBACK_HIDDEN_ATTR) !== '1') row.setAttribute(ROLLBACK_HIDDEN_ATTR, '1')
+        } else if (row.hasAttribute(ROLLBACK_HIDDEN_ATTR)) {
+          row.removeAttribute(ROLLBACK_HIDDEN_ATTR)
+        }
+      }
+    }
+
+    function setRollbackHiddenTurns(sessionId, turns) {
+      rollbackHidden.activeSessionId = sessionId
+      rollbackHidden.turns.set(sessionId, normalizeHiddenTurns(turns))
+      applyRewoundVisibility()
+    }
+
+    function installRollbackVisibility() {
+      if (typeof document === 'undefined' || document.body == null
+        || typeof MutationObserver !== 'function') return () => {}
+      let pending = false
+      const schedule = () => {
+        if (pending === true) return
+        pending = true
+        const flush = () => { pending = false; applyRewoundVisibility() }
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush)
+        else setTimeout(flush, 0)
+      }
+      const observer = new MutationObserver(schedule)
+      observer.observe(document.body, { childList: true, subtree: true })
+      applyRewoundVisibility()
+      return () => { observer.disconnect() }
+    }
+
+    function fillComposerDraft(ctx, sessionId, text) {
+      const target = composerTargetOf(ctx, sessionId)
+      if (target === null) return false
+      try {
+        target.input.setDraft(typeof text === 'string' ? text : '')
+        if (typeof target.input.focus === 'function') target.input.focus()
+        return true
+      } catch (error) { void error; return false }
+    }
+
+    function RollbackPointAction(props) {
+      const ctx = props.ctx
+      const t = props.t
+      const sessionId = typeof props.sessionId === 'string' && props.sessionId !== '' ? props.sessionId : 'default'
+      const messageId = typeof props.messageId === 'string' ? props.messageId : ''
+      const [confirming, setConfirming] = useState(false)
+      const [busy, setBusy] = useState(false)
+      const [error, setError] = useState('')
+      const run = useCallback(async () => {
+        if (busy === true || messageId === '') return
+        setBusy(true)
+        setError('')
+        try {
+          const result = await request('rollbackToPoint', { sessionId: sessionId, messageId: messageId })
+          if (result !== null && typeof result === 'object') {
+            const hidden = Array.isArray(result.hiddenTurns) ? result.hiddenTurns : []
+            setRollbackHiddenTurns(sessionId, hidden)
+            fillComposerDraft(ctx, sessionId, typeof result.text === 'string' ? result.text : '')
+          }
+          setConfirming(false)
+        } catch (caught) {
+          const message = caught !== null && caught !== undefined && typeof caught.message === 'string' && caught.message !== ''
+            ? caught.message : String(caught)
+          setError(message)
+        } finally {
+          setBusy(false)
+        }
+      }, [busy, ctx, messageId, sessionId])
+      if (messageId === '') return null
+      const label = t('rollback.toPoint')
+      const button = E('button', {
+        type: 'button',
+        className: 'board-rw-point',
+        title: label,
+        'aria-label': label,
+        'data-rollback-point': '',
+        disabled: busy === true,
+        onClick: (event) => {
+          if (event !== null && event !== undefined && typeof event.stopPropagation === 'function') event.stopPropagation()
+          setError('')
+          setConfirming((value) => !value)
+        },
+      }, E(Icon, { name: 'undo', size: 14 }))
+      const wrapped = SeedTooltip === null
+        ? button
+        : E(SeedTooltip, { label: label, side: 'bottom', delayMs: 400 }, button)
+      return E('span', { className: 'board-rw-action', 'data-rollback-action': '' },
+        wrapped,
+        confirming === true ? E('div', {
+          className: 'board-rw-confirm', role: 'dialog', 'aria-label': label, 'data-rollback-confirm': '',
+        },
+        E('div', { className: 'board-rw-confirm-title' }, t('rollback.confirm')),
+        E('div', { className: 'board-rw-confirm-detail' }, t('rollback.confirmDetail')),
+        error === '' ? null : E('div', { className: 'board-rw-error', role: 'alert' }, t('rollback.failed') + error),
+        E('div', { className: 'board-rw-confirm-actions' },
+          E('button', {
+            type: 'button', className: 'board-rw-cancel', disabled: busy === true,
+            onClick: (event) => {
+              if (event !== null && event !== undefined && typeof event.stopPropagation === 'function') event.stopPropagation()
+              setConfirming(false)
+              setError('')
+            },
+          }, t('rollback.cancel')),
+          E('button', {
+            type: 'button', className: 'board-rw-confirm-ok', disabled: busy === true,
+            onClick: (event) => {
+              if (event !== null && event !== undefined && typeof event.stopPropagation === 'function') event.stopPropagation()
+              void run()
+            },
+          }, busy === true ? t('rollback.busy') : t('rollback.confirmOk')),
+        )) : null,
+      )
+    }
+
+    function RollbackVisibilityGuard(props) {
+      const ctx = props.ctx
+      const sessionId = typeof props.sessionId === 'string' && props.sessionId !== '' ? props.sessionId : 'default'
+      useEffect(() => {
+        if (sessionId === 'default') return undefined
+        let alive = true
+        request('rollbackStatus', { sessionId: sessionId }).then((data) => {
+          if (alive !== true) return
+          const hidden = data !== null && typeof data === 'object' && Array.isArray(data.hiddenTurns) ? data.hiddenTurns : []
+          setRollbackHiddenTurns(sessionId, hidden)
+        }).catch(() => {})
+        return () => { alive = false }
+      }, [ctx, sessionId])
+      return null
     }
 
     function apply(ctx) {
@@ -23643,7 +23874,7 @@ window.__ModuleLoader__.load({
          draws one — the panel in any seat, the composer pill, the diff
          preview. One document-level card covers them all. */
       ctx.effect(() => installHoverTips(), 'dsh-git-board: icon tooltips')
-      ctx.effect(() => installPurgeFileRollbackBridge(), 'dsh-git-board: file rollback for purge rewind')
+      ctx.effect(() => installRollbackVisibility(), 'dsh-git-board: rollback visibility')
 
       const t = translatorOf(ctx)
 
@@ -23866,6 +24097,26 @@ window.__ModuleLoader__.load({
             try { offPill() } catch (error) { void error }
           }
         }, 'dsh-git-board: composer status pill')
+      })
+
+      /* ---- per-message undo-to-this-point action + persisted hide guard ---- */
+      ctx.inject(['slots'], (rollbackCtx) => {
+        const rollbackSlots = rollbackCtx.get('slots')
+        if (rollbackSlots === undefined || rollbackSlots === null || typeof rollbackSlots.inject !== 'function') return
+        rollbackCtx.effect(() => {
+          const offAction = rollbackSlots.inject('conversation.chat.user-actions', () => rollbackSlots.register(
+            { name: 'conversation.chat.user-actions', id: ROLLBACK_POINT_SLOT_ID, order: 20, locale: LOCALE_NS },
+            (pointProps) => E(RollbackPointAction, Object.assign({}, pointProps, { t: t, ctx: ctx })),
+          ))
+          const offGuard = rollbackSlots.inject('conversation.input.left', () => rollbackSlots.register(
+            { name: 'conversation.input.left', id: ROLLBACK_VISIBILITY_SLOT_ID, order: 21, locale: LOCALE_NS },
+            (guardProps) => E(RollbackVisibilityGuard, Object.assign({}, guardProps, { ctx: ctx })),
+          ))
+          return () => {
+            try { offGuard() } catch (error) { void error }
+            try { offAction() } catch (error) { void error }
+          }
+        }, 'dsh-git-board: rollback point action')
       })
 
       /* ---- session-switch prewarm ---- */
