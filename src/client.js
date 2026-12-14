@@ -541,6 +541,8 @@ window.__ModuleLoader__.load({
       'cx.choice.both-ot': '已保留双方（当前在前）',
       'cx.choice.both-to': '已保留双方（传入在前）',
       'cx.choice.ai': '已采用 AI 建议',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': '英文',
       'cx.aiResolveFile': 'AI 建议合并',
       'cx.aiResolveHunk': 'AI 建议',
       'cx.aiResolving': 'AI 正在生成合并建议…',
@@ -1058,6 +1060,8 @@ window.__ModuleLoader__.load({
       'cx.choice.both-ot': 'Keeping both (ours first)',
       'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -1184,6 +1188,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -1701,6 +1707,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -2218,6 +2226,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -2735,6 +2745,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -3252,6 +3264,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -3769,6 +3783,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -4286,6 +4302,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -4803,6 +4821,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -5320,6 +5340,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -5837,6 +5859,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -6354,6 +6378,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -6871,6 +6897,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -7388,6 +7416,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -7905,6 +7935,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -8422,6 +8454,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -8939,6 +8973,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -9456,6 +9492,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -9973,6 +10011,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -10490,6 +10530,8 @@ window.__ModuleLoader__.load({
         'cx.choice.both-ot': 'Keeping both (ours first)',
         'cx.choice.both-to': 'Keeping both (theirs first)',
       'cx.choice.ai': 'Using AI suggestion',
+      'changes.aiLangZh': '中文',
+      'changes.aiLangEn': 'EN',
       'cx.aiResolveFile': 'AI resolve',
       'cx.aiResolveHunk': 'AI suggest',
       'cx.aiResolving': 'Generating AI merge suggestion…',
@@ -15925,6 +15967,23 @@ window.__ModuleLoader__.load({
       const untracked = changes === null ? EMPTY_CHANGE_FILES : changes.untracked
       const ignored = changes === null || changes.ignored === undefined ? EMPTY_CHANGE_FILES : changes.ignored
       const total = conflicted.length + staged.length + unstaged.length + untracked.length
+      const [aiLang, setAiLang] = useState(() => {
+        try {
+          const raw = localStorage.getItem('dsh-git-board:ai-commit-lang')
+          if (raw) {
+            const parsed = JSON.parse(raw)
+            if (parsed && typeof parsed.zh === 'boolean' && typeof parsed.en === 'boolean') return parsed
+          }
+        } catch (error) { void error }
+        return { zh: true, en: false }
+      })
+      const toggleAiLang = (key, checked) => {
+        setAiLang((prev) => {
+          const next = Object.assign({}, prev, { [key]: checked })
+          try { localStorage.setItem('dsh-git-board:ai-commit-lang', JSON.stringify(next)) } catch (error) { void error }
+          return next
+        })
+      }
       const aiRun = async () => {
         setAiAsk(false)
         setAiBusy(true)
@@ -15937,6 +15996,12 @@ window.__ModuleLoader__.load({
           /* `base` carries the picked repository ({ cwd, repoRoot }) exactly like
              every other request: without it the host resolves the repository from
              the session cwd, which need not be one (several sibling repos). */
+          const langDirective = aiLang.zh && aiLang.en
+            ? 'Write the commit message in bilingual Chinese and English (中英文混写).'
+            : aiLang.zh ? 'Write the commit message in Simplified Chinese (简体中文).'
+              : aiLang.en ? 'Write the commit message in English.' : ''
+          const basePrompt = typeof settings.prompt === 'string' ? settings.prompt.trim() : ''
+          const effectivePrompt = [langDirective, basePrompt].filter(Boolean).join('\n')
           const data = await props.request('commit-message', Object.assign(
             {},
             props.base === undefined ? { cwd: props.cwd } : props.base,
@@ -15944,7 +16009,7 @@ window.__ModuleLoader__.load({
               sessionId: props.sessionId,
               model: settings.model,
               reasoningEffort: settings.reasoning,
-              prompt: settings.prompt,
+              prompt: effectivePrompt,
             },
           ))
           setAiUndo(message === '' ? null : message)
@@ -16117,6 +16182,12 @@ window.__ModuleLoader__.load({
             }, E(Icon, { name: 'more', size: 14 })),
             compactMore === true ? E('div', { className: 'board-commit-compact-extra' },
               E('label', { className: 'board-check' },
+                E('input', { type: 'checkbox', checked: aiLang.zh, onChange: (event) => toggleAiLang('zh', event.target.checked) }),
+                E('span', null, t('changes.aiLangZh'))),
+              E('label', { className: 'board-check' },
+                E('input', { type: 'checkbox', checked: aiLang.en, onChange: (event) => toggleAiLang('en', event.target.checked) }),
+                E('span', null, t('changes.aiLangEn'))),
+              E('label', { className: 'board-check' },
                 E('input', { type: 'checkbox', checked: amend, onChange: (event) => setAmend(event.target.checked) }),
                 E('span', null, t('changes.amend'))),
               E('button', {
@@ -16143,6 +16214,12 @@ window.__ModuleLoader__.load({
                 disabled: aiBusy === true || props.busy === true,
                 onClick: () => { if (message.trim() === '') void aiRun(); else setAiAsk(true) },
               }, aiBusy === true ? t('changes.aiBusy') : t('changes.aiWrite')),
+              E('label', { className: 'board-check' },
+                E('input', { type: 'checkbox', checked: aiLang.zh, onChange: (event) => toggleAiLang('zh', event.target.checked) }),
+                E('span', null, t('changes.aiLangZh'))),
+              E('label', { className: 'board-check' },
+                E('input', { type: 'checkbox', checked: aiLang.en, onChange: (event) => toggleAiLang('en', event.target.checked) }),
+                E('span', null, t('changes.aiLangEn'))),
               E(ModelRoutePicker, { sessionId: props.sessionId, t: t, ctx: props.ctx }),
               E('span', { className: 'board-commit-ai-hint' }, t('changes.aiQuota')),
               aiUndo === null ? null : E('button', {
