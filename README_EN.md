@@ -10,15 +10,16 @@ A Git panel plugin for DeepSeek Harness (DSH), built on top of [KannaKuron/dsh-i
 
 ![Three-column repository workbench](docs/screenshots/workbench.png)
 
-## Features
+## Highlights
 
-- Repository workbench: three-column layout (branch tree, commit graph, changes & commit) on wide screens, switching automatically to a stacked layout in narrow sidebars.
-- Changes & commits: stage, unstage, discard, directory grouping, multi-select batch actions, amend, commit & push, and optional AI commit message generation using the active DSH model.
-- Branches & remotes: checkout, create, rename, merge, rebase, delete, compare, stash, tags, worktree management as a native main-pane tab, and pull with selectable strategy (merge / rebase / ff-only).
-- Three-way conflict editor: side-by-side base / ours / theirs view with per-hunk resolution, manual editing, and continue/abort controls.
-- All-repositories overview: inspect all Git repositories in the workspace as cards, each supporting independent staging and commits.
-- Composer status capsule: shows the active repository, branch, ahead/behind counts, and dirty file count in the chat composer bar.
-- Undo to a point: every user message has an **Undo to this point** action that verifies and restores workspace files across that message and later turns, removes that message and everything after it, and puts the original text back into the composer. See [docs/ROLLBACK.md](docs/ROLLBACK.md).
+Building on upstream `dsh-ide-git`, `dsh-git-board` adds and reworks the following capabilities for conversational coding and multi-repo workflows:
+
+- **Undo to this point**: every user message includes a standalone **Undo to this point** button with no external chat plugin required. It verifies and restores workspace files in reverse turn order (covering edits, deletions, additions, and binary files while checking for later manual changes), truncates that message and all subsequent turns (persisted across reloads), and restores the original prompt to the composer. If session truncation fails, file restoration is automatically rolled back. See [docs/ROLLBACK.md](docs/ROLLBACK.md).
+- **All-repositories overview**: inspect every Git repository in the workspace at a glance. Dirty repositories appear as individual cards supporting inline file inspection, staging, commits, and diffs; clean repositories stay compact with equal card width and responsive wrapping.
+- **Three-way conflict editor**: side-by-side `base / ours / theirs` view with per-hunk resolution, keep-both (in either order), take-entire-side, and manual editing, plus continue/abort controls for `merge`, `rebase`, `cherry-pick`, and `revert`.
+- **Composer Git status capsule**: displays the active repository, branch, ahead/behind counts, and dirty file/line details in the chat composer bar, adapting across wide, medium, and narrow widths with quick repo/branch switching.
+- **Native worktree tab & Pull strategies**: worktree management lives as a native main-pane tab (`History / Worktree` on wide screens, `History / Diff / Worktree` in narrow layouts) instead of an overlay drawer, preserving view state across tab switches. Pull supports selectable strategies (`merge`, `rebase`, `ff-only`) with clear confirmation.
+- **On-demand filter drawer & refined workbench**: keeps search and sort always visible while tucking scope, branch, author, date, and path filters into a funnel drawer with an active-count badge; also brings content-first split ratios, flexible three-column sizing, higher list density, IME-safe `Ctrl/Cmd + Enter` commits, async host I/O, and background-tab poll pausing.
 
 <details>
 <summary>More screenshots (Three-way conflict editor / All-repositories overview)</summary>
@@ -28,6 +29,14 @@ A Git panel plugin for DeepSeek Harness (DSH), built on top of [KannaKuron/dsh-i
 ![All-repositories overview](docs/screenshots/overview.png)
 
 </details>
+
+## Core Features (Inherited from Upstream)
+
+Retains the foundational Git workbench implemented by [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git):
+
+- Responsive three-column workbench (branch tree, commit graph, changes & commit) on wide screens and stacked layout in narrow sidebars, with inline diff viewing.
+- Staging, unstaging, discarding, directory grouping, multi-select batch actions, amend, commit & push, and optional AI commit message generation using the active DSH model.
+- Standard branch and remote management: checkout, create, rename, merge, rebase, delete, compare, stash, and tags.
 
 ## Install
 
