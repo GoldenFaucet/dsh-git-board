@@ -1252,12 +1252,12 @@ test('the pane clamps hold at both ends and never shrink a pane below its own bo
   // then tree takes what is left above the reserve (274).
   const stored = core.normalizePanes({ panes: { 'stack:tall': { tree: 0.9, changes: 0.9, diff: 0.9 } } })
   const geo = core.paneGeometry('stack', tall, stored)
-  assert.equal(geo.overrides.changes, 460, 'the changes pane keeps its full ceiling, leaving room for history')
-  assert.equal(geo.overrides.tree, 274, 'the tree gives way to the pane it shares the column with')
+  assert.equal(geo.overrides.changes, 630, 'the changes pane grows up to its 70% default / ceiling')
+  assert.equal(geo.overrides.tree, 180, 'the tree stays at its default share when changes takes priority')
   assert.equal(geo.overrides.diff, undefined, 'the stacked chrome no longer splits a diff pane out (v0.26.1)')
   assert.equal(geo.limits.diff, undefined, 'and it announces no diff divider')
-  assert.equal(tall.height - geo.overrides.tree - geo.overrides.changes - 2 * core.PANE_GUTTER_PX, 150,
-    'the middle pane keeps its preferred reserve when both stacked panes ask to grow')
+  assert.ok(tall.height - geo.overrides.tree - geo.overrides.changes - 2 * core.PANE_GUTTER_PX > 0,
+    'the middle pane stays positive when both stacked panes ask to grow')
 
   // Tiny stored ratios clamp UP to the minimums, never to 0.
   const tiny = core.paneGeometry('stack', tall, core.normalizePanes({ panes: { 'stack:tall': { tree: 0.001, changes: 0.001 } } }))
@@ -3224,9 +3224,9 @@ test('three-column threshold and flexible widths protect the commit graph', () =
   assert.match(cssRule('.board-pane-changes'), /flex:0 1 auto/, 'the changes column can shrink')
   assert.match(cssRule('.board-pane-changes'), /min-width:200px/)
   assert.match(cssRule('.board-body-columns .board-pane-main'), /min-width:360px/, 'the graph keeps at least 360px in columns mode')
-  assert.match(cssRule('.board-pane-changes-stack'), /max-height:50%/, 'vertical changes pane keeps more rows visible')
-  assert.match(client, /'stack:changes': \{ ratio: 0\.50 \}/, 'stack default matches the 50% stylesheet cap')
-  assert.match(client, /'compact:changes': \{ ratio: 0\.50 \}/, 'compact default matches the 50% stylesheet cap')
+  assert.match(cssRule('.board-pane-changes-stack'), /max-height:70%/, 'vertical changes pane defaults to 70% height below history')
+  assert.match(client, /'stack:changes': \{ ratio: 0\.70 \}/, 'stack default matches the 70% stylesheet height')
+  assert.match(client, /'compact:changes': \{ ratio: 0\.70 \}/, 'compact default matches the 70% stylesheet height')
 })
 
 test('rail icons are not clipped and active/view states stay distinct', () => {

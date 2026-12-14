@@ -12085,9 +12085,9 @@ window.__ModuleLoader__.load({
       'columns:changes': { min: 200, max: 640 },
       'columns:diff': { min: 120, max: 900 },
       'stack:tree': { min: 100, max: 420 },
-      'stack:changes': { min: 120, max: 460 },
+      'stack:changes': { min: 120, max: 720 },
       'compact:tree': { min: 100, max: 420 },
-      'compact:changes': { min: 120, max: 460 },
+      'compact:changes': { min: 120, max: 720 },
     }
     /* Defaults are mirrored in the stylesheet so an undragged pane needs no
        inline override: the column sizes are unchanged, the diff's 0.55 IS the
@@ -12102,9 +12102,9 @@ window.__ModuleLoader__.load({
          its fresh default stays compact instead of pushing history below
          the fold. Dragged sizes remain stored per bucket as before. */
       'stack:tree': { ratio: 0.20 },
-      'stack:changes': { ratio: 0.50 },
+      'stack:changes': { ratio: 0.70 },
       'compact:tree': { ratio: 0.22 },
-      'compact:changes': { ratio: 0.50 },
+      'compact:changes': { ratio: 0.70 },
     }
     const PANE_MAIN_MIN_W = 360
     const PANE_MAIN_MIN_H = 150
@@ -21776,7 +21776,7 @@ window.__ModuleLoader__.load({
       '.board-pane-main{flex:1;min-width:0}',
       '.board-body-columns .board-pane-main{flex:1 1 360px;min-width:360px}',
       '.board-pane-changes{width:290px;flex:0 1 auto;min-width:200px;border-left:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 26%,transparent)}',
-      '.board-pane-changes-stack{max-height:50%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-pane-changes-stack{height:70%;max-height:70%;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       /* v0.26.1: both stacked chromes show history and diff in one tabbed
          window; the strip is the window's tab bar (the compact chrome also
          hosts the changes count and the tree toggle in it). */
