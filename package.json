@@ -80,7 +80,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/GoldenFaucet/dsh-git-board.git"
+    "url": "git+https://github.com/GoldenFaucet/dsh-git-board.git"
   },
   "homepage": "https://github.com/GoldenFaucet/dsh-git-board#readme",
   "bugs": {

@@ -3354,21 +3354,21 @@ test('background polling pauses while hidden and guards against overlapping requ
     'the composer pill poll pauses while hidden and stays single-flight')
 })
 
-test('README keeps namespace upgrade notes in the install section and mentions npm', () => {
+test('README keeps namespace upgrade notes in the install section and links GitHub source install', () => {
   const zh = read('README.md')
   const en = read('README_EN.md')
   for (const [name, text, features, install, upgrade, marker] of [
-    ['README.md', zh, '## 功能', '## 安装', '### 升级说明', '0.1.0 起不再兼容'],
-    ['README_EN.md', en, '## Features', '## Install', '### Upgrade notes', 'Starting with 0.1.0'],
+    ['README.md', zh, '## 特色功能', '## 安装', '### 升级说明', '0.1.0 起不再兼容'],
+    ['README_EN.md', en, '## Highlights', '## Install', '### Upgrade notes', 'Starting with 0.1.0'],
   ]) {
     const featuresAt = text.indexOf(features)
     const installAt = text.indexOf(install)
     const upgradeAt = text.indexOf(upgrade)
     const markerAt = text.indexOf(marker)
-    assert.ok(installAt > featuresAt && upgradeAt > installAt, name + ': upgrade notes live inside the install section')
-    assert.ok(markerAt > upgradeAt, name + ': the 0.4.0 namespace notice moved out of the intro')
+    assert.ok(featuresAt >= 0 && installAt > featuresAt && upgradeAt > installAt, name + ': upgrade notes live inside the install section')
+    assert.ok(markerAt > upgradeAt, name + ': the 0.1.0 namespace notice moved out of the intro')
     const installSection = text.slice(installAt, upgradeAt)
-    assert.match(installSection, /npm/, name + ': install section explains npm package installation')
-    assert.match(installSection, /dsh-git-board/, name + ': install section names the package')
+    assert.match(installSection, /git clone https:\/\/github\.com\/GoldenFaucet\/dsh-git-board\.git/, name + ': install section provides git clone command')
+    assert.doesNotMatch(installSection, /npm install dsh-git-board/, name + ': install section does not advertise unpublished npm install')
   }
 })

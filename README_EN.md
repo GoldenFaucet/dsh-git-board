@@ -69,15 +69,13 @@ Retains the foundational Git workbench implemented by [KannaKuron/dsh-ide-git](h
 
 Requirements: DeepSeek Harness `>=0.2.2-rc.1` and `git` available on the host.
 
-Option 1: install from npm
+Install from source or a GitHub Release archive (the repository root is ready to load without building):
 
 ```sh
-npm install dsh-git-board
+git clone https://github.com/GoldenFaucet/dsh-git-board.git
 ```
 
-Option 2: install from source
-
-Clone this repository and add the repository root in DSH via **Plugins -> Add Plugin**. The root directory is ready to load without building.
+You can also download and extract a source archive from [Releases](https://github.com/GoldenFaucet/dsh-git-board/releases). Then add the repository root in DSH via **Plugins -> Add Plugin**.
 
 Refresh the page after installation. The panel appears as `Git 面板` in the session view tabs, the native right sidebar menu, and `dsh-better-sidebar` menus if installed.
 

@@ -69,15 +69,13 @@ DeepSeek Harness（DSH）的内置 Git 面板插件，基于 [KannaKuron/dsh-ide
 
 环境要求：DeepSeek Harness `>=0.2.2-rc.1`，本机已安装 `git`。
 
-方式一：通过 npm 安装
+从源码或 Release 安装（根目录即完整插件包，无需编译）：
 
 ```sh
-npm install dsh-git-board
+git clone https://github.com/GoldenFaucet/dsh-git-board.git
 ```
 
-方式二：从源码目录安装
-
-克隆仓库后，在 DSH 中选择「插件 -> 添加插件」并指向仓库根目录（根目录即完整插件包，无需编译）。
+也可以直接从 [Releases](https://github.com/GoldenFaucet/dsh-git-board/releases) 下载源码压缩包解压。完成后在 DSH 中选择「插件 -> 添加插件」并指向仓库根目录。
 
 安装后刷新页面，可在会话顶部视图页签、原生右侧栏「新标签页」菜单，以及 `dsh-better-sidebar` 菜单中找到「Git 面板」。
 
