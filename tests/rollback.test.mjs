@@ -9,6 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   installRollback, rollbackStatus, rollbackToPoint, rollbackRestore, resetRollbackMemory,
+  collectRollbackGarbage,
 } from '../src/host/rollback.js'
 
 function makeFakeSession(id, cwd) {
@@ -360,6 +361,63 @@ test('subagent sessions and open turns offer no checkpoint; durable checkpoints 
     assert.equal(restored.turn, 2)
     assert.equal(restored.text, 'durable prompt')
     assert.equal(readFileSync(path.join(h.workspace, 'durable.txt'), 'utf8'), 'persisted\n')
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('GC reclaims expired checkpoints and orphan blobs while preserving rewinds.json and active blobs', async () => {
+  const h = makeHarness()
+  try {
+    const w = h.workspace
+    writeFileSync(path.join(w, 'keep.txt'), 'stays referenced\n')
+    writeFileSync(path.join(w, 'ephemeral.txt'), 'v1\n')
+    await h.runTurn(1, {
+      messageId: 'msg-1', text: 'turn one',
+      mutate() {
+        writeFileSync(path.join(w, 'ephemeral.txt'), 'v2\n')
+        mkdirSync(path.join(w, 'tempdir', 'deep'), { recursive: true })
+        writeFileSync(path.join(w, 'tempdir', 'deep', 'created.txt'), 'gone on rewind\n')
+      },
+    })
+    await h.runTurn(2, {
+      messageId: 'msg-2', text: 'turn two',
+      mutate() { writeFileSync(path.join(w, 'ephemeral.txt'), 'v3\n') },
+    })
+
+    // Rewinding turn 2 removes its manifest and makes its unique blob eligible for GC.
+    await rollbackToPoint({ sessionId: h.session.id, messageId: 'msg-2' })
+    const gc1 = await collectRollbackGarbage({ force: true, blobGraceMs: 0 })
+    assert.equal(gc1.skipped, false)
+    assert.ok(gc1.deletedBlobs >= 1, 'orphan blob from rewound turn 2 must be reclaimed')
+
+    // Turn 1 is still intact and restorable, and rewinding cleans up empty parent dirs.
+    const r1 = await rollbackToPoint({ sessionId: h.session.id, messageId: 'msg-1' })
+    assert.equal(r1.restored, true)
+    assert.equal(existsSync(path.join(w, 'tempdir')), false, 'empty parent directories created during turn are pruned')
+
+    // Rewind manifest files are deleted immediately; rewinds.json stays intact after expiry GC.
+    const gc2 = await collectRollbackGarbage({ force: true, retentionMs: 0, blobGraceMs: 0 })
+    assert.equal(gc2.skipped, false)
+    const status = await rollbackStatus({ sessionId: h.session.id })
+    assert.deepEqual(status.hiddenTurns, [1, 2], 'rewinds.json survives GC so hidden turns persist')
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('resumed sessions that never fired session/created still wrap deriveMessages on first event', async () => {
+  const h = makeHarness()
+  try {
+    const late = makeFakeSession('late-resumed-session', h.workspace)
+    late.append('user/message', { id: 'board-rewind-old-1', role: 'user', content: [], source: { kind: 'user' } }, { surfaceOp: 'append' })
+    late.append('user/message', { id: 'real-1', role: 'user', content: [{ type: 'text', text: 'hello' }], source: { kind: 'user' } }, { surfaceOp: 'append' })
+    // Simulate a lazily loaded session receiving its first event without session/created.
+    const handler = h.handlers.get('session/event')
+    handler(late, { type: 'turn/start', seq: 2, data: { turn: 1 } })
+    const derived = late.deriveMessages()
+    assert.equal(derived.some((m) => m.id === 'board-rewind-old-1'), false)
+    assert.equal(derived.some((m) => m.id === 'real-1'), true)
   } finally {
     h.cleanup()
   }

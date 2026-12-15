@@ -6,7 +6,7 @@ Every user message has an **Undo to this point** action in its action row. Rewin
 
 - `turn/start` stores the workspace baseline before the turn runs. `tools/pre-execute` waits for the baseline so tools cannot write before the snapshot exists. The turn-opening `user/message` is linked to the turn by message id, text and event seq. `turn/end` stores the final workspace state.
 - Checkpoints live under `DSH_HOME/plugin-data/dsh-git-board/rollback`, never inside the managed repository. Rewind ranges are stored beside them in `rewinds.json`.
-- The latest 24 checkpoints per session are kept. Content-addressed blobs avoid duplicating identical files.
+- The latest 24 active checkpoints per session are kept; rewound manifests are removed immediately once `rewinds.json` is written. Automatic garbage collection (on startup and throttled after pruning) removes checkpoints older than 30 days (preserving `rewinds.json`) and reclaims unreferenced blobs past their grace window. Content-addressed blobs avoid duplicating identical files.
 - Scope: regular files and symlinks under the session working directory. Omitted: `.git`, `.hg`, `.svn`, `node_modules`, `.tmp`, `.venv`, caches, `dist` / `build` / `target`, `backup-*` directories, and files larger than 8 MiB.
 
 ## Rewind rules

@@ -1520,7 +1520,11 @@ window.__ModuleLoader__.load({
     }
 
     function rememberPaintRoot(cwd, repoRoot) {
-      if (typeof cwd === 'string' && cwd !== '' && repoRoot !== null) paintRoot.set(cwd, repoRoot)
+      if (typeof cwd === 'string' && cwd !== '' && repoRoot !== null) {
+        paintRoot.delete(cwd)
+        paintRoot.set(cwd, repoRoot)
+        while (paintRoot.size > 64) paintRoot.delete(paintRoot.keys().next().value)
+      }
     }
 
     function readPaintRoot(cwd) {
@@ -1792,11 +1796,25 @@ window.__ModuleLoader__.load({
       return commitCatalogFlight
     }
 
+    const MAX_PERSISTED_SESSIONS = 100
+    const MAX_EFFORTS_CACHE = 64
+
+    function pruneObjectKeys(obj, maxKeys) {
+      const keys = Object.keys(obj)
+      if (keys.length <= maxKeys) return obj
+      for (const oldKey of keys.slice(0, keys.length - maxKeys)) delete obj[oldKey]
+      return obj
+    }
+
     async function fetchCommitEfforts(model) {
       const hit = commitEffortsCache.get(model)
       if (hit !== undefined && Date.now() - hit.at < PICKER_TTL_MS) return hit.value
       const value = await request('commit-efforts', { model: model })
+      commitEffortsCache.delete(model)
       commitEffortsCache.set(model, { at: Date.now(), value: value })
+      while (commitEffortsCache.size > MAX_EFFORTS_CACHE) {
+        commitEffortsCache.delete(commitEffortsCache.keys().next().value)
+      }
       return value
     }
 
@@ -1817,7 +1835,9 @@ window.__ModuleLoader__.load({
         const raw = window.localStorage.getItem(REPO_KEY)
         const parsed = raw === null || raw === '' ? {} : JSON.parse(raw)
         const next = parsed !== null && typeof parsed === 'object' ? parsed : {}
+        delete next[sessionId]
         next[sessionId] = repoPath
+        pruneObjectKeys(next, MAX_PERSISTED_SESSIONS)
         window.localStorage.setItem(REPO_KEY, JSON.stringify(next))
       } catch (error) { void error }
     }
@@ -1843,7 +1863,9 @@ window.__ModuleLoader__.load({
         const parsed = raw === null || raw === '' ? {} : JSON.parse(raw)
         const next = parsed !== null && typeof parsed === 'object' ? parsed : {}
         const current = Array.isArray(next[sessionId]) ? next[sessionId] : []
+        delete next[sessionId]
         next[sessionId] = [repoPath].concat(current.filter((entry) => entry !== repoPath)).slice(0, MANUAL_REPO_LIMIT)
+        pruneObjectKeys(next, MAX_PERSISTED_SESSIONS)
         window.localStorage.setItem(MANUAL_REPO_KEY, JSON.stringify(next))
       } catch (error) { void error }
     }
@@ -6899,7 +6921,9 @@ window.__ModuleLoader__.load({
           const who = data !== null && typeof data === 'object' && typeof data.name === 'string' && data.name !== ''
             ? { name: data.name, email: typeof data.email === 'string' ? data.email : '' }
             : null
+          gitMeCache.delete(base.repoRoot)
           gitMeCache.set(base.repoRoot, who)
+          while (gitMeCache.size > 64) gitMeCache.delete(gitMeCache.keys().next().value)
           if (alive === true) setMe(who)
         }).catch((error) => { void error })
         return () => { alive = false }
@@ -8978,23 +9002,31 @@ window.__ModuleLoader__.load({
         })
       }
 
+      const summarySeqRef = useRef(0)
+      const branchesSeqRef = useRef(0)
+      const commitsSeqRef = useRef(0)
+
       const loadSummary = useCallback(async (onPhase) => {
         /* Two-phase (issue #11): the rows land first (`stats: false` skips the
            two numstat passes), then the +/- numbers merge in behind them. The
            panel is usable the moment the rows arrive; the numbers are exact
            when they arrive — nothing is approximated or dropped. `onPhase`
            is optional: the slow-load trace uses it, the 12s poll does not. */
+        const seq = summarySeqRef.current + 1
+        summarySeqRef.current = seq
         const phase = typeof onPhase === 'function' ? onPhase : null
         let summaryDone = false
         if (phase !== null) phase('summary', 'active')
         try {
           const data = await request('summary', Object.assign({}, base, { ignored: showIgnored, stats: false }))
+          if (summarySeqRef.current !== seq) return data
           setSummary(data)
           summaryDone = true
           if (phase !== null) phase('summary', 'done')
           if (data.statsDeferred === true) {
             if (phase !== null) phase('stats', 'active')
             const merged = applyStats(data, await request('stats', base))
+            if (summarySeqRef.current !== seq) return merged
             setSummary(merged)
             if (phase !== null) phase('stats', 'done')
             return merged
@@ -9002,7 +9034,7 @@ window.__ModuleLoader__.load({
           if (phase !== null) phase('stats', 'skipped')
           return data
         } catch (caught) {
-          if (phase !== null) {
+          if (phase !== null && summarySeqRef.current === seq) {
             phase(summaryDone ? 'stats' : 'summary', 'error')
             if (!summaryDone) phase('stats', 'skipped')
           }
@@ -9011,7 +9043,10 @@ window.__ModuleLoader__.load({
       }, [base, showIgnored])
 
       const loadBranches = useCallback(async () => {
+        const seq = branchesSeqRef.current + 1
+        branchesSeqRef.current = seq
         const data = await request('branches', base)
+        if (branchesSeqRef.current !== seq) return data
         setBranches(data)
         remoteReadyRef.current = data !== null && Array.isArray(data.remotes) && data.remotes.length > 0
         return data
@@ -9027,6 +9062,8 @@ window.__ModuleLoader__.load({
       const [mergeAnchor, setMergeAnchor] = useState(null)
       const lastBrowseRef = useRef(null)
       const loadCommits = useCallback(async (skip, overridePath) => {
+        const seq = commitsSeqRef.current + 1
+        commitsSeqRef.current = seq
         const activePath = overridePath === undefined ? pathFilter : overridePath
         const payload = Object.assign({}, base, { skip: skip === undefined ? 0 : skip, limit: 120 })
         /* '*' is the "all branches" scope (issue #25): the host turns it into
@@ -9036,6 +9073,7 @@ window.__ModuleLoader__.load({
         else if (browseRev !== '') payload.rev = browseRev
         if (activePath !== undefined && activePath !== '') payload.path = activePath
         const data = await request('log', payload)
+        if (commitsSeqRef.current !== seq) return data
         setCommits((previous) => (skip === undefined || skip === 0 ? data.commits : previous.concat(data.commits)))
         setHasMore(data.hasMore)
         setCommitsLoaded(true)
@@ -14684,16 +14722,12 @@ window.__ModuleLoader__.load({
         return label === null || label === '' ? null : label
       }
 
-      const onPointerMove = (event) => {
-        if (event !== null && event !== undefined && event.pointerType === 'touch') return
-        /* A drag is not a hover: reordering rail actions, dragging a divider or
-           selecting rows all sweep across buttons with a pressed pointer, and
-           no card should pop up under the drag. */
-        if (event !== null && event !== undefined && typeof event.buttons === 'number' && event.buttons !== 0) {
-          if (anchor !== null || timer !== null || shown !== null) hide()
-          return
-        }
-        const button = buttonAt(event === null || event === undefined ? 0 : event.clientX, event === null || event === undefined ? 0 : event.clientY)
+      let moveFrame = 0
+      let pendingX = 0
+      let pendingY = 0
+      const flushPointerMove = () => {
+        moveFrame = 0
+        const button = buttonAt(pendingX, pendingY)
         if (button === null || labelOf(button) === null) {
           if (anchor !== null || timer !== null || shown !== null) hide()
           return
@@ -14709,6 +14743,30 @@ window.__ModuleLoader__.load({
         timer = setTimeout(reveal, TIP_DELAY_MS)
       }
 
+      const onPointerMove = (event) => {
+        if (event !== null && event !== undefined && event.pointerType === 'touch') return
+        /* A drag is not a hover: reordering rail actions, dragging a divider or
+           selecting rows all sweep across buttons with a pressed pointer, and
+           no card should pop up under the drag. */
+        if (event !== null && event !== undefined && typeof event.buttons === 'number' && event.buttons !== 0) {
+          if (anchor !== null || timer !== null || shown !== null) hide()
+          return
+        }
+        /* Fast exit outside this plugin's roots: avoid document.elementFromPoint
+           hit-testing on every pointermove across the rest of the application. */
+        const target = event !== null && event !== undefined ? event.target : null
+        if (target === null || target === undefined || typeof target.closest !== 'function' || target.closest(TIP_ROOTS) === null) {
+          if (anchor !== null || timer !== null || shown !== null) hide()
+          return
+        }
+        pendingX = event.clientX
+        pendingY = event.clientY
+        if (moveFrame === 0) {
+          if (typeof requestAnimationFrame === 'function') moveFrame = requestAnimationFrame(flushPointerMove)
+          else flushPointerMove()
+        }
+      }
+
       document.addEventListener('pointermove', onPointerMove, { passive: true })
       document.addEventListener('pointerdown', hide, true)
       document.addEventListener('pointerleave', hide)
@@ -14721,6 +14779,7 @@ window.__ModuleLoader__.load({
       window.addEventListener('blur', hide)
 
       return () => {
+        if (moveFrame !== 0 && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(moveFrame); moveFrame = 0 }
         hide()
         document.removeEventListener('pointermove', onPointerMove)
         document.removeEventListener('pointerdown', hide, true)
@@ -14741,7 +14800,7 @@ window.__ModuleLoader__.load({
     const ROLLBACK_HIDDEN_ATTR = 'data-board-rewound'
     const ROLLBACK_POINT_SLOT_ID = 'dsh-git-board:rollback-point'
     const ROLLBACK_VISIBILITY_SLOT_ID = 'dsh-git-board:rollback-visibility'
-    const rollbackHidden = { activeSessionId: '', turns: new Map() }
+    const rollbackHidden = { activeSessionId: '', turns: new Map(), ranges: new Map(), hasHiddenInDom: false }
 
     function normalizeHiddenTurns(value) {
       const out = new Set()
@@ -14753,25 +14812,62 @@ window.__ModuleLoader__.load({
       return out
     }
 
+    function normalizeHiddenRanges(value) {
+      const out = []
+      if (Array.isArray(value) === false) return out
+      for (const pair of value) {
+        if (Array.isArray(pair) === false || pair.length < 2) continue
+        const start = Number(pair[0])
+        const end = Number(pair[1])
+        if (Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && end >= start) out.push([start, end])
+      }
+      return out
+    }
+
+    function isTurnHidden(turn, set, ranges) {
+      if (set !== null && set.has(turn)) return true
+      if (ranges !== null) {
+        for (let i = 0; i < ranges.length; i += 1) {
+          if (turn >= ranges[i][0] && turn <= ranges[i][1]) return true
+        }
+      }
+      return false
+    }
+
     function applyRewoundVisibility() {
       if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return
       const active = rollbackHidden.activeSessionId
-      const set = active === '' ? null : rollbackHidden.turns.get(active)
-      const hidden = set === undefined || set === null ? new Set() : set
+      const set = active === '' ? null : (rollbackHidden.turns.get(active) || null)
+      const ranges = active === '' ? null : (rollbackHidden.ranges.get(active) || null)
+      const hasRules = (set !== null && set.size > 0) || (ranges !== null && ranges.length > 0)
+      if (!hasRules && !rollbackHidden.hasHiddenInDom) return
+      let anyHidden = false
       for (const row of document.querySelectorAll('[data-chat-flow] [data-chat-turn]')) {
         const raw = row.getAttribute('data-chat-turn')
         const turn = raw === null ? NaN : Number(raw)
-        if (Number.isSafeInteger(turn) && hidden.has(turn)) {
+        if (hasRules && Number.isSafeInteger(turn) && isTurnHidden(turn, set, ranges)) {
           if (row.getAttribute(ROLLBACK_HIDDEN_ATTR) !== '1') row.setAttribute(ROLLBACK_HIDDEN_ATTR, '1')
+          anyHidden = true
         } else if (row.hasAttribute(ROLLBACK_HIDDEN_ATTR)) {
           row.removeAttribute(ROLLBACK_HIDDEN_ATTR)
         }
       }
+      rollbackHidden.hasHiddenInDom = anyHidden
+    }
+
+    function setRollbackHiddenRanges(sessionId, ranges) {
+      rollbackHidden.activeSessionId = sessionId
+      rollbackHidden.ranges.delete(sessionId)
+      rollbackHidden.ranges.set(sessionId, normalizeHiddenRanges(ranges))
+      while (rollbackHidden.ranges.size > 64) rollbackHidden.ranges.delete(rollbackHidden.ranges.keys().next().value)
+      applyRewoundVisibility()
     }
 
     function setRollbackHiddenTurns(sessionId, turns) {
       rollbackHidden.activeSessionId = sessionId
+      rollbackHidden.turns.delete(sessionId)
       rollbackHidden.turns.set(sessionId, normalizeHiddenTurns(turns))
+      while (rollbackHidden.turns.size > 64) rollbackHidden.turns.delete(rollbackHidden.turns.keys().next().value)
       applyRewoundVisibility()
     }
 
@@ -14779,17 +14875,41 @@ window.__ModuleLoader__.load({
       if (typeof document === 'undefined' || document.body == null
         || typeof MutationObserver !== 'function') return () => {}
       let pending = false
+      let observedTarget = null
+      const attach = () => {
+        const flow = typeof document.querySelector === 'function' ? document.querySelector('[data-chat-flow]') : null
+        const target = flow !== null && flow !== undefined ? flow : document.body
+        if (target === observedTarget) return
+        observer.disconnect()
+        observedTarget = target
+        observer.observe(target, { childList: true, subtree: true })
+      }
       const schedule = () => {
+        if (observedTarget !== null && observedTarget !== document.body && observedTarget.isConnected === false) {
+          attach()
+        }
+        const active = rollbackHidden.activeSessionId
+        const set = active === '' ? null : (rollbackHidden.turns.get(active) || null)
+        const ranges = active === '' ? null : (rollbackHidden.ranges.get(active) || null)
+        const hasRules = (set !== null && set.size > 0) || (ranges !== null && ranges.length > 0)
+        if (!hasRules && !rollbackHidden.hasHiddenInDom) {
+          if (observedTarget === document.body) attach()
+          return
+        }
         if (pending === true) return
         pending = true
-        const flush = () => { pending = false; applyRewoundVisibility() }
+        const flush = () => {
+          pending = false
+          if (observedTarget === document.body) attach()
+          applyRewoundVisibility()
+        }
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush)
         else setTimeout(flush, 0)
       }
       const observer = new MutationObserver(schedule)
-      observer.observe(document.body, { childList: true, subtree: true })
+      attach()
       applyRewoundVisibility()
-      return () => { observer.disconnect() }
+      return () => { observer.disconnect(); observedTarget = null }
     }
 
     function fillComposerDraft(ctx, sessionId, text) {
@@ -14818,6 +14938,8 @@ window.__ModuleLoader__.load({
           const result = await request('rollbackToPoint', { sessionId: sessionId, messageId: messageId })
           if (result !== null && typeof result === 'object') {
             const hidden = Array.isArray(result.hiddenTurns) ? result.hiddenTurns : []
+            const ranges = Array.isArray(result.hiddenRanges) ? result.hiddenRanges : []
+            setRollbackHiddenRanges(sessionId, ranges)
             setRollbackHiddenTurns(sessionId, hidden)
             fillComposerDraft(ctx, sessionId, typeof result.text === 'string' ? result.text : '')
           }
@@ -14885,6 +15007,8 @@ window.__ModuleLoader__.load({
         request('rollbackStatus', { sessionId: sessionId }).then((data) => {
           if (alive !== true) return
           const hidden = data !== null && typeof data === 'object' && Array.isArray(data.hiddenTurns) ? data.hiddenTurns : []
+          const ranges = data !== null && typeof data === 'object' && Array.isArray(data.hiddenRanges) ? data.hiddenRanges : []
+          setRollbackHiddenRanges(sessionId, ranges)
           setRollbackHiddenTurns(sessionId, hidden)
         }).catch(() => {})
         return () => { alive = false }

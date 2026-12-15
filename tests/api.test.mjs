@@ -817,6 +817,15 @@ test('trust fence refuses cross-site requests and accepts same-origin remote hos
   assert.equal(portMismatch.status, 403, 'a different port is a different origin')
   const bare = await call('summary', { cwd: repo }, { host: lanHost })
   assert.equal(bare.status, 403, 'no same-origin signal at all stays refused')
+  // Loopback still rejects cross-site browser requests (CSRF defense).
+  const loopbackCrossOrigin = await call('summary', { cwd: repo }, { host: '127.0.0.1:3080', origin: 'https://evil.example.com' })
+  assert.equal(loopbackCrossOrigin.status, 403, 'cross-origin request to loopback must be rejected')
+  const loopbackCrossSite = await call('summary', { cwd: repo }, { host: 'localhost:3080', 'sec-fetch-site': 'cross-site' })
+  assert.equal(loopbackCrossSite.status, 403, 'cross-site Sec-Fetch-Site to loopback must be rejected')
+  const loopbackTextPlain = await call('summary', { cwd: repo }, { host: '127.0.0.1:3080', origin: 'http://127.0.0.1:3080', 'content-type': 'text/plain' })
+  assert.equal(loopbackTextPlain.status, 415, 'non-JSON content-type from browser fetch must be rejected')
+  const backslashEscape = await call('diff', { cwd: repo, path: '..\\outside.txt' })
+  assert.equal(backslashEscape.status, 400, 'Windows backslash traversal must be rejected')
 })
 
 test('branch delete is reversible through the undo stack', async () => {

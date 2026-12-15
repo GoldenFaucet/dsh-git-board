@@ -81,9 +81,14 @@ const WRITE_METHODS = new Set([
   'rollbackToPoint', 'rollbackRestore',
 ])
 
+function normalizeLockPath(value) {
+  const resolved = path.resolve(value)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
 function lockKeyOf(payload) {
-  if (typeof payload.repoRoot === 'string' && payload.repoRoot !== '') return payload.repoRoot
-  if (typeof payload.cwd === 'string' && payload.cwd !== '') return payload.cwd
+  if (typeof payload.repoRoot === 'string' && payload.repoRoot.trim() !== '') return normalizeLockPath(payload.repoRoot)
+  if (typeof payload.cwd === 'string' && payload.cwd.trim() !== '') return normalizeLockPath(payload.cwd)
   return 'global'
 }
 
@@ -92,8 +97,11 @@ function lockKeyOf(payload) {
 function requireRelativePath(value) {
   if (typeof value !== 'string' || value.trim() === '') throw badRequest('path is required')
   const trimmed = value.trim()
-  if (path.isAbsolute(trimmed)) return trimmed
-  if (trimmed.split('/').includes('..')) throw badRequest('path must stay inside the repository')
+  if (trimmed.includes('\u0000')) throw badRequest('path contains invalid characters')
+  if (path.isAbsolute(trimmed) || trimmed.startsWith('/') || /^[A-Za-z]:/.test(trimmed)) {
+    throw badRequest('path must stay inside the repository')
+  }
+  if (trimmed.split(/[\\/]/).includes('..')) throw badRequest('path must stay inside the repository')
   return trimmed
 }
 

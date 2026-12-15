@@ -18,11 +18,11 @@
  */
 import { createHash } from 'node:crypto'
 import {
-  access, chmod, lstat, mkdir, readFile, readdir, readlink, rename, rm, stat, symlink, unlink, writeFile,
+  access, chmod, lstat, mkdir, readFile, readdir, readlink, rename, rm, rmdir, stat, symlink, unlink, writeFile,
 } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { PanelError, badRequest, messageOf } from './core.js'
+import { PanelError, badRequest, messageOf, withRepoLock, lockKeyOf } from './core.js'
 
 const VERSION = 2
 const MAX_FILE_BYTES = 8 * 1024 * 1024
@@ -30,6 +30,11 @@ const MAX_TOTAL_BYTES = 512 * 1024 * 1024
 const MAX_FILES = 20_000
 const MAX_CHECKPOINTS = 24
 const MAX_LISTED_OMISSIONS = 80
+const MAX_HASH_CACHE_ENTRIES = 20_000
+const HASH_VERIFY_TTL_MS = 5 * 60 * 1000
+const SESSION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
+const BLOB_GRACE_MS = 10 * 60 * 1000
+const GC_THROTTLE_MS = 5 * 60 * 1000
 const REWIND_PREFIX = 'board-rewind-'
 const REWINDS_FILE = 'rewinds.json'
 const EXCLUDED_DIRS = new Set([
@@ -41,16 +46,51 @@ const EXCLUDED_PREFIXES = [
   /^backup-/, /^_profile-backup-/, /^\.plugin-upgrade-backup-/, /^_tmp/, /^_cc_reverse$/, /^_perf$/,
 ]
 
-/** Absolute path -> stat/hash cache; makes repeated snapshots read only new or changed files. */
+/** Absolute path -> stat/hash cache (LRU-capped); avoids rereading unchanged files. */
 const hashCache = new Map()
 /** One serialized chain per session id. */
 const sessionTails = new Map()
-/** The active turn of each root session (started or recently closed). */
+/** The active turn of each root session (deleted once turn/end settles). */
 const activeTurns = new Map()
 /** Sessions whose deriveMessages already filters our rewind markers. */
 const wrappedDerive = new WeakSet()
 /** Host context bound by installRollback; rollback handlers resolve live sessions through it. */
 let rollbackContext = null
+/** In-flight GC promise and last completion timestamp for throttling. */
+let gcInFlight = null
+let lastGcAt = 0
+
+function setHashCache(abs, entry) {
+  if (hashCache.has(abs)) hashCache.delete(abs)
+  hashCache.set(abs, entry)
+  while (hashCache.size > MAX_HASH_CACHE_ENTRIES) {
+    const oldest = hashCache.keys().next().value
+    if (oldest === undefined) break
+    hashCache.delete(oldest)
+  }
+}
+
+function getHashCache(abs) {
+  const entry = hashCache.get(abs)
+  if (entry === undefined) return undefined
+  hashCache.delete(abs)
+  hashCache.set(abs, entry)
+  return entry
+}
+
+function evictHashesFromCache(deletedHashes) {
+  if (deletedHashes.size === 0) return
+  for (const [abs, entry] of hashCache) {
+    if (deletedHashes.has(entry.hash)) hashCache.delete(abs)
+  }
+}
+
+function sameWorkspaceRoot(left, right) {
+  if (typeof left !== 'string' || typeof right !== 'string' || left === '' || right === '') return false
+  const a = path.resolve(left)
+  const b = path.resolve(right)
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+}
 
 function enqueueSession(sessionId, task) {
   const previous = sessionTails.get(sessionId) || Promise.resolve()
@@ -122,12 +162,22 @@ function entryKey(entry) {
   return 'other'
 }
 
+async function symlinkIsDir(abs) {
+  try {
+    const targetInfo = await stat(abs)
+    return targetInfo.isDirectory()
+  } catch {
+    return false
+  }
+}
+
 async function capturePath(abs) {
   try {
     const info = await lstat(abs)
     if (info.isSymbolicLink()) {
       const target = await readlink(abs)
-      return { key: 'link:' + target, entry: { type: 'symlink', target } }
+      const isDir = await symlinkIsDir(abs)
+      return { key: 'link:' + target, entry: { type: 'symlink', target, ...(isDir ? { targetIsDir: true } : {}) } }
     }
     if (!info.isFile()) return { key: 'other', entry: { type: 'other' } }
     if (info.size > MAX_FILE_BYTES) return { key: 'omitted', entry: { type: 'omitted', reason: 'large', size: info.size } }
@@ -157,16 +207,22 @@ async function captureWorkspace(root) {
       return
     }
     if (totalBytes + info.size > MAX_TOTAL_BYTES) { stopped = true; return }
-    const cached = hashCache.get(abs)
-    if (cached !== undefined && cached.size === info.size && cached.mtimeMs === info.mtimeMs && (await blobExists(blobPath(cached.hash)))) {
-      files.push({ path: rel, type: 'file', hash: cached.hash, size: cached.size, mode: info.mode & 0o777 })
-      totalBytes += info.size
-      return
+    const cached = getHashCache(abs)
+    const now = Date.now()
+    if (cached !== undefined && cached.size === info.size && cached.mtimeMs === info.mtimeMs) {
+      const fresh = typeof cached.verifiedAt === 'number' && (now - cached.verifiedAt) < HASH_VERIFY_TTL_MS
+      if (fresh || (await blobExists(blobPath(cached.hash)))) {
+        if (!fresh) cached.verifiedAt = now
+        files.push({ path: rel, type: 'file', hash: cached.hash, size: cached.size, mode: info.mode & 0o777 })
+        totalBytes += info.size
+        return
+      }
+      hashCache.delete(abs)
     }
     const bytes = await readFile(abs)
     const hash = sha256(bytes)
     await storeBlob(hash, bytes)
-    hashCache.set(abs, { size: info.size, mtimeMs: info.mtimeMs, hash })
+    setHashCache(abs, { size: info.size, mtimeMs: info.mtimeMs, hash, verifiedAt: now })
     files.push({ path: rel, type: 'file', hash, size: info.size, mode: info.mode & 0o777 })
     totalBytes += info.size
   }
@@ -189,7 +245,8 @@ async function captureWorkspace(root) {
       if (dirent.isSymbolicLink()) {
         try {
           const target = await readlink(abs)
-          files.push({ path: rel, type: 'symlink', target })
+          const isDir = await symlinkIsDir(abs)
+          files.push({ path: rel, type: 'symlink', target, ...(isDir ? { targetIsDir: true } : {}) })
         } catch (error) {
           if (unreadable.length < MAX_LISTED_OMISSIONS) unreadable.push({ path: rel, reason: messageOf(error) })
         }
@@ -263,6 +320,124 @@ function summaryOf(record) {
   }
 }
 
+function collectSnapshotHashes(snapshot, out) {
+  if (!snapshot || !Array.isArray(snapshot.files)) return
+  for (const entry of snapshot.files) {
+    if (entry && entry.type === 'file' && typeof entry.hash === 'string' && entry.hash !== '') out.add(entry.hash)
+  }
+}
+
+/**
+ * Reclaim expired session checkpoints (preserving rewinds.json) and unreferenced
+ * content-addressed blobs older than blobGraceMs. Safe to run concurrently with
+ * active turns because in-memory activeTurns references and the grace window
+ * protect newly written blobs.
+ */
+async function collectRollbackGarbage(options = {}) {
+  const force = options.force === true
+  const now = typeof options.now === 'number' ? options.now : Date.now()
+  const retentionMs = typeof options.retentionMs === 'number' ? options.retentionMs : SESSION_RETENTION_MS
+  const blobGraceMs = typeof options.blobGraceMs === 'number' ? options.blobGraceMs : BLOB_GRACE_MS
+  if (!force && lastGcAt > 0 && (now - lastGcAt) < GC_THROTTLE_MS) {
+    return { skipped: true, expiredCheckpoints: 0, deletedBlobs: 0, removedSessionDirs: 0 }
+  }
+  if (gcInFlight !== null) return gcInFlight
+  gcInFlight = (async () => {
+    let expiredCheckpoints = 0
+    let deletedBlobs = 0
+    let removedSessionDirs = 0
+    const referenced = new Set()
+    for (const slot of activeTurns.values()) {
+      if (slot && slot.record) {
+        collectSnapshotHashes(slot.record.before, referenced)
+        collectSnapshotHashes(slot.record.after, referenced)
+      }
+    }
+    const sessionsRoot = sessionsDir()
+    let sessionEntries = []
+    try { sessionEntries = await readdir(sessionsRoot, { withFileTypes: true }) } catch { sessionEntries = [] }
+    for (const dirent of sessionEntries) {
+      if (!dirent.isDirectory()) continue
+      const dir = path.join(sessionsRoot, dirent.name)
+      let names = []
+      try { names = await readdir(dir) } catch { continue }
+      let remaining = 0
+      for (const name of names) {
+        if (name === REWINDS_FILE) { remaining += 1; continue }
+        if (!name.endsWith('.json')) { remaining += 1; continue }
+        const file = path.join(dir, name)
+        let parsed = null
+        try { parsed = JSON.parse(await readFile(file, 'utf8')) } catch { parsed = null }
+        let mtimeMs = 0
+        try { mtimeMs = (await stat(file)).mtimeMs } catch { mtimeMs = 0 }
+        const stamp = parsed !== null
+          ? Math.max(Number(parsed.closedAt) || 0, Number(parsed.createdAt) || 0, mtimeMs)
+          : mtimeMs
+        const expired = retentionMs >= 0 && stamp > 0 && (now - stamp) > retentionMs
+        const alreadyRewound = parsed !== null && Boolean(parsed.rewoundAt || parsed.restoredAt)
+        if (expired || alreadyRewound || parsed === null) {
+          try {
+            await rm(file, { force: true })
+            expiredCheckpoints += 1
+          } catch { remaining += 1 }
+          continue
+        }
+        remaining += 1
+        collectSnapshotHashes(parsed.before, referenced)
+        collectSnapshotHashes(parsed.after, referenced)
+      }
+      if (remaining === 0) {
+        try {
+          await rmdir(dir)
+          removedSessionDirs += 1
+        } catch { /* non-empty or concurrently written */ }
+      }
+    }
+    // Re-collect activeTurns after scanning sessions so any turn started mid-GC stays protected.
+    for (const slot of activeTurns.values()) {
+      if (slot && slot.record) {
+        collectSnapshotHashes(slot.record.before, referenced)
+        collectSnapshotHashes(slot.record.after, referenced)
+      }
+    }
+    const blobsRoot = blobsDir()
+    const deletedHashes = new Set()
+    let buckets = []
+    try { buckets = await readdir(blobsRoot, { withFileTypes: true }) } catch { buckets = [] }
+    for (const bucket of buckets) {
+      if (!bucket.isDirectory()) continue
+      const bucketPath = path.join(blobsRoot, bucket.name)
+      let blobNames = []
+      try { blobNames = await readdir(bucketPath) } catch { continue }
+      let kept = 0
+      for (const hash of blobNames) {
+        if (referenced.has(hash)) { kept += 1; continue }
+        const target = path.join(bucketPath, hash)
+        let info = null
+        try { info = await lstat(target) } catch { continue }
+        if (!info.isFile()) { kept += 1; continue }
+        if (blobGraceMs > 0 && (now - info.mtimeMs) < blobGraceMs) { kept += 1; continue }
+        try {
+          await unlink(target)
+          deletedBlobs += 1
+          deletedHashes.add(hash)
+        } catch { kept += 1 }
+      }
+      if (kept === 0) {
+        try { await rmdir(bucketPath) } catch { /* ignore */ }
+      }
+    }
+    evictHashesFromCache(deletedHashes)
+    lastGcAt = now
+    return { skipped: false, expiredCheckpoints, deletedBlobs, removedSessionDirs }
+  })().finally(() => { gcInFlight = null })
+  return gcInFlight
+}
+
+function scheduleRollbackGc() {
+  void collectRollbackGarbage().catch(() => {})
+}
+
 async function saveRecord(record) {
   const dir = sessionDir(record.sessionId)
   await mkdir(dir, { recursive: true })
@@ -270,23 +445,37 @@ async function saveRecord(record) {
   const tmp = file + '.' + process.pid + '.' + Date.now() + '.tmp'
   await writeFile(tmp, JSON.stringify(record, null, 2), 'utf8')
   await rename(tmp, file)
-  // Keep the newest manifests only. Blobs stay content-addressed and are reused.
+  // Keep the newest active manifests only; pruned checkpoints trigger throttled blob GC.
+  let pruned = false
   try {
     const names = (await readdir(dir)).filter((name) => name.endsWith('.json') && name !== REWINDS_FILE)
     if (names.length > MAX_CHECKPOINTS) {
-      const info = []
+      const active = []
+      const staleRewound = []
       for (const name of names) {
         try {
           const parsed = JSON.parse(await readFile(path.join(dir, name), 'utf8'))
-          info.push({ name, createdAt: Number(parsed.createdAt) || 0 })
-        } catch { /* ignore corrupt */ }
+          const entry = { name, createdAt: Number(parsed.createdAt) || 0 }
+          if (parsed.rewoundAt || parsed.restoredAt) staleRewound.push(entry)
+          else active.push(entry)
+        } catch {
+          staleRewound.push({ name, createdAt: 0 })
+        }
       }
-      info.sort((left, right) => left.createdAt - right.createdAt)
-      for (const stale of info.slice(0, Math.max(0, info.length - MAX_CHECKPOINTS))) {
+      for (const stale of staleRewound) {
         await rm(path.join(dir, stale.name), { force: true })
+        pruned = true
+      }
+      if (active.length > MAX_CHECKPOINTS) {
+        active.sort((left, right) => left.createdAt - right.createdAt)
+        for (const stale of active.slice(0, Math.max(0, active.length - MAX_CHECKPOINTS))) {
+          await rm(path.join(dir, stale.name), { force: true })
+          pruned = true
+        }
       }
     }
   } catch { /* pruning is best effort */ }
+  if (pruned) scheduleRollbackGc()
 }
 
 async function listRecords(sessionId) {
@@ -579,9 +768,13 @@ function installRollback(ctx) {
     } catch { /* optional service */ }
   }
   wrapExisting()
+  const startupGcTimer = setTimeout(() => { scheduleRollbackGc() }, 1500)
+  if (typeof startupGcTimer.unref === 'function') startupGcTimer.unref()
   const offCreated = ctx.on('session/created', (session) => { wrapSessionDeriveMessages(session) })
   const offEvent = ctx.on('session/event', (session, event) => {
     if (!session || !event || !isRootSession(session)) return
+    // Also wrap resumed/lazily loaded sessions that never fired session/created.
+    wrapSessionDeriveMessages(session)
     const sessionId = String(session.id)
     if (event.type === 'user/message') {
       if (isHumanPromptEvent(event)) attachPromptToSlot(sessionId, event)
@@ -637,6 +830,8 @@ function installRollback(ctx) {
           record.error = 'after snapshot: ' + messageOf(error)
           await saveRecord(record).catch(() => {})
           return null
+        } finally {
+          if (activeTurns.get(sessionId) === slot) activeTurns.delete(sessionId)
         }
       })
       slot.closePromise.catch(() => {})
@@ -647,10 +842,22 @@ function installRollback(ctx) {
     const slot = activeTurns.get(sessionId)
     if (slot !== undefined && !slot.closed && slot.promise !== null) {
       try { await slot.promise } catch { /* a failed baseline records no checkpoint; do not block tools */ }
+    } else {
+      // Subagent / side tools sharing a root workspace must also wait for its baseline.
+      const execCwd = (exec && typeof exec.cwd === 'string' && exec.cwd !== '')
+        ? exec.cwd
+        : (exec && exec.session ? resolveCwd(ctx, exec.session) : null)
+      for (const candidate of activeTurns.values()) {
+        if (candidate.closed || candidate.promise === null) continue
+        if (execCwd === null || sameWorkspaceRoot(candidate.cwd, execCwd)) {
+          try { await candidate.promise } catch { /* do not block tools */ }
+        }
+      }
     }
     return next()
   })
   return () => {
+    clearTimeout(startupGcTimer)
     if (rollbackContext === ctx) rollbackContext = null
     try { offCreated() } catch { /* ignore */ }
     try { offEvent() } catch { /* ignore */ }
@@ -681,7 +888,22 @@ async function rollbackStatus(payload) {
   }
 }
 
-async function applyDesired(cwd, rel, desired, root) {
+async function pruneEmptyParents(cwd, fileTarget) {
+  const root = path.resolve(cwd)
+  let dir = path.dirname(fileTarget)
+  while (!sameWorkspaceRoot(dir, root)) {
+    const rel = path.relative(root, dir)
+    if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) break
+    try {
+      await rmdir(dir)
+    } catch {
+      break
+    }
+    dir = path.dirname(dir)
+  }
+}
+
+async function applyDesired(cwd, rel, desired) {
   const normalized = path.normalize(rel)
   if (normalized === '' || normalized.startsWith('..') || path.isAbsolute(normalized)) throw new PanelError('rollback-corrupt', 'invalid path in checkpoint: ' + rel, 500)
   const target = path.resolve(cwd, normalized)
@@ -693,6 +915,7 @@ async function applyDesired(cwd, rel, desired, root) {
     if (current === null) return
     if (current.isDirectory()) throw new PanelError('rollback-conflict', 'expected a missing file but found a directory: ' + rel, 409)
     await unlink(target)
+    await pruneEmptyParents(cwd, target)
     return
   }
   if (desired.type === 'file') {
@@ -710,7 +933,17 @@ async function applyDesired(cwd, rel, desired, root) {
       await unlink(target)
     }
     await mkdir(path.dirname(target), { recursive: true })
-    await symlink(desired.target, target)
+    const linkType = process.platform === 'win32'
+      ? (desired.targetIsDir === true ? 'junction' : 'file')
+      : undefined
+    try {
+      await symlink(desired.target, target, linkType)
+    } catch (error) {
+      if (process.platform === 'win32' && error && error.code === 'EPERM') {
+        throw new PanelError('rollback-symlink-eperm', '无法在 Windows 上恢复符号链接（需要开发者模式或管理员权限）：' + rel, 409)
+      }
+      throw error
+    }
     return
   }
   throw new PanelError('rollback-corrupt', 'unsupported checkpoint entry for ' + rel, 500)
@@ -757,116 +990,121 @@ async function rollbackToPoint(payload) {
     const selected = completed.filter((record) => Number(record.turn) >= Number(target.turn))
     const cwd = path.resolve(String(latest.cwd || target.cwd))
     for (const record of selected) {
-      if (path.resolve(String(record.cwd)) !== cwd) {
+      if (!sameWorkspaceRoot(String(record.cwd), cwd)) {
         throw new PanelError('rollback-root', 'checkpoints span different working directories', 409)
       }
     }
 
-    const virtual = new Map()
-    const touched = []
-    const conflicts = []
-    const seenConflict = new Set()
-    for (const record of selected) {
-      const beforeMap = snapshotMap(record.before)
-      const afterMap = snapshotMap(record.after)
-      for (const rel of changedPaths(record.before, record.after)) {
-        let state = virtual.get(rel)
-        if (state === undefined) {
-          let actual
-          try {
-            actual = await capturePath(path.resolve(cwd, rel))
-          } catch (error) {
+    // Serialize workspace file mutation against Git panel write operations on the same root.
+    const executeRewind = async () => {
+      const virtual = new Map()
+      const touched = []
+      const conflicts = []
+      const seenConflict = new Set()
+      for (const record of selected) {
+        const beforeMap = snapshotMap(record.before)
+        const afterMap = snapshotMap(record.after)
+        for (const rel of changedPaths(record.before, record.after)) {
+          let state = virtual.get(rel)
+          if (state === undefined) {
+            let actual
+            try {
+              actual = await capturePath(path.resolve(cwd, rel))
+            } catch (error) {
+              if (!seenConflict.has(rel)) {
+                seenConflict.add(rel)
+                conflicts.push({ path: rel, turn: record.turn, reason: messageOf(error) })
+              }
+              continue
+            }
+            state = { key: actual.key, entry: actual.entry, originalEntry: actual.entry }
+          }
+          if (state.key !== entryKey(afterMap.get(rel))) {
             if (!seenConflict.has(rel)) {
               seenConflict.add(rel)
-              conflicts.push({ path: rel, turn: record.turn, reason: messageOf(error) })
+              conflicts.push({ path: rel, turn: record.turn, reason: 'changed after the recorded turn' })
             }
             continue
           }
-          state = { key: actual.key, entry: actual.entry, originalEntry: actual.entry }
+          state.key = entryKey(beforeMap.get(rel))
+          state.entry = beforeMap.get(rel)
+          if (!virtual.has(rel)) touched.push(rel)
+          virtual.set(rel, state)
         }
-        if (state.key !== entryKey(afterMap.get(rel))) {
-          if (!seenConflict.has(rel)) {
-            seenConflict.add(rel)
-            conflicts.push({ path: rel, turn: record.turn, reason: 'changed after the recorded turn' })
-          }
-          continue
+      }
+      if (conflicts.length > 0) {
+        const listed = conflicts.slice(0, 6).map((item) => item.path).join(', ')
+        throw new PanelError('rollback-conflict', '这些文件在回退范围之后又被修改，未执行回退：' + listed + (conflicts.length > 6 ? ' …' : ''), 409)
+      }
+
+      const files = touched.slice().sort()
+      const applied = []
+      try {
+        for (const rel of files) {
+          await applyDesired(cwd, rel, virtual.get(rel).entry)
+          applied.push(rel)
         }
-        state.key = entryKey(beforeMap.get(rel))
-        state.entry = beforeMap.get(rel)
-        if (!virtual.has(rel)) touched.push(rel)
-        virtual.set(rel, state)
+      } catch (error) {
+        for (const rel of applied.reverse()) {
+          try { await applyDesired(cwd, rel, virtual.get(rel).originalEntry) } catch { /* best effort */ }
+        }
+        throw error instanceof PanelError ? error : new PanelError('rollback-failed', 'file rollback failed: ' + messageOf(error), 500)
       }
-    }
-    if (conflicts.length > 0) {
-      const listed = conflicts.slice(0, 6).map((item) => item.path).join(', ')
-      throw new PanelError('rollback-conflict', '这些文件在回退范围之后又被修改，未执行回退：' + listed + (conflicts.length > 6 ? ' …' : ''), 409)
-    }
 
-    const files = touched.slice().sort()
-    const applied = []
-    try {
-      for (const rel of files) {
-        await applyDesired(cwd, rel, virtual.get(rel).entry)
-        applied.push(rel)
+      let truncation
+      try {
+        truncation = await truncateSessionAt(ctx, sessionId, target)
+      } catch (error) {
+        for (const rel of files.slice().reverse()) {
+          try { await applyDesired(cwd, rel, virtual.get(rel).originalEntry) } catch { /* best effort */ }
+        }
+        throw new PanelError(
+          'rollback-truncate-failed',
+          '会话截断失败，已撤销文件回退：' + messageOf(error),
+          error instanceof PanelError ? error.status : 500,
+        )
       }
-    } catch (error) {
-      for (const rel of applied.reverse()) {
-        try { await applyDesired(cwd, rel, virtual.get(rel).originalEntry) } catch { /* best effort */ }
-      }
-      throw error instanceof PanelError ? error : new PanelError('rollback-failed', 'file rollback failed: ' + messageOf(error), 500)
-    }
 
-    let truncation
-    try {
-      truncation = await truncateSessionAt(ctx, sessionId, target)
-    } catch (error) {
-      for (const rel of files.slice().reverse()) {
-        try { await applyDesired(cwd, rel, virtual.get(rel).originalEntry) } catch { /* best effort */ }
+      const now = Date.now()
+      const rewindId = 'rewind-' + now.toString(36) + '-' + String(target.turn)
+      const rewinds = await readRewinds(sessionId)
+      rewinds.push({
+        id: rewindId,
+        targetTurn: Number(target.turn),
+        throughTurn: Number(latest.turn),
+        messageId: target.messageId || null,
+        messageSeq: truncation.startSeq,
+        text: target.messageText || '',
+        markerId: truncation.markerId,
+        at: now,
+      })
+      await writeRewinds(sessionId, rewinds)
+      // Remove rewound manifests so they stop consuming the 24-checkpoint cap and their blobs become GC-eligible.
+      const dir = sessionDir(sessionId)
+      for (const record of selected) {
+        try { await rm(path.join(dir, record.id + '.json'), { force: true }) } catch { /* best effort */ }
       }
-      throw new PanelError(
-        'rollback-truncate-failed',
-        '会话截断失败，已撤销文件回退：' + messageOf(error),
-        error instanceof PanelError ? error.status : 500,
-      )
+      scheduleRollbackGc()
+      return {
+        ok: true,
+        direction: 'rollback',
+        sessionId,
+        restored: true,
+        truncated: true,
+        turn: target.turn,
+        messageId: target.messageId || null,
+        messageSeq: truncation.startSeq,
+        checkpointId: target.id,
+        checkpointIds: selected.map((record) => record.id),
+        changed: files.length,
+        files,
+        text: target.messageText || '',
+        markerId: truncation.markerId,
+        hiddenTurns: hiddenTurnsFromRewinds(rewinds),
+        hiddenRanges: hiddenRangesFromRewinds(rewinds),
+      }
     }
-
-    const now = Date.now()
-    const rewindId = 'rewind-' + now.toString(36) + '-' + String(target.turn)
-    for (const record of selected) {
-      record.rewoundAt = now
-      record.rewindId = rewindId
-      await saveRecord(record)
-    }
-    const rewinds = await readRewinds(sessionId)
-    rewinds.push({
-      id: rewindId,
-      targetTurn: Number(target.turn),
-      throughTurn: Number(latest.turn),
-      messageId: target.messageId || null,
-      messageSeq: truncation.startSeq,
-      text: target.messageText || '',
-      markerId: truncation.markerId,
-      at: now,
-    })
-    await writeRewinds(sessionId, rewinds)
-    return {
-      ok: true,
-      direction: 'rollback',
-      sessionId,
-      restored: true,
-      truncated: true,
-      turn: target.turn,
-      messageId: target.messageId || null,
-      messageSeq: truncation.startSeq,
-      checkpointId: target.id,
-      checkpointIds: selected.map((record) => record.id),
-      changed: files.length,
-      files,
-      text: target.messageText || '',
-      markerId: truncation.markerId,
-      hiddenTurns: hiddenTurnsFromRewinds(rewinds),
-      hiddenRanges: hiddenRangesFromRewinds(rewinds),
-    }
+    return withRepoLock(lockKeyOf({ cwd }), executeRewind)
   })
 }
 
@@ -878,10 +1116,11 @@ function resetRollbackMemory() {
   hashCache.clear()
   activeTurns.clear()
   sessionTails.clear()
+  lastGcAt = 0
 }
 
 export {
-  MAX_FILE_BYTES, EXCLUDED_DIRS, REWIND_PREFIX,
+  MAX_FILE_BYTES, EXCLUDED_DIRS, REWIND_PREFIX, MAX_HASH_CACHE_ENTRIES,
   installRollback, rollbackStatus, rollbackToPoint, rollbackRestore, resetRollbackMemory,
-  wrapSessionDeriveMessages,
+  wrapSessionDeriveMessages, collectRollbackGarbage,
 }

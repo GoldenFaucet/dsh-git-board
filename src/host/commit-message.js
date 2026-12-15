@@ -17,17 +17,49 @@ const COMMIT_FILE_BYTES = 16 * 1024
 const COMMIT_FILE_LINES = 400
 const COMMIT_MAX_FILES = 30
 const COMMIT_BINARY = /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|tgz|bz2|xz|7z|jar|war|woff2?|ttf|otf|eot|mp[34]|mov|avi|mkv|so|dylib|dll|exe|bin|wasm|class|o|a)$/i
+const LLM_STREAM_IDLE_MS = 45_000
+const LLM_STREAM_TOTAL_MS = 150_000
 
-/** One model call's text, plus how it ENDED (a failure arrives as a finish chunk). */
-async function collectCommitStream(stream) {
+/** One model call's text, plus how it ENDED (a failure arrives as a finish chunk).
+ *  Bounded by both per-chunk idle timeout and total wall-clock timeout so a
+ *  half-open upstream stream can never wedge the busy lock permanently. */
+async function collectCommitStream(stream, controller = null, timeouts = {}) {
+  const idleMs = typeof timeouts.idleMs === 'number' ? timeouts.idleMs : LLM_STREAM_IDLE_MS
+  const totalMs = typeof timeouts.totalMs === 'number' ? timeouts.totalMs : LLM_STREAM_TOTAL_MS
   let text = ''
   let finish = null
   let sawReasoning = false
-  for await (const chunk of stream) {
-    if (chunk === null || chunk === undefined) continue
-    if (chunk.type === 'text-delta' && typeof chunk.text === 'string') text += chunk.text
-    else if (chunk.type === 'reasoning-delta') sawReasoning = true
-    else if (chunk.type === 'finish') finish = chunk.reason
+  const iterator = stream[Symbol.asyncIterator]()
+  const deadline = Date.now() + totalMs
+  try {
+    for (;;) {
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) {
+        if (controller !== null) try { controller.abort() } catch { /* ignore */ }
+        throw new PanelError('llm-timeout', 'model stream timed out after ' + String(Math.round(totalMs / 1000)) + 's', 504)
+      }
+      const waitMs = Math.min(idleMs, remaining)
+      let timer = null
+      const step = await Promise.race([
+        iterator.next(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            if (controller !== null) try { controller.abort() } catch { /* ignore */ }
+            reject(new PanelError('llm-timeout', 'model stream stalled for ' + String(Math.round(waitMs / 1000)) + 's', 504))
+          }, waitMs)
+        }),
+      ]).finally(() => { if (timer !== null) clearTimeout(timer) })
+      if (step.done) break
+      const chunk = step.value
+      if (chunk === null || chunk === undefined) continue
+      if (chunk.type === 'text-delta' && typeof chunk.text === 'string') text += chunk.text
+      else if (chunk.type === 'reasoning-delta') sawReasoning = true
+      else if (chunk.type === 'finish') finish = chunk.reason
+    }
+  } finally {
+    if (typeof iterator.return === 'function') {
+      try { await Promise.race([iterator.return(), new Promise((resolve) => setTimeout(resolve, 200))]) } catch { /* ignore */ }
+    }
   }
   return { text: text, finish: finish, sawReasoning: sawReasoning }
 }
@@ -351,7 +383,9 @@ async function commitMessage(payload) {
     if (effectiveReasoning !== '') options.reasoningEffort = effectiveReasoning
     if (typeof payload.sessionId === 'string' && payload.sessionId !== '') options.sessionId = payload.sessionId
     const started = Date.now()
-    const collected = await collectCommitStream(commitServices.llm.stream(options))
+    const controller = typeof AbortController === 'function' ? new AbortController() : null
+    if (controller !== null) options.signal = controller.signal
+    const collected = await collectCommitStream(commitServices.llm.stream(options), controller)
     /* An adapter failure is a terminal finish, not a throw: a missing check here
        would turn "the call failed" into "the model said nothing" (假成功). */
     const finish = collected.finish
@@ -403,7 +437,9 @@ async function callSessionLlm(payload, request) {
   if (effectiveReasoning !== '') options.reasoningEffort = effectiveReasoning
   if (typeof payload.sessionId === 'string' && payload.sessionId !== '') options.sessionId = payload.sessionId
   const started = Date.now()
-  const collected = await collectCommitStream(commitServices.llm.stream(options))
+  const controller = typeof AbortController === 'function' ? new AbortController() : null
+  if (controller !== null) options.signal = controller.signal
+  const collected = await collectCommitStream(commitServices.llm.stream(options), controller)
   const finish = collected.finish
   if (finish === null || finish === undefined) {
     throw routeError(route, 'llm-no-finish', 'the model stream ended without a finish reason; treat the result as unknown, not as success')

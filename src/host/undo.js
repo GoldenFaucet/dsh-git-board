@@ -17,17 +17,34 @@ import { git, repoRootOf, runGit } from './git.js'
    last, capped and time-limited. */
 const UNDO_LIMIT = 20
 const UNDO_TTL_MS = 30 * 60 * 1000
+const UNDO_MAX_REPOS = 16
 const undoStacks = new Map()
 let undoSeq = 0
 
 /** Branches whose deletion is never a routine action. */
 const PROTECTED_BRANCHES = new Set(['main', 'master', 'trunk'])
 
+function pruneAllUndoStacks(now = Date.now()) {
+  for (const [key, list] of undoStacks) {
+    const alive = list.filter((entry) => now - entry.at < UNDO_TTL_MS)
+    if (alive.length === 0) undoStacks.delete(key)
+    else if (alive.length !== list.length) undoStacks.set(key, alive)
+  }
+  while (undoStacks.size > UNDO_MAX_REPOS) {
+    const oldest = undoStacks.keys().next().value
+    if (oldest === undefined) break
+    undoStacks.delete(oldest)
+  }
+}
+
 function undoEntriesOf(root) {
-  const stored = undoStacks.get(root) === undefined ? [] : undoStacks.get(root)
-  const alive = stored.filter((entry) => Date.now() - entry.at < UNDO_TTL_MS)
-  if (alive.length !== stored.length) undoStacks.set(root, alive)
-  return alive
+  const now = Date.now()
+  pruneAllUndoStacks(now)
+  const stored = undoStacks.get(root)
+  if (stored === undefined) return []
+  undoStacks.delete(root)
+  undoStacks.set(root, stored)
+  return stored
 }
 
 function pushUndo(root, entry) {
@@ -36,7 +53,9 @@ function pushUndo(root, entry) {
   const record = Object.assign({ id: 'u' + undoSeq.toString(36) + Date.now().toString(36), at: Date.now() }, entry)
   list.push(record)
   while (list.length > UNDO_LIMIT) list.shift()
+  undoStacks.delete(root)
   undoStacks.set(root, list)
+  pruneAllUndoStacks()
   return { id: record.id, kind: record.kind, label: record.label }
 }
 

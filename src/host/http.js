@@ -164,16 +164,39 @@ function sameOriginOf(req, host) {
   return matches(headerOf(req, 'referer'))
 }
 
-/** Loopback authority, or a same-origin browser request (desktop shell / remote UI). */
+/** Loopback authority, or a same-origin browser request (desktop shell / remote UI).
+ *  Browser-originated requests targeting loopback still carry Sec-Fetch-Site or
+ *  Origin/Referer; rejecting cross-site/foreign-origin headers blocks CSRF from
+ *  arbitrary web pages while preserving non-browser local clients. */
 function isTrusted(req) {
   const host = headerOf(req, 'host')
   if (host === undefined || host === '') return false
   const hostname = host.replace(/^\[/, '').replace(/\]:\d+$/, '').replace(/:\d+$/, '')
-  if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '0.0.0.0') return true
-  if (/^127\./.test(hostname)) return true
+  const isLoopback = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '0.0.0.0' || /^127\./.test(hostname)
   const site = headerOf(req, 'sec-fetch-site')
+  const origin = headerOf(req, 'origin')
+  const referer = headerOf(req, 'referer')
+  if (isLoopback) {
+    if (site !== undefined && site !== '' && site !== 'same-origin' && site !== 'same-site' && site !== 'none') return false
+    if ((origin !== undefined && origin !== '') || (referer !== undefined && referer !== '')) {
+      return sameOriginOf(req, host)
+    }
+    return true
+  }
   if (site === 'same-origin' || site === 'same-site') return true
   return sameOriginOf(req, host)
+}
+
+function hasBrowserFetchHeaders(req) {
+  const site = headerOf(req, 'sec-fetch-site')
+  const origin = headerOf(req, 'origin')
+  return (site !== undefined && site !== '') || (origin !== undefined && origin !== '')
+}
+
+function isJsonContentType(req) {
+  const ct = headerOf(req, 'content-type')
+  if (ct === undefined || ct === '') return false
+  return /^application\/json(?:\s*;|$)/i.test(ct.trim())
 }
 
 function sendJson(res, status, body) {
@@ -226,6 +249,10 @@ async function handle(req, res) {
   }
   if (req.method !== 'POST') {
     sendJson(res, 405, { ok: false, error: { code: 'method-error', message: 'POST required' } })
+    return
+  }
+  if (hasBrowserFetchHeaders(req) && headerOf(req, 'content-type') !== undefined && !isJsonContentType(req)) {
+    sendJson(res, 415, { ok: false, error: { code: 'unsupported-media-type', message: 'application/json content-type required' } })
     return
   }
   const pathname = new URL(req.url === undefined ? '/' : req.url, 'http://dsh.internal').pathname

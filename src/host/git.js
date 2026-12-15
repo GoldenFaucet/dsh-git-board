@@ -57,6 +57,37 @@ function pushGitLog(entry) {
   gitLog.push(entry)
   if (gitLog.length > GIT_LOG_MAX_ENTRIES) gitLog.splice(0, gitLog.length - GIT_LOG_MAX_ENTRIES)
 }
+function sanitizeArg(arg) {
+  const text = String(arg)
+  return text.replace(/\b([a-z][a-z0-9+.-]*:\/\/)([^/\s@]+)@/gi, '$1***@')
+}
+
+function sanitizeGitArgv(args) {
+  return Array.isArray(args) ? args.map(sanitizeArg).join(' ') : ''
+}
+
+function killProcessTree(child) {
+  if (!child) return Promise.resolve()
+  const waitChild = child.exitCode !== null || child.killed
+    ? Promise.resolve()
+    : new Promise((resolve) => {
+      child.once('close', resolve)
+      child.once('exit', resolve)
+    })
+  let waitKiller = Promise.resolve()
+  if (process.platform === 'win32' && typeof child.pid === 'number' && child.pid > 0) {
+    try {
+      const killer = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })
+      waitKiller = new Promise((resolve) => {
+        killer.once('close', resolve)
+        killer.once('error', resolve)
+      })
+      if (typeof killer.unref === 'function') killer.unref()
+    } catch { /* fallback to direct kill */ }
+  }
+  try { child.kill('SIGKILL') } catch { /* ignore */ }
+  return Promise.all([waitKiller, waitChild]).then(() => undefined)
+}
 function clipGitLogText(text) {
   if (typeof text !== 'string' || text.length <= GIT_LOG_TEXT_MAX) return text
   return text.slice(0, GIT_LOG_TEXT_MAX / 2) + '\n…[' + String(text.length - GIT_LOG_TEXT_MAX) + ' more chars]…\n' + text.slice(-GIT_LOG_TEXT_MAX / 2)
@@ -116,18 +147,27 @@ function runGit(cwd, args, options = {}) {
     const err = []
     let outBytes = 0
     let errBytes = 0
+    let truncatedByCap = false
     let settled = false
     const timer = setTimeout(() => {
       if (settled) return
       settled = true
       endGitCall(callId)
-      child.kill('SIGKILL')
-      pushGitLog({ at: new Date(startedAt).toISOString(), argv: args.join(' '), code: 'timeout', ms: timeoutMs, out: '', err: 'timed out after ' + String(timeoutMs) + 'ms' })
-      reject(new PanelError('git-timeout', 'git ' + args[0] + ' timed out after ' + timeoutMs + 'ms', 504))
+      pushGitLog({ at: new Date(startedAt).toISOString(), argv: sanitizeGitArgv(args), code: 'timeout', ms: timeoutMs, out: '', err: 'timed out after ' + String(timeoutMs) + 'ms' })
+      void killProcessTree(child).finally(() => {
+        reject(new PanelError('git-timeout', 'git ' + args[0] + ' timed out after ' + timeoutMs + 'ms', 504))
+      })
     }, timeoutMs)
     child.stdout.on('data', (chunk) => {
       outBytes += chunk.length
-      if (outBytes <= MAX_OUTPUT_BYTES) out.push(chunk)
+      if (outBytes <= MAX_OUTPUT_BYTES) {
+        out.push(chunk)
+      } else if (!truncatedByCap) {
+        truncatedByCap = true
+        const remaining = MAX_OUTPUT_BYTES - (outBytes - chunk.length)
+        if (remaining > 0) out.push(chunk.subarray(0, remaining))
+        killProcessTree(child)
+      }
     })
     child.stderr.on('data', (chunk) => {
       errBytes += chunk.length
@@ -145,21 +185,26 @@ function runGit(cwd, args, options = {}) {
       settled = true
       endGitCall(callId)
       clearTimeout(timer)
+      const stdoutBuffer = Buffer.concat(out)
+      const stderrBuffer = Buffer.concat(err)
+      const stdout = stdoutBuffer.toString('utf8')
+      const stderr = stderrBuffer.toString('utf8')
+      const effectiveCode = truncatedByCap ? 0 : (code === null ? -1 : code)
       pushGitLog({
         at: new Date(startedAt).toISOString(),
-        argv: args.join(' '),
-        code: code === null ? -1 : code,
+        argv: sanitizeGitArgv(args),
+        code: effectiveCode,
         ms: Date.now() - startedAt,
-        out: clipGitLogText(Buffer.concat(out).toString('utf8')),
-        err: clipGitLogText(Buffer.concat(err).toString('utf8')),
+        out: clipGitLogText(stdout),
+        err: clipGitLogText(stderr),
       })
       resolve({
-        code: code === null ? -1 : code,
+        code: effectiveCode,
         signal: signal === null ? undefined : signal,
-        stdout: Buffer.concat(out).toString('utf8'),
-        stdoutBuffer: Buffer.concat(out),
-        stderr: Buffer.concat(err).toString('utf8'),
-        truncated: outBytes > MAX_OUTPUT_BYTES,
+        stdout,
+        stdoutBuffer,
+        stderr,
+        truncated: truncatedByCap || outBytes > MAX_OUTPUT_BYTES,
       })
     })
   })

@@ -19,6 +19,34 @@ const REPO_SCAN_SKIP = new Set(['node_modules', 'dist', 'build', 'out', 'target'
    pathological tree cannot flood the picker. */
 const SUBMODULE_LIST_LIMIT = 400
 const REPO_LIST_LIMIT = 60
+const REPO_SCAN_CONCURRENCY = 8
+const REPO_SCAN_CACHE_MAX = 32
+
+async function mapWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length)
+  let cursor = 0
+  const workers = Array.from({ length: Math.min(Math.max(1, limit), items.length) }, async () => {
+    for (;;) {
+      const index = cursor
+      if (index >= items.length) return
+      cursor += 1
+      results[index] = await worker(items[index], index)
+    }
+  })
+  await Promise.all(workers)
+  return results
+}
+
+function pruneRepoScanCache(now = Date.now()) {
+  for (const [key, entry] of repoScanCache) {
+    if (now - entry.at >= REPOS_CACHE_TTL_MS) repoScanCache.delete(key)
+  }
+  while (repoScanCache.size > REPO_SCAN_CACHE_MAX) {
+    const oldest = repoScanCache.keys().next().value
+    if (oldest === undefined) break
+    repoScanCache.delete(oldest)
+  }
+}
 
 /** Slash-normalized path, for comparing paths that came from different
  *  producers (git prints forward slashes; `path.join` prints backslashes on
@@ -101,7 +129,7 @@ async function collectSubmoduleRepos(root) {
     if (!(await pathExists(path.join(absolute, '.git')))) continue
     candidates.push({ absolute, rel })
   }
-  const tops = await Promise.all(candidates.map((entry) => runGit(entry.absolute, ['rev-parse', '--show-toplevel'])))
+  const tops = await mapWithConcurrency(candidates, REPO_SCAN_CONCURRENCY, (entry) => runGit(entry.absolute, ['rev-parse', '--show-toplevel']))
   for (let index = 0; index < candidates.length; index += 1) {
     const top = tops[index]
     if (top.code !== 0) continue
@@ -150,11 +178,15 @@ async function scanRepos(cwd) {
 }
 
 async function scanReposCold(cwd) {
+  const now = Date.now()
+  pruneRepoScanCache(now)
   const cached = repoScanCache.get(cwd)
   /* Hand back fresh row objects: the cache is shared by every caller, and a
      consumer that decorates or reorders what it received must not write
      through into the next request's answer. */
-  if (cached !== undefined && Date.now() - cached.at < REPOS_CACHE_TTL_MS) {
+  if (cached !== undefined && now - cached.at < REPOS_CACHE_TTL_MS) {
+    repoScanCache.delete(cwd)
+    repoScanCache.set(cwd, cached)
     return { cached: true, rows: cached.rows.map((row) => ({ ...row })) }
   }
   const list = []
@@ -175,7 +207,7 @@ async function scanReposCold(cwd) {
      parent directory is not itself a repository), and the submodule row is the
      better one — its name carries the repo-relative path. */
   const roots = list.map((row) => row.path)
-  const submoduleLists = await Promise.all(roots.map((root) => collectSubmoduleRepos(root)))
+  const submoduleLists = await mapWithConcurrency(roots, REPO_SCAN_CONCURRENCY, (root) => collectSubmoduleRepos(root))
   for (const entries of submoduleLists) {
     for (const entry of entries) list.push(repoRow(entry.root, entry.rel, 'nested'))
   }
@@ -184,14 +216,16 @@ async function scanReposCold(cwd) {
   const rows = [...byIdentity.values()]
   rows.sort((a, b) => (a.kind === b.kind ? a.path.localeCompare(b.path) : a.kind === 'workspace' ? -1 : 1))
   const capped = rows.slice(0, REPO_LIST_LIMIT).map((row) => ({ ...row }))
-  const branches = await Promise.all(capped.map((row) => branchOrNull(row.path)))
+  const branches = await mapWithConcurrency(capped, REPO_SCAN_CONCURRENCY, (row) => branchOrNull(row.path))
   for (let index = 0; index < capped.length; index += 1) capped[index].branch = branches[index]
   /* Origin names ride the same one-call-per-row pass as the branches: a local
      `git remote get-url` read, cheap, and the 15s cache means repeated picker
      opens pay for it once. */
-  const origins = await Promise.all(capped.map((row) => originNameOf(row.path)))
+  const origins = await mapWithConcurrency(capped, REPO_SCAN_CONCURRENCY, (row) => originNameOf(row.path))
   for (let index = 0; index < capped.length; index += 1) capped[index].origin = origins[index]
+  repoScanCache.delete(cwd)
   repoScanCache.set(cwd, { at: Date.now(), rows: capped })
+  pruneRepoScanCache()
   return { cached: false, rows: capped.map((row) => ({ ...row })) }
 }
 
