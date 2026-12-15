@@ -6214,13 +6214,14 @@ window.__ModuleLoader__.load({
             ? 'User notes / draft from the commit box (treat as additional guidance and refine/incorporate accurately with the diff):\n' + draftNote
             : ''
           const effectivePrompt = [langDirective, basePrompt, draftDirective].filter(Boolean).join('\n\n')
+          const route = effectiveAiRouteOf(props.sessionId, settings)
           const data = await props.request('commit-message', Object.assign(
             {},
             props.base === undefined ? { cwd: props.cwd } : props.base,
             {
               sessionId: props.sessionId,
-              model: settings.model,
-              reasoningEffort: settings.reasoning,
+              model: route.model,
+              reasoningEffort: route.reasoning,
               prompt: effectivePrompt,
             },
           ))
@@ -8126,10 +8127,11 @@ window.__ModuleLoader__.load({
         setAiBusy('file')
         setError(null)
         const settings = props.commitSettings || { model: '', reasoning: '' }
+        const route = effectiveAiRouteOf(props.sessionId, settings)
         try {
           const result = await props.request('conflictResolveAi', Object.assign({}, base, {
             path: path, sessionId: props.sessionId,
-            model: settings.model, reasoningEffort: settings.reasoning,
+            model: route.model, reasoningEffort: route.reasoning,
           }))
           setManualText(result.content)
           manualSigRef.current = '__ai__'
@@ -12654,22 +12656,28 @@ window.__ModuleLoader__.load({
          uncommitted changes, business(blue) for pulls, success(green) for
          pushes — the same three tones the panel and DSH toasts use. ---- */
       '[data-dsh-git-plus-row]{flex-wrap:nowrap!important;column-gap:8px!important}',
-      '.board-cs-root{position:relative;display:inline-flex;align-items:center;gap:2px;height:28px;min-width:0;flex:none}',
-      '.board-cs-context{display:inline-flex;align-items:center;height:28px;min-width:0;max-width:100%;background:transparent}',
-      '.board-cs-segment{display:inline-flex;align-items:center;gap:3px;height:28px;min-width:0;max-width:180px;padding:0 4px;border:none;border-radius:var(--dsw-radius-xs,4px);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:20px;white-space:nowrap;cursor:pointer}',
+      '[data-dsh-git-plus-row] > :not([data-dsh-git-plus-tools]):not([data-dsh-git-plus-slot]){flex-shrink:0}',
+      '[data-dsh-git-plus-tools]{min-width:0;flex:1 1 auto}',
+      '[data-dsh-git-plus-tools] > :not([data-dsh-git-plus-slot]):not(.board-cs-root){flex-shrink:0!important}',
+      '[data-dsh-git-plus-slot]{min-width:0;flex:0 1 auto;max-width:100%}',
+      '.board-cs-root{position:relative;display:inline-flex;align-items:center;gap:2px;height:28px;min-width:0;flex:0 1 auto;max-width:var(--board-cs-max-w,100%)}',
+      '.board-cs-context{display:inline-flex;align-items:center;height:28px;min-width:0;max-width:100%;overflow:hidden;background:transparent}',
+      '.board-cs-segment{display:inline-flex;align-items:center;gap:3px;height:28px;min-width:0;padding:0 4px;border:none;border-radius:var(--dsw-radius-xs,4px);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:20px;white-space:nowrap;cursor:pointer}',
       '.board-cs-segment:hover:not(:disabled),.board-cs-segment[data-open="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.board-cs-segment:disabled{cursor:default;opacity:1}',
       '.board-cs-segment svg{flex:none}',
-      '.board-cs-segment .board-cs-name{max-width:120px}',
+      '.board-cs-segment .board-cs-name{max-width:var(--board-cs-repo-max,120px)}',
       '.board-cs-chevron{display:none;flex:none}',
+      '.board-cs-branch-chevron{display:inline-flex;align-items:center;flex:none}',
       '.board-cs-root[data-density="wide"] .board-cs-chevron{display:inline-flex}',
       '.board-cs-repo-name,.board-cs-branch-name{display:inline-flex;align-items:center;min-width:0;overflow:hidden}',
-      '.board-cs-branch-name .board-cs-name{max-width:104px}',
+      '.board-cs-branch-name .board-cs-name{max-width:var(--board-cs-branch-max,104px)}',
       '.board-cs-divider{display:none}',
       '.board-cs-root[data-density="narrow"] .board-cs-repo-name{display:none}',
-      '.board-cs-root[data-density="medium"] .board-cs-branch-name .board-cs-name{max-width:96px}',
+      '.board-cs-root[data-density="compact"] .board-cs-repo-name,.board-cs-root[data-density="compact"] .board-cs-branch-name,.board-cs-root[data-density="compact"] .board-cs-branch-chevron{display:none}',
       '.board-cs-root[data-density="narrow"] .board-cs-segment{padding:0 3px;gap:3px}',
-      '.board-cs-root[data-density="narrow"] .board-cs-branch-name .board-cs-name{max-width:72px}',
+      '.board-cs-root[data-density="compact"] .board-cs-segment{padding:0 2px;gap:2px}',
+      '.board-cs-root[data-density="compact"] .board-cs-stats{padding:0 2px;gap:2px}',
       '.board-cs-root:not([data-density="wide"]) .board-cs-unit{display:none}',
       '.board-cs-pill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:20px;white-space:nowrap;cursor:pointer}',
       '.board-cs-pill:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
@@ -13236,20 +13244,29 @@ window.__ModuleLoader__.load({
         const measure = () => {
           if (boxRef.current !== box) return /* replaced or unmounted */
           const overflow = box.scrollWidth > box.clientWidth + 1
-          setRun(overflow)
+          setRun((prev) => (prev === overflow ? prev : overflow))
           /* In the running structure scrollWidth covers BOTH chunks, so one
              chunk is half of it; the plain structure measures the text alone. */
           const unit = overflow === true && run === true ? box.scrollWidth / 2 : box.scrollWidth
-          setDur(overflow === true ? (unit / MARQUEE_PX_PER_S).toFixed(2) + 's' : '')
+          const nextDur = overflow === true ? (unit / MARQUEE_PX_PER_S).toFixed(2) + 's' : ''
+          setDur((prev) => (prev === nextDur ? prev : nextDur))
         }
         measure()
+        let observer = null
+        if (typeof ResizeObserver === 'function') {
+          observer = new ResizeObserver(measure)
+          observer.observe(box)
+        }
         /* Webfonts land after paint and change text metrics — re-measure once. */
         let frame = 0
         const fonts = document.fonts
         if (fonts !== undefined && fonts !== null && fonts.ready !== undefined && typeof fonts.ready.then === 'function') {
           fonts.ready.then(() => { frame = requestAnimationFrame(measure) }, () => {})
         }
-        return () => { if (frame !== 0) cancelAnimationFrame(frame) }
+        return () => {
+          if (observer !== null) observer.disconnect()
+          if (frame !== 0) cancelAnimationFrame(frame)
+        }
       }, [text, run])
       if (run !== true) {
         return E('span', { ref: boxRef, className: 'board-cs-name' }, text)
@@ -13306,6 +13323,29 @@ window.__ModuleLoader__.load({
     }
     let modelDirectoriesRef = null
     const modelDirectorySubs = new Set()
+    function effectiveAiRouteOf(sessionId, settings) {
+      const fixedModel = settings && typeof settings.model === 'string' ? settings.model.trim() : ''
+      const fixedReasoning = settings && typeof settings.reasoning === 'string' ? settings.reasoning.trim() : ''
+      if (fixedModel !== '') return { model: fixedModel, reasoning: fixedReasoning }
+      const resolver = modelDirectoriesRef
+      if (resolver !== null && resolver !== undefined && typeof resolver.directoryFor === 'function') {
+        try {
+          const dir = resolver.directoryFor(typeof sessionId === 'string' && sessionId !== '' ? sessionId : 'default')
+          const snap = dir && dir.store && typeof dir.store.getSnapshot === 'function'
+            ? dir.store.getSnapshot()
+            : (dir && typeof dir.getSnapshot === 'function' ? dir.getSnapshot() : null)
+          const cur = snap && snap.current ? snap.current : null
+          if (cur && typeof cur.provider === 'string' && cur.provider !== ''
+            && typeof cur.model === 'string' && cur.model !== ''
+            && cur.provider.indexOf('/') < 0 && cur.model.indexOf('/') < 0) {
+            const effort = fixedReasoning !== '' ? fixedReasoning
+              : (typeof cur.reasoningEffort === 'string' ? cur.reasoningEffort : '')
+            return { model: cur.provider + '/' + cur.model, reasoning: effort }
+          }
+        } catch (error) { void error }
+      }
+      return { model: '', reasoning: fixedReasoning }
+    }
     function ModelRoutePicker(props) {
       const t = props.t
       const sessionId = typeof props.sessionId === 'string' && props.sessionId !== '' ? props.sessionId : 'default'
@@ -13484,6 +13524,114 @@ window.__ModuleLoader__.load({
           })))
     }
 
+    const COMPOSER_SAFETY_PX = 8
+
+    function parsePx(value) {
+      const n = parseFloat(value)
+      return Number.isFinite(n) ? n : 0
+    }
+
+    function naturalOuterWidthOf(el) {
+      if (el === null || el === undefined || el.nodeType !== 1) return 0
+      let style = null
+      try { style = window.getComputedStyle(el) } catch (error) { void error }
+      if (style !== null && (style.display === 'none' || style.visibility === 'hidden' || style.position === 'absolute' || style.position === 'fixed')) return 0
+      const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : { width: 0, height: 0 }
+      const scrollW = typeof el.scrollWidth === 'number' ? el.scrollWidth : 0
+      const boxW = Math.max(rect.width || 0, scrollW)
+      if (boxW <= 0 && (rect.height || 0) <= 0) return 0
+      const ml = style !== null && style.marginLeft !== 'auto' ? parsePx(style.marginLeft) : 0
+      const mr = style !== null && style.marginRight !== 'auto' ? parsePx(style.marginRight) : 0
+      return boxW + ml + mr
+    }
+
+    function measureComposerAvailableWidth(rowNode, rootNode) {
+      if (rowNode === null || rowNode === undefined || rootNode === null || rootNode === undefined) return null
+      const chain = []
+      let cur = rootNode
+      while (cur !== null && cur !== undefined && cur !== rowNode) {
+        chain.push(cur)
+        cur = cur.parentElement
+      }
+      if (cur !== rowNode || chain.length === 0) return null
+      let rowStyle = null
+      try { rowStyle = window.getComputedStyle(rowNode) } catch (error) { void error }
+      const rowPad = rowStyle !== null ? parsePx(rowStyle.paddingLeft) + parsePx(rowStyle.paddingRight) : 0
+      let remaining = (rowNode.clientWidth || 0) - rowPad
+      if (remaining <= 0) return 0
+      /* Walk from rowNode down to rootNode's parent, subtracting every visible
+         sibling's natural width and flex column-gap at each container level.
+         Because rootNode itself is excluded, this measurement is one-way and
+         never oscillates when the Git pill resizes. */
+      for (let i = chain.length - 1; i >= 0; i -= 1) {
+        const container = i === chain.length - 1 ? rowNode : chain[i + 1]
+        const branch = chain[i]
+        let style = null
+        try { style = window.getComputedStyle(container) } catch (error) { void error }
+        if (container !== rowNode && style !== null) {
+          remaining -= parsePx(style.paddingLeft) + parsePx(style.paddingRight)
+            + parsePx(style.borderLeftWidth) + parsePx(style.borderRightWidth)
+        }
+        const gap = style !== null ? (parsePx(style.columnGap) || parsePx(style.gap)) : 0
+        let visibleSiblings = 0
+        const kids = container.children
+        if (kids !== undefined && kids !== null) {
+          for (let k = 0; k < kids.length; k += 1) {
+            const child = kids[k]
+            if (child === branch) { visibleSiblings += 1; continue }
+            const w = naturalOuterWidthOf(child)
+            if (w > 0) {
+              remaining -= w
+              visibleSiblings += 1
+            }
+          }
+        }
+        if (visibleSiblings > 1 && gap > 0) remaining -= gap * (visibleSiblings - 1)
+      }
+      return Math.max(0, Math.floor(remaining - COMPOSER_SAFETY_PX))
+    }
+
+    function composerBudgetOf(availableWidth, options) {
+      const opts = options || {}
+      const hasBranch = opts.hasBranch !== false
+      const hasChanges = opts.hasChanges === true
+      const hasAheadBehind = opts.hasAheadBehind === true
+      const singleRepo = opts.singleRepo === true
+      if (typeof availableWidth !== 'number' || !Number.isFinite(availableWidth)) {
+        return { density: 'medium', maxWidth: null, repoMax: 120, branchMax: 96 }
+      }
+      const avail = Math.max(0, Math.floor(availableWidth))
+      const statsWide = hasChanges ? 78 : 0
+      const statsCompact = hasChanges ? 36 : 0
+      const abPx = hasAheadBehind ? 28 : 0
+      const repoChromeWide = singleRepo ? 26 : 39
+      const repoChromeMed = 26
+      const repoChromeNarrow = 24
+      const branchChrome = hasBranch ? (42 + abPx) : 0
+      const wideThreshold = repoChromeWide + branchChrome + statsWide + (hasBranch ? 170 : 110)
+      const mediumThreshold = repoChromeMed + branchChrome + statsCompact + (hasBranch ? 92 : 48)
+      const narrowThreshold = repoChromeNarrow + branchChrome + statsCompact + (hasBranch ? 36 : 0)
+
+      if (avail >= wideThreshold) {
+        const textRoom = Math.max(0, avail - repoChromeWide - branchChrome - statsWide - 4)
+        const repoMax = hasBranch ? Math.min(160, Math.max(76, Math.floor(textRoom * 0.52))) : Math.min(200, Math.max(80, textRoom))
+        const branchMax = hasBranch ? Math.min(130, Math.max(64, textRoom - repoMax)) : 0
+        return { density: 'wide', maxWidth: avail, repoMax: repoMax, branchMax: branchMax }
+      }
+      if (avail >= mediumThreshold) {
+        const textRoom = Math.max(0, avail - repoChromeMed - branchChrome - statsCompact - 4)
+        const repoMax = hasBranch ? Math.min(120, Math.max(44, Math.floor(textRoom * 0.52))) : Math.min(140, Math.max(44, textRoom))
+        const branchMax = hasBranch ? Math.min(104, Math.max(36, textRoom - repoMax)) : 0
+        return { density: 'medium', maxWidth: avail, repoMax: repoMax, branchMax: branchMax }
+      }
+      if (avail >= narrowThreshold) {
+        const textRoom = Math.max(0, avail - repoChromeNarrow - branchChrome - statsCompact - 2)
+        const branchMax = hasBranch ? Math.min(96, Math.max(32, textRoom)) : 0
+        return { density: 'narrow', maxWidth: avail, repoMax: 0, branchMax: branchMax }
+      }
+      return { density: 'compact', maxWidth: avail, repoMax: 0, branchMax: 0 }
+    }
+
     function ComposerGitStatus(props) {
       const ctx = props.ctx
       const t = props.t
@@ -13520,16 +13668,18 @@ window.__ModuleLoader__.load({
       const statsStampRef = useRef('')
       const statsAtRef = useRef(0)
       const rootRef = useRef(null)
-      const [density, setDensity] = useState('medium')
+      const [budget, setBudget] = useState(() => composerBudgetOf(null))
       const [rowNode, setRowNode] = useState(null)
+      const metricsRef = useRef({ hasBranch: false, hasChanges: false, hasAheadBehind: false, singleRepo: true })
+      const measureFnRef = useRef(null)
 
       /* The composer row may already be locked to a single line by
          dsh-composer-toolbar (or this plugin's own earlier pass), so wrapping
          is not a reliable way to find it. Take the nearest flex ancestor that
-         owns the primary action button instead. Measure that row, not the
-         viewport: wide shows the full context; medium (>= 700px) has enough
-         room for the repository name beside the compacted model controls and
-         trims longer branch labels; narrow drops only the repository name. */
+         owns the primary action button instead. Measure the actual remaining
+         space after subtracting sibling controls (permission button, model
+         picker, primary action) so the pill scales down smoothly without ever
+         overlapping or compressing neighbouring controls. */
       const attachRoot = useCallback((node) => {
         rootRef.current = node
         let row = null
@@ -13546,21 +13696,89 @@ window.__ModuleLoader__.load({
         setRowNode(row)
       }, [])
       useEffect(() => {
-        if (rowNode === null) return undefined
+        const root = rootRef.current
+        if (rowNode === null || root === null) return undefined
         rowNode.setAttribute('data-dsh-git-plus-row', '')
+        const taggedTools = []
+        const taggedSlots = []
+        const chain = []
+        let cur = root
+        while (cur !== null && cur !== undefined && cur !== rowNode) {
+          chain.push(cur)
+          cur = cur.parentElement
+        }
+        if (cur === rowNode && chain.length >= 2) {
+          const toolsEl = chain[chain.length - 1]
+          toolsEl.setAttribute('data-dsh-git-plus-tools', '')
+          taggedTools.push(toolsEl)
+          for (let i = 1; i < chain.length - 1; i += 1) {
+            chain[i].setAttribute('data-dsh-git-plus-slot', '')
+            taggedSlots.push(chain[i])
+          }
+        }
+        let rafId = 0
         const measure = () => {
-          const width = rowNode.clientWidth || 0
-          const next = width >= 760 ? 'wide' : width >= 520 ? 'medium' : 'narrow'
-          setDensity((previous) => (previous === next ? previous : next))
+          rafId = 0
+          const avail = measureComposerAvailableWidth(rowNode, root)
+          const next = composerBudgetOf(avail, metricsRef.current)
+          setBudget((prev) => (prev.density === next.density
+            && prev.maxWidth === next.maxWidth
+            && prev.repoMax === next.repoMax
+            && prev.branchMax === next.branchMax ? prev : next))
         }
+        const scheduleMeasure = () => {
+          if (rafId !== 0) return
+          if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(measure)
+          else measure()
+        }
+        measureFnRef.current = scheduleMeasure
         measure()
+        let resizeObserver = null
         if (typeof ResizeObserver === 'function') {
-          const observer = new ResizeObserver(measure)
-          observer.observe(rowNode)
-          return () => { observer.disconnect(); rowNode.removeAttribute('data-dsh-git-plus-row') }
+          resizeObserver = new ResizeObserver(scheduleMeasure)
+          resizeObserver.observe(rowNode)
+          if (rowNode.children !== undefined && rowNode.children !== null) {
+            for (let i = 0; i < rowNode.children.length; i += 1) {
+              const child = rowNode.children[i]
+              if (child !== root) resizeObserver.observe(child)
+            }
+          }
+          for (let t = 0; t < taggedTools.length; t += 1) {
+            const kids = taggedTools[t].children
+            if (kids !== undefined && kids !== null) {
+              for (let k = 0; k < kids.length; k += 1) {
+                const kid = kids[k]
+                if (kid !== root && (typeof kid.contains !== 'function' || kid.contains(root) !== true)) {
+                  resizeObserver.observe(kid)
+                }
+              }
+            }
+          }
         }
-        window.addEventListener('resize', measure)
-        return () => { window.removeEventListener('resize', measure); rowNode.removeAttribute('data-dsh-git-plus-row') }
+        let mutationObserver = null
+        if (typeof MutationObserver === 'function') {
+          mutationObserver = new MutationObserver((records) => {
+            for (let i = 0; i < records.length; i += 1) {
+              const target = records[i].target
+              if (target !== root && (typeof root.contains !== 'function' || root.contains(target) !== true)) {
+                scheduleMeasure()
+                return
+              }
+            }
+          })
+          mutationObserver.observe(rowNode, { childList: true, subtree: true, characterData: true })
+        }
+        window.addEventListener('resize', scheduleMeasure)
+        return () => {
+          measureFnRef.current = null
+          if (rafId !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId)
+          if (resizeObserver !== null) resizeObserver.disconnect()
+          if (mutationObserver !== null) mutationObserver.disconnect()
+          window.removeEventListener('resize', scheduleMeasure)
+          rowNode.removeAttribute('data-dsh-git-plus-row')
+          for (let i = 0; i < taggedTools.length; i += 1) taggedTools[i].removeAttribute('data-dsh-git-plus-tools')
+          for (let i = 0; i < taggedSlots.length; i += 1) taggedSlots[i].removeAttribute('data-dsh-git-plus-slot')
+        }
       }, [rowNode])
 
       /* The switch flips live through the same rail-config notify walk the
@@ -13824,8 +14042,26 @@ window.__ModuleLoader__.load({
       }
 
       const branchLabel = branchName === null ? '' : (detached === true ? t('composer.detached') : branchName)
+      const nextMetrics = {
+        hasBranch: branchName !== null,
+        hasChanges: changesCount !== null && changesCount > 0,
+        hasAheadBehind: ahead > 0 || behind > 0,
+        singleRepo: singleRepo === true,
+      }
+      if (metricsRef.current.hasBranch !== nextMetrics.hasBranch
+        || metricsRef.current.hasChanges !== nextMetrics.hasChanges
+        || metricsRef.current.hasAheadBehind !== nextMetrics.hasAheadBehind
+        || metricsRef.current.singleRepo !== nextMetrics.singleRepo) {
+        metricsRef.current = nextMetrics
+        if (typeof measureFnRef.current === 'function') measureFnRef.current()
+      }
+      const rootStyle = {
+        '--board-cs-repo-max': String(budget.repoMax) + 'px',
+        '--board-cs-branch-max': String(budget.branchMax) + 'px',
+      }
+      if (budget.maxWidth !== null) rootStyle['--board-cs-max-w'] = String(budget.maxWidth) + 'px'
       return E('div', {
-        ref: attachRoot, className: 'board-cs-root', 'data-density': density, 'data-dsh-git-board-status': '',
+        ref: attachRoot, className: 'board-cs-root', 'data-density': budget.density, 'data-dsh-git-board-status': '', style: rootStyle,
       },
         E('div', { className: 'board-cs-context', role: 'group', 'aria-label': repoName + ' · ' + branchLabel },
           E('button', {
@@ -13858,7 +14094,7 @@ window.__ModuleLoader__.load({
               E('span', { className: 'board-cs-branch-name' }, E(ComposerMarqueeName, { key: 'branch:' + branchLabel, text: branchLabel })),
               behind > 0 ? E('span', { className: 'board-cs-badge board-cs-behind', title: t('composer.behindHint') }, '↓' + String(behind)) : null,
               ahead > 0 ? E('span', { className: 'board-cs-badge board-cs-ahead', title: t('composer.aheadHint') }, '↑' + String(ahead)) : null,
-              E(Icon, { name: 'chevron', size: 10 }))) : null,
+              E('span', { className: 'board-cs-branch-chevron' }, E(Icon, { name: 'chevron', size: 10 })))) : null,
         ),
         statsNode,
         error !== '' ? E('span', { className: 'board-cs-error', title: error }, '×') : null,
