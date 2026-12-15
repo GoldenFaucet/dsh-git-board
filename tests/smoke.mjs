@@ -878,7 +878,7 @@ test('composer row is compacted and locked to one line at narrow widths', () => 
   assert.match(cssRule('.board-cs-segment'), /padding:0 4px/, 'Git trigger hit areas are narrower than the old 7px padding')
   assert.doesNotMatch(client, /data-density="narrow"\] \.board-cs-repo\{display:none\}/, 'the narrow tier keeps the repository selector available')
   assert.match(client, /\.board-cs-root\[data-density="narrow"\] \.board-cs-repo-name\{display:none\}/, 'only the repo name is hidden on narrow rows')
-  assert.match(client, /\.board-cs-root\[data-density="compact"\] \.board-cs-repo-name,\.board-cs-root\[data-density="compact"\] \.board-cs-branch-name/, 'compact tier hides both names when remaining space is tiny')
+  assert.match(client, /\.board-cs-root\[data-density="compact"\] \.board-cs-repo-name,\.board-cs-root\[data-density="compact"\] \.board-cs-branch,/, 'compact tier merges repo and branch into one icon button when remaining space is tiny')
   assert.doesNotMatch(client, /data-density="medium"\] \.board-cs-repo-name/, 'the medium tier keeps the repository name visible')
   assert.match(client, /:not\(\[data-density="wide"\]\) \.board-cs-unit\{display:none\}/, 'the changed unit appears only on wide rows')
 })

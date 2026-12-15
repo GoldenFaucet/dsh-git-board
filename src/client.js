@@ -8506,6 +8506,7 @@ window.__ModuleLoader__.load({
       const onChangeSelection = useCallback((update) => { setChangeSelection((previous) => selectionSetOf(previous, typeof update === 'function' ? update(previous) : update)); clearPicksExcept('changes') }, [clearPicksExcept])
       const onCommitPicks = useCallback((update) => { setPickedCommits((previous) => selectionSetOf(previous, typeof update === 'function' ? update(previous) : update)); clearPicksExcept('history') }, [clearPicksExcept])
       const [menu, setMenu] = useState(null)
+      const [combinedTab, setCombinedTab] = useState('branch')
       /* The header repo/branch switchers need a search box and a branch tree,
          which a plain ContextMenu item list cannot express; they share the
          same anchored surface through its `body` prop. */
@@ -12674,10 +12675,15 @@ window.__ModuleLoader__.load({
       '.board-cs-branch-name .board-cs-name{max-width:var(--board-cs-branch-max,104px)}',
       '.board-cs-divider{display:none}',
       '.board-cs-root[data-density="narrow"] .board-cs-repo-name{display:none}',
-      '.board-cs-root[data-density="compact"] .board-cs-repo-name,.board-cs-root[data-density="compact"] .board-cs-branch-name,.board-cs-root[data-density="compact"] .board-cs-branch-chevron{display:none}',
+      '.board-cs-root[data-density="compact"] .board-cs-repo-name,.board-cs-root[data-density="compact"] .board-cs-branch,.board-cs-root[data-density="compact"] .board-cs-branch-name,.board-cs-root[data-density="compact"] .board-cs-branch-chevron{display:none}',
       '.board-cs-root[data-density="narrow"] .board-cs-segment{padding:0 3px;gap:3px}',
-      '.board-cs-root[data-density="compact"] .board-cs-segment{padding:0 2px;gap:2px}',
+      '.board-cs-root[data-density="compact"] .board-cs-segment{padding:0 3px;gap:2px;flex:none}',
       '.board-cs-root[data-density="compact"] .board-cs-stats{padding:0 2px;gap:2px}',
+      '.board-cs-root[data-tight="true"] .board-cs-count{display:none}',
+      '.board-cs-tabs{display:flex;align-items:center;gap:4px;padding:0 0 6px;margin-bottom:4px;border-bottom:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1,rgba(128,128,128,.18)))}',
+      '.board-cs-tab{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:24px;padding:0 8px;border:none;border-radius:var(--dsw-radius-xs,6px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}',
+      '.board-cs-tab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.board-cs-tab[data-active="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-weight:500}',
       '.board-cs-root:not([data-density="wide"]) .board-cs-unit{display:none}',
       '.board-cs-pill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:20px;white-space:nowrap;cursor:pointer}',
       '.board-cs-pill:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
@@ -13243,11 +13249,15 @@ window.__ModuleLoader__.load({
         if (box === null) return undefined
         const measure = () => {
           if (boxRef.current !== box) return /* replaced or unmounted */
-          const overflow = box.scrollWidth > box.clientWidth + 1
+          /* In the running structure scrollWidth covers BOTH chunks (each has
+             28px right padding), so the single-label text width is half minus
+             that 28px seam; comparing that against clientWidth lets the marquee
+             exit cleanly as soon as the container grows wide enough. */
+          if (box.clientWidth <= 0) return
+          const half = run === true ? box.scrollWidth / 2 : box.scrollWidth
+          const overflow = run === true ? Math.max(0, half - 28) > box.clientWidth + 1 : box.scrollWidth > box.clientWidth + 1
           setRun((prev) => (prev === overflow ? prev : overflow))
-          /* In the running structure scrollWidth covers BOTH chunks, so one
-             chunk is half of it; the plain structure measures the text alone. */
-          const unit = overflow === true && run === true ? box.scrollWidth / 2 : box.scrollWidth
+          const unit = run === true ? half : box.scrollWidth
           const nextDur = overflow === true ? (unit / MARQUEE_PX_PER_S).toFixed(2) + 's' : ''
           setDur((prev) => (prev === nextDur ? prev : nextDur))
         }
@@ -13655,6 +13665,7 @@ window.__ModuleLoader__.load({
       })
       const [summary, setSummary] = useState(null)
       const [menu, setMenu] = useState(null)
+      const [combinedTab, setCombinedTab] = useState('branch')
       const [branchList, setBranchList] = useState(null)
       const [branchLoading, setBranchLoading] = useState(false)
       const [checkingOut, setCheckingOut] = useState('')
@@ -13982,8 +13993,7 @@ window.__ModuleLoader__.load({
         E('span', { className: 'board-cs-count' }, String(changesCount)),
         E('span', { className: 'board-cs-unit' }, t('composer.changedUnit')))
 
-      const openBranchMenu = async () => {
-        setMenu('branch')
+      const loadBranchList = async () => {
         /* A warm page (panel or prewarm) fills the list this tick; the fetch
            below re-proves it. On failure keep whatever is showing. */
         const seed = readPaintPage(repoRoot)
@@ -13995,6 +14005,15 @@ window.__ModuleLoader__.load({
           setBranchList(branchesData)
           mergePaintPage(repoRoot, { branches: branchesData })
         } catch (caught) { void caught } finally { setBranchLoading(false) }
+      }
+      const openBranchMenu = async () => {
+        setMenu('branch')
+        await loadBranchList()
+      }
+      const openCombinedMenu = async () => {
+        setMenu('combined')
+        setCombinedTab('branch')
+        await loadBranchList()
       }
       const checkoutBranch = async (name) => {
         if (repoRoot === null || checkingOut !== '') return
@@ -14055,23 +14074,31 @@ window.__ModuleLoader__.load({
         metricsRef.current = nextMetrics
         if (typeof measureFnRef.current === 'function') measureFnRef.current()
       }
+      const mergedCompact = budget.density === 'compact' && branchName !== null
+      const tight = budget.density === 'compact' && budget.maxWidth !== null && budget.maxWidth < 52
       const rootStyle = {
         '--board-cs-repo-max': String(budget.repoMax) + 'px',
         '--board-cs-branch-max': String(budget.branchMax) + 'px',
       }
       if (budget.maxWidth !== null) rootStyle['--board-cs-max-w'] = String(budget.maxWidth) + 'px'
       return E('div', {
-        ref: attachRoot, className: 'board-cs-root', 'data-density': budget.density, 'data-dsh-git-board-status': '', style: rootStyle,
+        ref: attachRoot, className: 'board-cs-root', 'data-density': budget.density, 'data-tight': tight === true ? 'true' : undefined, 'data-dsh-git-board-status': '', style: rootStyle,
       },
         E('div', { className: 'board-cs-context', role: 'group', 'aria-label': repoName + ' · ' + branchLabel },
           E('button', {
             type: 'button',
             className: 'board-cs-segment board-cs-repo',
-            title: repoName + (singleRepo === true ? '' : ' · ' + t('composer.repoHint')),
-            'aria-label': repoName + (singleRepo === true ? '' : '，' + t('composer.repoHint')),
-            'data-open': menu === 'repo' ? 'true' : 'false',
-            disabled: singleRepo === true,
-            onClick: singleRepo === true ? undefined : () => { setMenu(menu === 'repo' ? null : 'repo') },
+            title: mergedCompact === true
+              ? repoName + ' · ' + branchLabel
+              : repoName + (singleRepo === true ? '' : ' · ' + t('composer.repoHint')),
+            'aria-label': mergedCompact === true
+              ? repoName + ' · ' + branchLabel
+              : repoName + (singleRepo === true ? '' : '，' + t('composer.repoHint')),
+            'data-open': (menu === 'repo' || menu === 'combined') ? 'true' : 'false',
+            disabled: mergedCompact !== true && singleRepo === true,
+            onClick: mergedCompact === true
+              ? () => { if (menu !== 'combined') void openCombinedMenu(); else setMenu(null) }
+              : (singleRepo === true ? undefined : () => { setMenu(menu === 'repo' ? null : 'repo') }),
           },
             E(Icon, { name: 'repo', size: 16 }),
             /* Key the label by its text: the marquee flag and duration belong
@@ -14098,6 +14125,55 @@ window.__ModuleLoader__.load({
         ),
         statsNode,
         error !== '' ? E('span', { className: 'board-cs-error', title: error }, '×') : null,
+        menu === 'combined' ? E('div', { className: 'board-cs-menu board-cs-picker', 'data-cordis-panel': '' },
+          E('div', { className: 'board-cs-tabs', role: 'tablist' },
+            E('button', {
+              type: 'button',
+              role: 'tab',
+              className: 'board-cs-tab',
+              'aria-selected': combinedTab === 'branch' ? 'true' : 'false',
+              'data-active': combinedTab === 'branch' ? 'true' : 'false',
+              onClick: () => { setCombinedTab('branch'); if (branchList === null && branchLoading !== true) void loadBranchList() },
+            }, E(Icon, { name: 'branch', size: 13 }), E('span', null, t('more.branchGroup'))),
+            E('button', {
+              type: 'button',
+              role: 'tab',
+              className: 'board-cs-tab',
+              'aria-selected': combinedTab === 'repo' ? 'true' : 'false',
+              'data-active': combinedTab === 'repo' ? 'true' : 'false',
+              onClick: () => setCombinedTab('repo'),
+            }, E(Icon, { name: 'repo', size: 13 }), E('span', null, t('repo.label')))),
+          combinedTab === 'repo'
+            ? E(SearchPicker, {
+              key: 'composer-combined-repo',
+              mode: 'repo',
+              t: t,
+              repos: data.repos.map((row) => {
+                const dirName = baseNameOf(row.path)
+                return { path: row.path, name: dirName }
+              }),
+              current: repoRoot,
+              onOpenRepo: openManualRepo,
+              onPick: (path) => pickRepoRoot(path),
+              onClose: () => setMenu(null),
+            })
+            : (branchLoading === true || branchList === null
+              ? E('div', { className: 'board-cs-item board-cs-static' }, '…')
+              : E(SearchPicker, {
+                key: 'composer-combined-branch',
+                mode: 'branch',
+                t: t,
+                branches: branchList.local,
+                current: branchName === null ? '' : branchName,
+                busyName: checkingOut,
+                worktreeNote: t('composer.inWorktree'),
+                onPick: (name, entry) => {
+                  if (entry.head === true) { setMenu(null); return }
+                  void checkoutBranch(name)
+                },
+                onClose: () => setMenu(null),
+              })))
+          : null,
         menu === 'repo' ? E('div', { className: 'board-cs-menu board-cs-picker', 'data-cordis-panel': '' },
           /* One row per checkout, labelled by the folder the user actually
              opened. The full path lives in the row tooltip, never in the chip. */
