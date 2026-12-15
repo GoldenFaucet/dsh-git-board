@@ -15378,8 +15378,13 @@ window.__ModuleLoader__.load({
             { name: 'plugins.bundle.config', key: SETTINGS_BUNDLE, locale: LOCALE_NS },
             card,
           ))
+          const offSection = slots.inject('settings.section', () => slots.register(
+            { name: 'settings.section', id: 'git-board', order: 34, label: () => t('title'), locale: LOCALE_NS },
+            card,
+          ))
           return () => {
             try { offBundle() } catch (error) { void error }
+            try { offSection() } catch (error) { void error }
           }
         }, 'dsh-git-board: settings card')
       })
