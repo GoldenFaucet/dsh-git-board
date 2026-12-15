@@ -33,7 +33,7 @@ Inspect every Git repository in the workspace on one screen. Dirty repositories 
 
 ### Composer Git status capsule
 
-Displays the active repository, branch, ahead/behind counts, and dirty file/line details directly in the chat composer bar, adapting across wide, medium, and narrow widths with quick repository and branch switching.
+Displays the active repository, branch, ahead/behind counts, and dirty file/line details directly in the chat composer bar. It fits the space left after neighboring controls instead of squeezing the permission, model, or send buttons, and offers quick repository and branch switching. At the tightest widths it folds into one icon that opens a tabbed **Branch / Repository** picker. See the [0.2.0 release notes](RELEASE_NOTES_v0.2.0_EN.md).
 
 ### Enhanced AI commits and staging clarity
 
