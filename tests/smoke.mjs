@@ -93,6 +93,27 @@ test('the dsh peer survives the runtime compatibility check', () => {
   assert.equal(pkg.peerDependenciesMeta?.['@deepseek-ai/dsh']?.optional, true)
 })
 
+test('market screenshots declaration stays inside the repo and uses existing raster images', () => {
+  const shots = JSON.parse(read('screenshots.json'))
+  assert.ok(Array.isArray(shots), 'screenshots.json is a plain array of paths')
+  assert.ok(shots.length >= 1 && shots.length <= 8, 'the marketplace accepts 1-8 screenshots')
+  assert.equal(new Set(shots).size, shots.length, 'each screenshot is listed once')
+  for (const shot of shots) {
+    assert.equal(typeof shot, 'string')
+    assert.match(shot, /^docs\/screenshots\/[a-z0-9-]+\.(?:png|jpe?g|webp)$/, 'use a repo-relative raster asset: ' + shot)
+    assert.ok(!shot.startsWith('/') && !shot.includes('..') && !shot.includes('\\'), 'the path must stay inside the plugin directory')
+    assert.ok(exists(shot), 'declared screenshot is missing: ' + shot)
+    const bytes = readFileSync(join(root, shot))
+    if (shot.endsWith('.png')) {
+      assert.deepEqual([...bytes.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'PNG signature expected: ' + shot)
+    }
+  }
+  assert.deepEqual(shots, ['docs/screenshots/workbench.png', 'docs/screenshots/conflict.png', 'docs/screenshots/overview.png'])
+  const zh = read('README.md')
+  assert.match(zh, /DeepSeek Harness（DSH）的可视化 Git 面板插件/)
+  assert.doesNotMatch(zh, /内置 Git 面板插件/, 'describe this as an installable plugin, not a built-in DSH surface')
+})
+
 test('client half injects the alpha.3 dynamic ui-primitives row', () => {
   // alpha.3 moved ui-slots / ui-primitives / ui-dockkit out of the platform
   // seed table into immediately-loaded client plugins (packages/client/web/src/seed.ts

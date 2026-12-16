@@ -2,6 +2,12 @@
 
 本文件记录 dsh-git-board 的用户可见变更。格式参考 Keep a Changelog，版本遵循语义化版本。更早的上游 `dsh-ide-git` 变更记录可在[上游仓库](https://github.com/KannaKuron/dsh-ide-git)及其 Git 历史中查看。
 
+## Unreleased
+
+### Changed
+
+- 市场展示：新增 `screenshots.json`，声明三张现有界面截图的固定展示顺序（工作台、三方冲突编辑器、全部仓库总览）；中文 README 将“内置 Git 面板插件”改为“可视化 Git 面板插件”。
+
 ## v0.2.0 — 2026-12-15
 
 > 从这一版开始，Git 面板不再只是「能用」：输入框里的状态胶囊学会让位，AI 跟着你的会话走，回退与缓存也有了长期运行所需的边界。详细图文说明见[中文版本说明](RELEASE_NOTES_v0.2.0.md) / [English release notes](RELEASE_NOTES_v0.2.0_EN.md)。

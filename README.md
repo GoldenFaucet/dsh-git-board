@@ -6,7 +6,7 @@
 ![Node.js](https://img.shields.io/badge/node-%3E%3D24.9-339933)
 ![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.1-4d6bfe)
 
-DeepSeek Harness（DSH）的内置 Git 面板插件，基于 [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git)（0.42.0）演进构建。单文件免构建加载，安装后即可在会话页签、原生右侧栏或 `dsh-better-sidebar` 中完成日常 Git 开发、冲突解决、多仓库管理与对话级文件回退。
+DeepSeek Harness（DSH）的可视化 Git 面板插件，基于 [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git)（0.42.0）演进构建。单文件免构建加载，安装后即可在会话页签、原生右侧栏或 `dsh-better-sidebar` 中完成日常 Git 开发、冲突解决、多仓库管理与对话级文件回退。
 
 ![三栏仓库工作台](docs/screenshots/workbench.png)
 
