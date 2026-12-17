@@ -10,6 +10,7 @@ import path from 'node:path'
 import {
   installRollback, rollbackStatus, rollbackToPoint, rollbackRestore, resetRollbackMemory,
   collectRollbackGarbage,
+  rollbackTurnFiles, rollbackTurnDiff,
 } from '../src/host/rollback.js'
 
 function makeFakeSession(id, cwd) {
@@ -239,6 +240,54 @@ test('multi-turn undo to a message restores files through the target turn, trunc
     assert.equal(readFileSync(path.join(w, 'keep.txt'), 'utf8'), 'unchanged\n')
     assert.equal(readFileSync(path.join(w, 'hand.txt'), 'utf8'), 'user note\n')
     assert.equal((await rollbackStatus({ sessionId: h.session.id })).available, false)
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('rollbackTurnFiles and rollbackTurnDiff inspect per-turn added, modified and deleted files', async () => {
+  const h = makeHarness()
+  try {
+    writeFileSync(path.join(h.workspace, 'keep.txt'), 'line1\nline2\n', 'utf8')
+    writeFileSync(path.join(h.workspace, 'gone.txt'), 'to delete\n', 'utf8')
+
+    await h.runTurn(1, {
+      messageId: 'm1',
+      text: 'first edit',
+      mutate() {
+        writeFileSync(path.join(h.workspace, 'keep.txt'), 'line1\nline2 updated\n', 'utf8')
+        writeFileSync(path.join(h.workspace, 'added.txt'), 'new file\n', 'utf8')
+        rmSync(path.join(h.workspace, 'gone.txt'))
+      },
+    })
+
+    const listed = await rollbackTurnFiles({ sessionId: h.session.id, turn: 1 })
+    assert.equal(listed.checkpoint.turn, 1)
+    assert.deepEqual(
+      listed.files.map((item) => ({ path: item.path, change: item.change, exists: item.exists })),
+      [
+        { path: 'added.txt', change: 'added', exists: true },
+        { path: 'gone.txt', change: 'deleted', exists: false },
+        { path: 'keep.txt', change: 'modified', exists: true },
+      ],
+    )
+
+    const modDiff = await rollbackTurnDiff({ sessionId: h.session.id, turn: 1, path: 'keep.txt' })
+    assert.equal(modDiff.change, 'modified')
+    assert.equal(modDiff.binary, false)
+    assert.match(modDiff.patch, /diff --git a\/keep\.txt b\/keep\.txt/)
+    assert.match(modDiff.patch, /-line2/)
+    assert.match(modDiff.patch, /\+line2 updated/)
+
+    const addDiff = await rollbackTurnDiff({ sessionId: h.session.id, turn: 1, path: 'added.txt' })
+    assert.equal(addDiff.change, 'added')
+    assert.match(addDiff.patch, /new file mode/)
+    assert.match(addDiff.patch, /\+new file/)
+
+    const delDiff = await rollbackTurnDiff({ sessionId: h.session.id, turn: 1, path: 'gone.txt' })
+    assert.equal(delDiff.change, 'deleted')
+    assert.match(delDiff.patch, /deleted file mode/)
+    assert.match(delDiff.patch, /-to delete/)
   } finally {
     h.cleanup()
   }

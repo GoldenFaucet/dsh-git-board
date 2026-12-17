@@ -631,6 +631,22 @@ window.__ModuleLoader__.load({
       'rollback.cancel': '取消',
       'rollback.busy': '正在回退…',
       'rollback.failed': '回退失败：',
+      'checkpoints.tab': '检查点',
+      'checkpoints.empty': '当前会话还没有对话检查点',
+      'checkpoints.noSession': '仅在会话上下文中可用',
+      'checkpoints.turn': '第 {n} 轮',
+      'checkpoints.filesN': '{n} 个文件',
+      'checkpoints.noChanges': '本轮无文件改动',
+      'checkpoints.stageTurn': '暂存本轮',
+      'checkpoints.stageBusy': '暂存中…',
+      'checkpoints.rewind': '回退到此处',
+      'checkpoints.rewindBusy': '回退中…',
+      'checkpoints.loading': '正在加载…',
+      'checkpoints.missing': '已不在工作区',
+      'checkpoints.added': '新增',
+      'checkpoints.modified': '修改',
+      'checkpoints.deleted': '删除',
+      'checkpoints.changed': '变更',
     }
 
     const EN = {
@@ -1155,6 +1171,22 @@ window.__ModuleLoader__.load({
       'rollback.cancel': 'Cancel',
       'rollback.busy': 'Undoing…',
       'rollback.failed': 'Undo failed: ',
+      'checkpoints.tab': 'Checkpoints',
+      'checkpoints.empty': 'No turn checkpoints for this session yet',
+      'checkpoints.noSession': 'Available inside a session',
+      'checkpoints.turn': 'Turn {n}',
+      'checkpoints.filesN': '{n} files',
+      'checkpoints.noChanges': 'No file changes in this turn',
+      'checkpoints.stageTurn': 'Stage turn',
+      'checkpoints.stageBusy': 'Staging…',
+      'checkpoints.rewind': 'Undo to this point',
+      'checkpoints.rewindBusy': 'Undoing…',
+      'checkpoints.loading': 'Loading…',
+      'checkpoints.missing': 'Missing',
+      'checkpoints.added': 'Added',
+      'checkpoints.modified': 'Modified',
+      'checkpoints.deleted': 'Deleted',
+      'checkpoints.changed': 'Changed',
     }
 
     /* Additional locale dictionaries (optional). This plugin ships complete
@@ -6490,6 +6522,20 @@ window.__ModuleLoader__.load({
       // Folding hides the FILE LIST only. The commit box is the panel's primary
       // action and used to vanish together with the list, leaving an empty pane
       // with no way to commit anything (reported on v0.3.5).
+      const isCheckpointsMode = props.changesMode === 'checkpoints'
+      const modeToggle = props.onChangesMode === undefined ? null : E('div', { className: 'board-seg board-cp-seg' },
+        E('button', {
+          type: 'button',
+          className: 'board-seg-item',
+          'data-active': isCheckpointsMode ? 'false' : 'true',
+          onClick: () => props.onChangesMode('changes'),
+        }, t('changes.title')),
+        E('button', {
+          type: 'button',
+          className: 'board-seg-item',
+          'data-active': isCheckpointsMode ? 'true' : 'false',
+          onClick: () => props.onChangesMode('checkpoints'),
+        }, t('checkpoints.tab') + (typeof props.checkpointsCount === 'number' && props.checkpointsCount > 0 ? ' ' + String(props.checkpointsCount) : '')))
       const head = props.hideHeader === true ? null : E('div', { className: 'board-section-head board-changes-head' },
         E('button', {
           type: 'button', className: 'board-section-toggle',
@@ -6498,11 +6544,12 @@ window.__ModuleLoader__.load({
           E('span', { className: 'board-chevron' + (collapsed ? '' : ' board-chevron-open') }, E(Icon, { name: 'chevron', size: 12 })),
           E('span', null, t('changes.title')),
           E('span', { className: 'board-count' }, String(total))),
+        modeToggle,
         E('span', { className: 'board-topbar-spacer' }),
         /* The four header toggles (group-by / expand / fold / ignored) moved
            INTO the ⋯ menu (v0.16.1, user request): one consistent entry point
            instead of five small buttons, same actions, same state. */
-        props.onMoreMenu === undefined ? null : E('button', {
+        isCheckpointsMode || props.onMoreMenu === undefined ? null : E('button', {
           type: 'button',
           /* Same 24px footprint and 15px glyph as the rail buttons above — the
              user asked for one consistent size across both rows. */
@@ -6513,16 +6560,24 @@ window.__ModuleLoader__.load({
         }, E(Icon, { name: 'more', size: 18 })))
       /* The selection action bar: visible only while a multi-select exists, so
          the mouse-only path (no right-click, no keyboard) keeps full power. */
-      const selectionBar = selection.size === 0 ? null : E('div', { className: 'board-selection-bar', 'data-cordis-panel': '' },
+      const selectionBar = isCheckpointsMode || selection.size === 0 ? null : E('div', { className: 'board-selection-bar', 'data-cordis-panel': '' },
         E('span', { className: 'board-selection-count' }, fill(t('selection.count'), { n: selection.size })),
         props.onBulkStage === undefined ? null : E('button', { type: 'button', className: 'board-link', onClick: () => props.onBulkStage() }, t('action.stage')),
         props.onBulkUnstage === undefined ? null : E('button', { type: 'button', className: 'board-link', onClick: () => props.onBulkUnstage() }, t('action.unstage')),
         props.onBulkDiscard === undefined ? null : E('button', { type: 'button', className: 'board-link board-link-danger', onClick: () => props.onBulkDiscard() }, t('action.discard')),
         props.onCopySelection === undefined ? null : E('button', { type: 'button', className: 'board-link', onClick: () => props.onCopySelection() }, t('selection.copyPaths')),
         E('button', { type: 'button', className: 'board-link', onClick: () => { setSelection((previous) => selectionSetOf(previous, EMPTY_SELECTION)) } }, t('selection.clear')))
+      if (isCheckpointsMode) {
+        return E('div', { className: 'board-changes', ref: changesHostRef },
+          head,
+          props.hideHeader === true && modeToggle !== null ? E('div', { className: 'board-cp-compact-bar' }, modeToggle) : null,
+          E('div', { className: 'board-changes-body' },
+            collapsed ? null : props.checkpointsBody))
+      }
       return E('div', { className: 'board-changes', ref: changesHostRef },
         aiConfirmDialog,
         head,
+        props.hideHeader === true && modeToggle !== null ? E('div', { className: 'board-cp-compact-bar' }, modeToggle) : null,
         E('div', { className: 'board-changes-body' },
           E('div', {
             className: 'board-changes-list', ref: changesScrollRef,
@@ -8497,6 +8552,132 @@ window.__ModuleLoader__.load({
         setDiffContext(null)
         setDiffPath(null)
       }, [])
+      /* ---- conversation checkpoints (rollback integration) ---- */
+      const [changesMode, setChangesMode] = useState('changes')
+      const [checkpoints, setCheckpoints] = useState([])
+      const [checkpointsLoading, setCheckpointsLoading] = useState(false)
+      const [expandedCheckpointId, setExpandedCheckpointId] = useState(null)
+      const [checkpointFiles, setCheckpointFiles] = useState(() => ({}))
+      const [checkpointFilesLoading, setCheckpointFilesLoading] = useState(() => ({}))
+      const [checkpointBusyId, setCheckpointBusyId] = useState(null)
+
+      const loadCheckpoints = useCallback(async () => {
+        if (typeof sessionId !== 'string' || sessionId === '') {
+          setCheckpoints([])
+          return
+        }
+        setCheckpointsLoading(true)
+        try {
+          const data = await request('rollbackStatus', { sessionId: sessionId })
+          const raw = data !== null && typeof data === 'object' && Array.isArray(data.checkpoints) ? data.checkpoints : []
+          const active = raw.filter((item) => item && item.closedAt !== null && item.closedAt !== undefined && !item.rewoundAt && !item.restoredAt)
+          setCheckpoints(active)
+        } catch (caught) {
+          setErrorCode(null)
+          setError(caught instanceof Error ? caught.message : String(caught))
+        } finally {
+          setCheckpointsLoading(false)
+        }
+      }, [sessionId])
+
+      useEffect(() => {
+        if (changesMode === 'checkpoints') void loadCheckpoints()
+      }, [changesMode, loadCheckpoints])
+
+      const loadCheckpointFiles = useCallback(async (checkpointId) => {
+        if (typeof sessionId !== 'string' || sessionId === '' || !checkpointId) return []
+        setCheckpointFilesLoading((prev) => Object.assign({}, prev, { [checkpointId]: true }))
+        try {
+          const data = await request('rollbackTurnFiles', { sessionId: sessionId, checkpointId: checkpointId })
+          const files = data !== null && typeof data === 'object' && Array.isArray(data.files) ? data.files : []
+          setCheckpointFiles((prev) => Object.assign({}, prev, { [checkpointId]: files }))
+          return files
+        } catch (caught) {
+          setErrorCode(null)
+          setError(caught instanceof Error ? caught.message : String(caught))
+          return []
+        } finally {
+          setCheckpointFilesLoading((prev) => {
+            const next = Object.assign({}, prev)
+            delete next[checkpointId]
+            return next
+          })
+        }
+      }, [sessionId])
+
+      const toggleCheckpoint = useCallback((checkpointId) => {
+        setExpandedCheckpointId((prev) => {
+          const next = prev === checkpointId ? null : checkpointId
+          if (next !== null && checkpointFiles[next] === undefined) void loadCheckpointFiles(next)
+          return next
+        })
+      }, [checkpointFiles, loadCheckpointFiles])
+
+      const openCheckpointDiff = useCallback(async (checkpoint, file) => {
+        if (typeof sessionId !== 'string' || sessionId === '' || !checkpoint || !file) return
+        const cpRun = diffSeq.current + 1
+        diffSeq.current = cpRun
+        setSelectedPath(file.path)
+        setDiffPath(file.path)
+        setSplitTab('diff')
+        setView((current) => current === 'worktrees' ? 'history' : current)
+        setDiffContext({ kind: 'checkpoint', checkpointId: checkpoint.id, turn: checkpoint.turn })
+        setPatchLoading(true)
+        setPatch('')
+        try {
+          const data = await request('rollbackTurnDiff', { sessionId: sessionId, checkpointId: checkpoint.id, path: file.path })
+          if (diffSeq.current === cpRun) setPatch(data && typeof data.patch === 'string' ? data.patch : '')
+        } catch (caught) {
+          if (diffSeq.current === cpRun) {
+            setErrorCode(null)
+            setError(caught instanceof Error ? caught.message : String(caught))
+          }
+        } finally {
+          if (diffSeq.current === cpRun) setPatchLoading(false)
+        }
+      }, [sessionId])
+
+      const stageCheckpointTurn = useCallback(async (checkpoint) => {
+        if (!checkpoint || checkpointBusyId !== null) return
+        setCheckpointBusyId(checkpoint.id)
+        try {
+          let files = checkpointFiles[checkpoint.id]
+          if (files === undefined) files = await loadCheckpointFiles(checkpoint.id)
+          const stageable = files.filter((f) => f && (f.exists === true || f.change === 'deleted')).map((f) => f.path)
+          if (stageable.length === 0) {
+            setNote(t('checkpoints.noChanges'))
+            return
+          }
+          await run('stage', { paths: stageable })
+        } finally {
+          setCheckpointBusyId(null)
+        }
+      }, [checkpointBusyId, checkpointFiles, loadCheckpointFiles, run, t])
+
+      const rewindCheckpointTurn = useCallback(async (checkpoint) => {
+        if (typeof sessionId !== 'string' || sessionId === '' || !checkpoint || checkpointBusyId !== null) return
+        setCheckpointBusyId(checkpoint.id)
+        try {
+          const payload = checkpoint.messageId
+            ? { sessionId: sessionId, messageId: checkpoint.messageId }
+            : { sessionId: sessionId, turn: checkpoint.turn }
+          const result = await request('rollbackToPoint', payload)
+          if (result !== null && typeof result === 'object') {
+            const hidden = Array.isArray(result.hiddenTurns) ? result.hiddenTurns : []
+            const hiddenRanges = Array.isArray(result.hiddenRanges) ? result.hiddenRanges : []
+            setRollbackHiddenTurns(sessionId, hidden)
+            setRollbackHiddenRanges(sessionId, hiddenRanges)
+          }
+          setExpandedCheckpointId(null)
+          await loadCheckpoints()
+          await refresh()
+        } catch (caught) {
+          setErrorCode(null)
+          setError(caught instanceof Error ? caught.message : String(caught))
+        } finally {
+          setCheckpointBusyId(null)
+        }
+      }, [sessionId, checkpointBusyId, loadCheckpoints, refresh])
       /* ---- multi-select (issue #13): the change list's selection lives here
          so the right-click menu, the keyboard and the selection bar act on one
          set; the branch tree and the history keep theirs closer to their rows
@@ -9508,7 +9689,7 @@ window.__ModuleLoader__.load({
          a commit FILE goes through the native preview tab (hash + path) first.
          Both open a tab; neither touches the inline selection. */
       const openDiffInSidebar = useCallback(() => {
-        if (repoRoot === null || diffContext === null) return
+        if (repoRoot === null || diffContext === null || diffContext.kind === 'checkpoint') return
         const target = diffTargetOf(repoRoot, diffContext.kind === 'commit'
           ? { hash: diffContext.hash, subject: diffContext.subject, path: diffPath }
           : { path: diffPath, staged: diffContext.staged === true, untracked: diffContext.untracked === true })
@@ -10811,7 +10992,7 @@ window.__ModuleLoader__.load({
       const diffPaneOf = (fill) => patch === '' && patchLoading === false ? null : E('div', { className: 'board-diff-pane' + (fill === true ? ' board-diff-pane-fill' : ''), 'data-pane': 'diff', style: fill === true ? null : paneStyle('diff'), onContextMenu: onDiffPaneContextMenu },
         E('div', { className: 'board-diff-head' },
           E('span', { className: 'board-mono board-diff-path' }, diffPathCrumbs),
-          E('span', { className: 'board-diff-action', title: sidebarBlocked === null ? t('diff.sidebar.open') : sidebarBlocked },
+          diffContext !== null && diffContext.kind === 'checkpoint' ? null : E('span', { className: 'board-diff-action', title: sidebarBlocked === null ? t('diff.sidebar.open') : sidebarBlocked },
             E('button', {
               type: 'button',
               className: 'board-icon-btn',
@@ -11084,8 +11265,58 @@ window.__ModuleLoader__.load({
         ])
       }
       const commitSettings = readCommitSettings()
+      const checkpointsBody = E('div', { className: 'board-cp-list' },
+        typeof sessionId !== 'string' || sessionId === ''
+          ? E('div', { className: 'board-empty' }, t('checkpoints.noSession'))
+          : checkpointsLoading === true && checkpoints.length === 0
+            ? E('div', { className: 'board-empty' }, t('checkpoints.loading'))
+            : checkpoints.length === 0
+              ? E('div', { className: 'board-empty' }, t('checkpoints.empty'))
+              : checkpoints.map((cp) => {
+                  const expanded = expandedCheckpointId === cp.id
+                  const files = checkpointFiles[cp.id]
+                  const filesLoading = checkpointFilesLoading[cp.id] === true
+                  const isBusy = checkpointBusyId === cp.id
+                  const summaryText = (cp.messageText || '').trim().replace(/\s+/g, ' ')
+                  const changedCount = typeof cp.changedCount === 'number' ? cp.changedCount : 0
+                  return E('div', { className: 'board-cp-item', key: cp.id, 'data-expanded': expanded ? 'true' : 'false' },
+                    E('div', { className: 'board-cp-head', onClick: () => toggleCheckpoint(cp.id) },
+                      E('span', { className: 'board-chevron' + (expanded ? ' board-chevron-open' : '') }, E(Icon, { name: 'chevron', size: 12 })),
+                      E('span', { className: 'board-cp-turn' }, fill(t('checkpoints.turn'), { n: cp.turn })),
+                      E('span', { className: 'board-cp-msg', title: summaryText }, summaryText || '—'),
+                      E('span', { className: 'board-cp-badge' }, fill(t('checkpoints.filesN'), { n: changedCount }))),
+                    expanded ? E('div', { className: 'board-cp-body' },
+                      E('div', { className: 'board-cp-actions' },
+                        E('button', {
+                          type: 'button',
+                          className: 'board-btn board-btn-small',
+                          disabled: isBusy || changedCount === 0,
+                          onClick: () => { void stageCheckpointTurn(cp) },
+                        }, isBusy ? t('checkpoints.stageBusy') : t('checkpoints.stageTurn')),
+                        E('button', {
+                          type: 'button',
+                          className: 'board-btn board-btn-small board-btn-danger',
+                          disabled: isBusy,
+                          onClick: () => { void rewindCheckpointTurn(cp) },
+                        }, isBusy ? t('checkpoints.rewindBusy') : t('checkpoints.rewind'))),
+                      filesLoading === true
+                        ? E('div', { className: 'board-cp-note' }, t('checkpoints.loading'))
+                        : !Array.isArray(files) || files.length === 0
+                          ? E('div', { className: 'board-cp-note' }, t('checkpoints.noChanges'))
+                          : E('div', { className: 'board-cp-files' },
+                              files.map((file) => E('button', {
+                                type: 'button',
+                                key: file.path,
+                                className: 'board-cp-file' + (selectedPath === file.path && diffContext && diffContext.checkpointId === cp.id ? ' board-cp-file-active' : ''),
+                                onClick: () => { void openCheckpointDiff(cp, file) },
+                              },
+                                E('span', { className: 'board-cp-kind', 'data-kind': file.change }, t('checkpoints.' + (file.change === 'added' || file.change === 'modified' || file.change === 'deleted' ? file.change : 'changed'))),
+                                E('span', { className: 'board-cp-path', title: file.path }, file.path),
+                                file.exists === false ? E('span', { className: 'board-cp-missing' }, t('checkpoints.missing')) : null)))) : null)
+                }))
       const changesPane = E(ChangesPanel, {
         t: t, ctx: props.ctx, summary: summary, busy: busy, compact: compact, hideHeader: compact,
+        changesMode: changesMode, onChangesMode: setChangesMode, checkpointsCount: checkpoints.length, checkpointsBody: checkpointsBody,
         groupBy: groupBy, sortKey: sortKey, onGroupBy: setGroupBy,
         foldedDirs: foldedDirs, onFoldedDirs: setFoldedDirs,
         onMoreMenu: moreMenu,
@@ -12997,6 +13228,24 @@ window.__ModuleLoader__.load({
       '.board-rw-cancel{height:24px;padding:0 10px;border-radius:var(--dsw-radius-sm,8px);border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:500;cursor:pointer}',
       '.board-rw-confirm-ok{height:24px;padding:0 10px;border-radius:var(--dsw-radius-sm,8px);border:1px solid transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-inverted,#fff);font:inherit;font-size:12px;font-weight:600;cursor:pointer}',
       '.board-rw-cancel:disabled,.board-rw-confirm-ok:disabled{opacity:.55;cursor:default}',
+      '.board-cp-seg{margin-left:6px}',
+      '.board-cp-compact-bar{display:flex;align-items:center;padding:4px 8px;border-bottom:1px solid var(--dsw-alias-border-l2)}',
+      '.board-cp-list{flex:1;min-height:0;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:6px}',
+      '.board-cp-item{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
+      '.board-cp-head{display:flex;align-items:center;gap:6px;padding:7px 8px;cursor:pointer;font-size:12px;user-select:none}',
+      '.board-cp-head:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-cp-turn{flex:none;font-weight:600;color:var(--dsw-alias-label-primary)}',
+      '.board-cp-msg{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary)}',
+      '.board-cp-badge{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
+      '.board-cp-body{border-top:1px solid var(--dsw-alias-border-l2);padding:6px 8px;display:flex;flex-direction:column;gap:6px;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1))}',
+      '.board-cp-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
+      '.board-cp-note{font-size:11.5px;color:var(--dsw-alias-label-tertiary);padding:2px 0}',
+      '.board-cp-files{display:flex;flex-direction:column;gap:2px}',
+      '.board-cp-file{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:none;background:transparent;padding:4px 6px;border-radius:calc(var(--dsw-radius-sm,8px) - 2px);cursor:pointer;font:inherit;font-size:12px;color:var(--dsw-alias-label-primary)}',
+      '.board-cp-file:hover,.board-cp-file-active{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-cp-kind{flex:none;font-size:10.5px;font-weight:600;padding:1px 5px;border-radius:var(--dsw-radius-xs,4px);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.board-cp-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--dsw-font-mono,monospace);font-size:11.5px}',
+      '.board-cp-missing{flex:none;font-size:10.5px;color:var(--dsw-alias-label-tertiary)}',
     ].concat(LANE_TRACE_RULES).join('\n')
 
     /* ============================== plugin ============================== */
