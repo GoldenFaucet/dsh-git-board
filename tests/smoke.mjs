@@ -1097,6 +1097,72 @@ test('the native chips carry the plugin glyph next to the label', () => {
   assert.match(titles, /props\.t\('preview\.title'\)/, 'the preview fallback is its own translated title')
 })
 
+test('non-Git workspaces switch to the compact Session History checkpoint view', () => {
+  // Only a completed scan that found no checkout enters the standalone mode.
+  assert.match(client, /const nonGitWorkspace = repoState !== null && Array\.isArray\(repoState\.repos\)\s*\n\s*&& repoState\.repos\.length === 0 && repoRoot === null/,
+    'standalone mode waits for a completed scan and binds no repository root')
+  assert.match(client, /else if \(nonGitWorkspace === true\) \{\s*\n\s*body = standaloneBody/,
+    'the body switches to the checkpoint-only view before the all-repos overview')
+  // Header: title + rescan button that bumps the repos effect tick.
+  const header = client.slice(client.indexOf('const standaloneHeader ='), client.indexOf('const standaloneDiffPane ='))
+  assert.match(header, /board-standalone-title' \}, t\('checkpoints\.standaloneTitle'\)\)/, 'thin header names the checkpoint view')
+  assert.match(header, /'data-action': 'session-history-refresh'/, 'thin header carries its own rescan button')
+  assert.match(header, /setRepoScanBusy\(true\); setTick\(\(value\) => value \+ 1\)/, 'refresh re-runs repository discovery so a later git init flips back')
+  assert.match(header, /E\(Icon, \{ name: 'refresh', size: 14 \}\)/, 'refresh uses the existing refresh glyph')
+  // Git-only chrome is hidden while nonGitWorkspace is true.
+  assert.match(client, /nonGitWorkspace === true \? standaloneHeader : topBar/, 'the Git top bar is replaced by the thin header')
+  assert.match(client, /nonGitWorkspace === true \? null : opbar/, 'branch/history/stash operation bar is hidden')
+  assert.match(client, /nonGitWorkspace === true \? null : E\(LoadTrace/, 'Git load trace is hidden')
+  assert.match(client, /nonGitWorkspace === true \? null : detailOverlay/, 'commit detail drawer is hidden')
+  assert.match(client, /nonGitWorkspace === true \? null : overlays/, 'Git menus/dialogs are hidden')
+  // Checkpoints load in standalone mode even when the Git changes tab was active.
+  assert.match(client, /if \(changesMode === 'checkpoints' \|\| nonGitWorkspace === true\) void loadCheckpoints\(\)/,
+    'checkpoints load for the standalone view without opening the Git changes tab')
+  // The repo-wide scope is relabelled to this directory and the stage button disappears.
+  assert.match(client, /t\(nonGitWorkspace === true \? 'checkpoints\.scope\.workspace' : 'checkpoints\.scope\.repo'\)/,
+    'standalone scope names the directory instead of a repository')
+  assert.match(client, /summary === null \|\| nonGitWorkspace === true \? null : E\('button', \{[\s\S]{0,240}?stageCheckpointTurn\(cp\)/,
+    'the stage-turn button is omitted where there is no Git index')
+  // The inline checkpoint diff is rendered inside the standalone body too.
+  assert.match(client, /const standaloneDiffPane = diffPaneOf\(true\)/, 'the standalone view reuses the existing inline diff pane')
+  assert.match(client, /className: 'board-standalone-diff' \}, standaloneDiffPane\)/, 'the checkpoint diff preview is rendered in the standalone body')
+  assert.match(client, /const query = useSession === true\s*\n\s*\? \{ sessionId: checkpointsSessionId, scope: 'session', cwd: rollbackCwd \}/,
+    'session-scope rollbackStatus carries the workspace cwd too')
+  assert.match(client, /const rollbackCwd = typeof repoRoot === 'string' && repoRoot !== ''\s*\n\s*\? repoRoot\s*\n\s*: \(typeof scope\.cwd === 'string' && scope\.cwd !== '' \? scope\.cwd : undefined\)/,
+    'without a repository root checkpoint calls fall back to scope.cwd, never an empty repo.path')
+})
+
+test('the native title follows the non-Git checkpoint mode live', () => {
+  assert.match(client, /const standaloneStore = \(\(\) => \{[\s\S]{0,700}?const keyOf = \(sessionId, cwd\) =>/, 'a lightweight store keys mode by session and workspace')
+  const titles = client.slice(client.indexOf('function NativeTitle(props) {'), client.indexOf('function NativePreviewPanel(props) {'))
+  assert.match(titles, /standaloneStore\.subscribe\(/, 'the title chip subscribes to mode changes')
+  assert.match(titles, /standaloneStore\.has\(scope\.sessionId, scope\.cwd\)/, 'the title reads its own session/workspace key')
+  assert.match(titles, /props\.t\('checkpoints\.standaloneTitle'\)/, 'non-Git mode retitles the tab to Session History')
+  assert.match(titles, /E\(Icon, \{ name: 'recent', size: 16 \}\)/, 'non-Git mode swaps to the clock glyph')
+  assert.match(titles, /E\(Icon, \{ name: 'commit', size: 16 \}\)/, 'the Git mode keeps the commit glyph')
+  const panel = client.slice(client.indexOf('function Panel(props) {'), client.indexOf('function copyText(text) {'))
+  assert.match(panel, /standaloneStore\.set\(sessionId, cwd, nonGitWorkspace === true\)/, 'the panel publishes its standalone mode')
+  assert.match(panel, /return \(\) => \{ standaloneStore\.set\(sessionId, cwd, false\) \}/, 'unmount/session switch clears the published mode')
+})
+
+test('every dictionary carries the standalone checkpoint copy (ZH + EN)', () => {
+  const zh = client.slice(client.indexOf('const ZH = {'), client.indexOf('const EN = {'))
+  const en = client.slice(client.indexOf('const EN = {'), client.indexOf('const LOCALES = {'))
+  for (const [key, value] of [
+    ['checkpoints.standaloneTitle', '会话记录'],
+    ['checkpoints.scope.workspace', '本目录全部'],
+    ['checkpoints.emptyWorkspace', '本目录还没有对话检查点'],
+    ['checkpoints.clearConfirmWorkspace', '清空本目录的全部检查点？此操作不可撤销。'],
+  ]) {
+    assert.ok(zh.includes("'" + key + "': '" + value + "'"), 'ZH is missing ' + key)
+    assert.ok(en.includes("'" + key + "': '"), 'EN is missing ' + key)
+  }
+  assert.ok(en.includes("'checkpoints.standaloneTitle': 'Session History'"), 'EN standalone title is Session History')
+  assert.ok(en.includes("'checkpoints.scope.workspace': 'All in this directory'"), 'EN standalone scope names the directory')
+  const occurrences = client.split("'checkpoints.standaloneTitle'").length - 1
+  assert.ok(occurrences >= 3, 'standaloneTitle ships in both dictionaries and the UI')
+})
+
 test('the dock actions are wired on the native seat only', () => {
   // Door 2 (the native right-sidebar seat) owns a sidebarRight tab id; door 1
   // (dsh-better-sidebar) does not, and floating a foreign tab id is not a thing.

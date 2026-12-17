@@ -632,6 +632,7 @@ window.__ModuleLoader__.load({
       'rollback.busy': '正在回退…',
       'rollback.failed': '回退失败：',
       'checkpoints.tab': '检查点',
+      'checkpoints.standaloneTitle': '会话记录',
       'checkpoints.empty': '当前会话还没有对话检查点',
       'checkpoints.noSession': '仅在会话上下文中可用',
       'checkpoints.turn': '第 {n} 轮',
@@ -650,7 +651,9 @@ window.__ModuleLoader__.load({
       'checkpoints.tabCount': '检查点 {n}',
       'checkpoints.scope.session': '当前会话',
       'checkpoints.scope.repo': '本仓库全部',
+      'checkpoints.scope.workspace': '本目录全部',
       'checkpoints.emptyRepo': '本仓库还没有对话检查点',
+      'checkpoints.emptyWorkspace': '本目录还没有对话检查点',
       'checkpoints.storageHint': '快照存储占用',
       'checkpoints.engineShadowGit': 'Shadow Git',
       'checkpoints.engineFiles': '文件快照',
@@ -658,6 +661,7 @@ window.__ModuleLoader__.load({
       'checkpoints.clearing': '清理中…',
       'checkpoints.clearConfirmSession': '清空当前会话的全部检查点？此操作不可撤销。',
       'checkpoints.clearConfirmRepo': '清空本仓库的全部检查点？此操作不可撤销。',
+      'checkpoints.clearConfirmWorkspace': '清空本目录的全部检查点？此操作不可撤销。',
       'checkpoints.clearConfirm': '确认清空',
       'checkpoints.cleared': '已清理 {n} 个检查点',
       'checkpoints.restoreFiles': '仅恢复文件',
@@ -1226,6 +1230,7 @@ window.__ModuleLoader__.load({
       'rollback.busy': 'Undoing…',
       'rollback.failed': 'Undo failed: ',
       'checkpoints.tab': 'Checkpoints',
+      'checkpoints.standaloneTitle': 'Session History',
       'checkpoints.empty': 'No turn checkpoints for this session yet',
       'checkpoints.noSession': 'Available inside a session',
       'checkpoints.turn': 'Turn {n}',
@@ -1244,7 +1249,9 @@ window.__ModuleLoader__.load({
       'checkpoints.tabCount': 'Checkpoints {n}',
       'checkpoints.scope.session': 'Current session',
       'checkpoints.scope.repo': 'All in this repo',
+      'checkpoints.scope.workspace': 'All in this directory',
       'checkpoints.emptyRepo': 'No turn checkpoints in this repository yet',
+      'checkpoints.emptyWorkspace': 'No turn checkpoints in this directory yet',
       'checkpoints.storageHint': 'Snapshot storage usage',
       'checkpoints.engineShadowGit': 'Shadow Git',
       'checkpoints.engineFiles': 'File snapshots',
@@ -1252,6 +1259,7 @@ window.__ModuleLoader__.load({
       'checkpoints.clearing': 'Clearing…',
       'checkpoints.clearConfirmSession': 'Clear all checkpoints for this session? This cannot be undone.',
       'checkpoints.clearConfirmRepo': 'Clear all checkpoints in this repository? This cannot be undone.',
+      'checkpoints.clearConfirmWorkspace': 'Clear all checkpoints in this directory? This cannot be undone.',
       'checkpoints.clearConfirm': 'Clear now',
       'checkpoints.cleared': 'Removed {n} checkpoints',
       'checkpoints.restoreFiles': 'Restore files only',
@@ -3918,6 +3926,45 @@ window.__ModuleLoader__.load({
         ? { kind: 'folder', size: 14, className: 'board-file-icon' }
         : { path: path, size: 14, className: 'board-file-icon' })
     }
+
+    /* Non-Git workspace mode, published by Panel and read by the native right
+       sidebar title chip. Keyed by session + workspace so two seats on two
+       different sessions never inherit each other's standalone state; the
+       publishing panel clears its key on unmount. */
+    const standaloneStore = (() => {
+      const activeKeys = new Map()
+      const listeners = new Set()
+      const keyOf = (sessionId, cwd) => String(sessionId === undefined || sessionId === null ? '' : sessionId)
+        + '\n' + String(cwd === undefined || cwd === null ? '' : cwd)
+      return {
+        set: (sessionId, cwd, active) => {
+          const key = keyOf(sessionId, cwd)
+          const next = active === true
+          if ((activeKeys.get(key) === true) === next) return
+          if (next) activeKeys.set(key, true)
+          else activeKeys.delete(key)
+          for (const listener of Array.from(listeners)) {
+            try { listener() } catch (error) { void error }
+          }
+        },
+        has: (sessionId, cwd) => {
+          if (activeKeys.get(keyOf(sessionId, cwd)) === true) return true
+          /* A chip rendered before its workspace resolved still owns the
+             answer for its session; never borrow another session's mode. */
+          if (cwd === undefined || cwd === null || cwd === '') {
+            const prefix = keyOf(sessionId, '')
+            for (const key of activeKeys.keys()) {
+              if (key.indexOf(prefix) === 0) return true
+            }
+          }
+          return false
+        },
+        subscribe: (listener) => {
+          listeners.add(listener)
+          return () => { listeners.delete(listener) }
+        },
+      }
+    })()
 
     /* ============================== ui kit ============================== */
 
@@ -8715,6 +8762,12 @@ window.__ModuleLoader__.load({
       const [size, setSize] = useState({ width: 0, height: 0 })
       const [repoState, setRepoState] = useState(null)
       const [repoRoot, setRepoRoot] = useState(null)
+      const [repoScanBusy, setRepoScanBusy] = useState(false)
+      /* Only a COMPLETED scan that listed no checkout and bound no root means
+         this workspace is not a Git repository (repoState === null is still
+         loading, and must never flash the standalone view first). */
+      const nonGitWorkspace = repoState !== null && Array.isArray(repoState.repos)
+        && repoState.repos.length === 0 && repoRoot === null
       const [summary, setSummary] = useState(null)
       // Ignored files are opt-in: --ignored walks the ignore rules, and nobody
       // needs node_modules listed while they are writing a commit message.
@@ -8854,7 +8907,9 @@ window.__ModuleLoader__.load({
       const checkpointsSessionId = typeof scope.sessionId === 'string' ? scope.sessionId : 'default'
       /* Repository-scope checkpoint calls need an actual checkout: the picked
          repo root when there is one, otherwise the workspace cwd. */
-      const rollbackCwd = repoRoot !== null ? repoRoot : (typeof scope.cwd === 'string' && scope.cwd !== '' ? scope.cwd : undefined)
+      const rollbackCwd = typeof repoRoot === 'string' && repoRoot !== ''
+        ? repoRoot
+        : (typeof scope.cwd === 'string' && scope.cwd !== '' ? scope.cwd : undefined)
       const [changesMode, setChangesMode] = useState('changes')
       const [checkpointsScope, setCheckpointsScope] = useState(() => (hasActiveSession ? 'session' : 'repo'))
       const [checkpoints, setCheckpoints] = useState([])
@@ -8901,7 +8956,7 @@ window.__ModuleLoader__.load({
         setCheckpointsLoading(true)
         try {
           const query = useSession === true
-            ? { sessionId: checkpointsSessionId, scope: 'session' }
+            ? { sessionId: checkpointsSessionId, scope: 'session', cwd: rollbackCwd }
             : { cwd: rollbackCwd, scope: 'repo' }
           const data = await request('rollbackStatus', query)
           const raw = data !== null && typeof data === 'object' && Array.isArray(data.checkpoints) ? data.checkpoints : []
@@ -8919,8 +8974,8 @@ window.__ModuleLoader__.load({
       }, [checkpointsScope, hasActiveSession, checkpointsSessionId, rollbackCwd])
 
       useEffect(() => {
-        if (changesMode === 'checkpoints') void loadCheckpoints()
-      }, [changesMode, loadCheckpoints])
+        if (changesMode === 'checkpoints' || nonGitWorkspace === true) void loadCheckpoints()
+      }, [changesMode, nonGitWorkspace, loadCheckpoints])
 
       const loadCheckpointFiles = useCallback(async (checkpointId, ownerSessionId) => {
         const sid = typeof ownerSessionId === 'string' && ownerSessionId !== '' ? ownerSessionId : checkpointsSessionId
@@ -9204,6 +9259,12 @@ window.__ModuleLoader__.load({
       const cwd = typeof scope.cwd === 'string' && scope.cwd !== '' ? scope.cwd : undefined
       const sessionId = typeof scope.sessionId === 'string' ? scope.sessionId : 'default'
       const base = useMemo(() => ({ cwd: cwd, repoRoot: repoRoot === null ? undefined : repoRoot }), [cwd, repoRoot])
+      /* Publish the non-Git checkpoint mode for the native title seat; the
+         cleanup releases the old session/workspace key on switch or unmount. */
+      useEffect(() => {
+        standaloneStore.set(sessionId, cwd, nonGitWorkspace === true)
+        return () => { standaloneStore.set(sessionId, cwd, false) }
+      }, [sessionId, cwd, nonGitWorkspace])
 
       /* Layout effect ON PURPOSE: the chrome (compact/columns/stack) and the
          rail capacity derive from these numbers, and a paint-then-correct
@@ -9537,7 +9598,7 @@ window.__ModuleLoader__.load({
         /* No workspace attached: there is nothing to scan, so land the empty
            result straight away instead of leaving repoState null (which reads
            as "still loading" and would spin forever). */
-        if (cwd === undefined) { setRepoState({ repos: [], isRepo: false }); return undefined }
+        if (cwd === undefined) { setRepoState({ repos: [], isRepo: false }); setRepoScanBusy(false); return undefined }
         let cancelled = false
         /* First-paint cache: a session switch through the same workspace
            reuses the previous discovery synchronously (repo bar and pick land
@@ -9574,6 +9635,7 @@ window.__ModuleLoader__.load({
           } catch (caught) {
             if (!cancelled) { setErrorCode(null); setError(caught instanceof Error ? caught.message : String(caught)) }
           } finally {
+            if (!cancelled) setRepoScanBusy(false)
             if (trace !== null) endTrace(trace)
           }
         })()
@@ -11754,7 +11816,7 @@ window.__ModuleLoader__.load({
             'data-active': checkpointsScope === 'repo' ? 'true' : 'false',
             'aria-selected': checkpointsScope === 'repo' ? 'true' : 'false',
             onClick: () => setCheckpointsScope('repo'),
-          }, t('checkpoints.scope.repo'))),
+          }, t(nonGitWorkspace === true ? 'checkpoints.scope.workspace' : 'checkpoints.scope.repo'))),
         E('span', { className: 'board-topbar-spacer' }),
         E('span', { className: 'board-cp-stat', title: t('checkpoints.storageHint') }, checkpointStatText),
         E('button', {
@@ -11763,7 +11825,9 @@ window.__ModuleLoader__.load({
           onClick: () => setCheckpointConfirmClear(true),
         }, checkpointClearing === true ? t('checkpoints.clearing') : t('checkpoints.clear')))
       const checkpointsClearBar = checkpointConfirmClear !== true ? null : E('div', { className: 'board-cp-confirm', role: 'alert' },
-        E('span', { className: 'board-cp-confirm-text' }, t(checkpointsScope === 'session' && hasActiveSession === true ? 'checkpoints.clearConfirmSession' : 'checkpoints.clearConfirmRepo')),
+        E('span', { className: 'board-cp-confirm-text' }, t(checkpointsScope === 'session' && hasActiveSession === true
+          ? 'checkpoints.clearConfirmSession'
+          : (nonGitWorkspace === true ? 'checkpoints.clearConfirmWorkspace' : 'checkpoints.clearConfirmRepo'))),
         E('span', { className: 'board-topbar-spacer' }),
         E('button', {
           type: 'button', className: 'board-btn board-btn-small board-btn-danger',
@@ -11781,7 +11845,9 @@ window.__ModuleLoader__.load({
         checkpointsLoading === true && checkpoints.length === 0
           ? E('div', { className: 'board-empty' }, t('checkpoints.loading'))
           : checkpoints.length === 0
-            ? E('div', { className: 'board-empty' }, t(checkpointsScope === 'session' && hasActiveSession === true ? 'checkpoints.empty' : 'checkpoints.emptyRepo'))
+            ? E('div', { className: 'board-empty' }, t(checkpointsScope === 'session' && hasActiveSession === true
+              ? 'checkpoints.empty'
+              : (nonGitWorkspace === true ? 'checkpoints.emptyWorkspace' : 'checkpoints.emptyRepo')))
             : checkpoints.map((cp) => {
                 const expanded = expandedCheckpointId === cp.id
                 const files = checkpointFiles[cp.id]
@@ -11800,7 +11866,7 @@ window.__ModuleLoader__.load({
                     E('span', { className: 'board-cp-badge' }, fill(t('checkpoints.filesN'), { n: changedCount }))),
                   expanded ? E('div', { className: 'board-cp-body' },
                     E('div', { className: 'board-cp-actions' },
-                      summary === null ? null : E('button', {
+                      summary === null || nonGitWorkspace === true ? null : E('button', {
                         type: 'button',
                         className: 'board-btn board-btn-small',
                         disabled: isBusy || changedCount === 0,
@@ -11853,6 +11919,29 @@ window.__ModuleLoader__.load({
                                 onClick: (event) => { event.stopPropagation(); void restoreCheckpointFiles(cp, [file.path]) },
                               }, busyKind === 'restore' ? t('checkpoints.restoreBusy') : t('checkpoints.restoreFile')))))) : null)
               }))
+      /* ---- non-Git workspace: the session-history checkpoint view ----
+         A workspace with no Git checkout still owns its conversation
+         checkpoints. The thin header names the view and rescans on demand so a
+         later `git init` in this directory flips the panel back to the full
+         Git chrome; the body is the checkpoint list plus the same inline diff
+         preview (no repository object needed). */
+      const standaloneHeader = E('div', { className: 'board-topbar board-standalone-bar' },
+        E('span', { className: 'board-standalone-glyph', 'aria-hidden': 'true' }, E(Icon, { name: 'recent', size: 14 })),
+        E('span', { className: 'board-standalone-title' }, t('checkpoints.standaloneTitle')),
+        E('span', { className: 'board-topbar-spacer' }),
+        E('button', {
+          type: 'button',
+          className: 'board-icon-btn board-icon-btn-small' + (repoScanBusy === true ? ' board-spin' : ''),
+          title: t('toolbar.refresh'),
+          'aria-label': t('toolbar.refresh'),
+          'data-action': 'session-history-refresh',
+          disabled: repoScanBusy === true,
+          onClick: () => { setRepoScanBusy(true); setTick((value) => value + 1) },
+        }, E(Icon, { name: 'refresh', size: 14 })))
+      const standaloneDiffPane = diffPaneOf(true)
+      const standaloneBody = E('div', { className: 'board-body board-body-standalone', ref: bodyRef },
+        E('div', { className: 'board-standalone-list' }, checkpointsBody),
+        standaloneDiffPane === null ? null : E('div', { className: 'board-standalone-diff' }, standaloneDiffPane))
       const changesPane = E(ChangesPanel, {
         t: t, ctx: props.ctx, summary: summary, busy: busy, compact: compact, hideHeader: compact,
         changesMode: changesMode, onChangesMode: setChangesMode, checkpointsCount: checkpoints.length, checkpointsBody: checkpointsBody,
@@ -12274,6 +12363,8 @@ window.__ModuleLoader__.load({
       let body
       if (repoState === null) {
         body = E('div', { className: 'board-body', ref: bodyRef }, E('div', { className: 'board-empty' }, t('status.loading')))
+      } else if (nonGitWorkspace === true) {
+        body = standaloneBody
       } else if (allMode === true) {
         body = E('div', { className: 'board-body board-body-all', ref: bodyRef }, E(AllRepos, {
           t: t, ctx: props.ctx, sessionId: sessionId, repos: headerRepos, compact: compact,
@@ -12744,24 +12835,25 @@ window.__ModuleLoader__.load({
       return E('div', {
         className: 'board-root'
           + (compact ? ' board-root-narrow' : '')
+          + (nonGitWorkspace === true ? ' board-root-standalone' : '')
           + (paneDragging === null ? '' : ' board-pane-dragging' + (paneByWidth ? '-v' : '-h')),
         ref: hostRef,
-      }, topBar,
+      }, nonGitWorkspace === true ? standaloneHeader : topBar,
         /* The rail acts on the bound repository, so the overview hides both
            orientations of it (issue #37); every card carries its own verbs. */
         columns === true || repoRoot === null || allMode === true ? null : renderRail(false),
-        banner, noteBanner, opbar,
-        E(LoadTrace, { t: t, trace: traceRef.current, tick: traceTick, request: request, cwd: cwd, repoRoot: repoRoot }),
+        banner, noteBanner, nonGitWorkspace === true ? null : opbar,
+        nonGitWorkspace === true ? null : E(LoadTrace, { t: t, trace: traceRef.current, tick: traceTick, request: request, cwd: cwd, repoRoot: repoRoot }),
         E('div', { className: 'board-shell' },
           columns === true && repoRoot !== null && allMode !== true ? renderRail(true) : null,
           body),
-        detailOverlay,
-        gitOutput === null ? null : E(GitOutputDrawer, {
+        nonGitWorkspace === true ? null : detailOverlay,
+        nonGitWorkspace === true || gitOutput === null ? null : E(GitOutputDrawer, {
           t: t, entries: gitOutput,
           onRefresh: () => { void openGitOutput() },
           onClose: () => setGitOutput(null),
         }),
-        overlays,
+        nonGitWorkspace === true ? null : overlays,
         E(ToastStack, { t: t, toasts: toasts }))
     }
 
@@ -13797,6 +13889,13 @@ window.__ModuleLoader__.load({
       '.board-cp-clear{font-size:11.5px;flex:none}',
       '.board-cp-clear:disabled{opacity:.45;cursor:default}',
       '.board-cp-clear.board-link-danger{color:var(--dsw-alias-state-error-primary)}',
+      /* Non-Git workspace: "Session History" chrome replaces the Git bars. */
+      '.board-standalone-bar{min-height:38px}',
+      '.board-standalone-glyph{display:inline-flex;align-items:center;flex:none;color:var(--dsw-alias-label-secondary)}',
+      '.board-standalone-title{font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap}',
+      '.board-body-standalone{flex-direction:column}',
+      '.board-standalone-list{flex:1;min-height:0;display:flex;flex-direction:column}',
+      '.board-standalone-diff{flex:0 0 52%;min-height:160px;max-height:62%;display:flex;flex-direction:column;min-width:0;border-top:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1)}',
       '.board-cp-confirm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-sm,8px);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);font-size:11.5px;color:var(--dsw-alias-label-primary)}',
       '.board-cp-confirm-text{flex:1;min-width:150px;line-height:1.45}',
       '.board-cp-file-row{display:flex;align-items:center;gap:2px;min-width:0}',
@@ -15244,7 +15343,10 @@ window.__ModuleLoader__.load({
       }, immersiveAttrs), E(LocaleLive, { ctx: ctx, scope: scope, t: props.t, visible: true }))
     }, (prev, next) => prev.sessionId === next.sessionId && prev.t === next.t && prev.ctx === next.ctx)
 
-    function NativePanel(props) {
+    /* The native right-sidebar tab and its title chip both receive the same
+       standard props; this resolves the session/workspace pair once so the
+       panel publishes and the title reads the exact same standalone key. */
+    function nativeScopeOf(props) {
       const workspaces = typeof props.useWorkspaces === 'function'
         ? props.useWorkspaces(NATIVE_WORKSPACE_ITEMS)
         : null
@@ -15258,12 +15360,17 @@ window.__ModuleLoader__.load({
           break
         }
       }
-      const scope = useMemo(() => ({ cwd: cwd, sessionId: sessionId }), [cwd, sessionId])
+      return { cwd: cwd, sessionId: sessionId }
+    }
+
+    function NativePanel(props) {
+      const scope = nativeScopeOf(props)
+      const stableScope = useMemo(() => ({ cwd: scope.cwd, sessionId: scope.sessionId }), [scope.cwd, scope.sessionId])
       /* The dock actions need this tab's own identity, which only the native seat
          binds; the better-sidebar door has no sidebarRight tab id and therefore
          wires nothing (a panel hosted elsewhere must not float a foreign tab). */
       const dock = readDockInfo(props.useTabInfo, props.ctx)
-      return E(LocaleLive, { ctx: props.ctx, scope: scope, t: props.t, visible: true, dock: dock })
+      return E(LocaleLive, { ctx: props.ctx, scope: stableScope, t: props.t, visible: true, dock: dock })
     }
 
     /* The native seat's chip title (v0.34.3): the body slot alone leaves the
@@ -15274,10 +15381,22 @@ window.__ModuleLoader__.load({
     function NativeTitle(props) {
       const info = typeof props.useTabInfo === 'function' ? props.useTabInfo() : null
       const tab = info === null || info === undefined ? null : info.tab
-      const title = tab === null || tab === undefined || typeof tab.title !== 'string'
-        ? props.t('title')
-        : tab.title
-      return E(Fragment, null, E('span', { className: 'board-tab-title-icon' }, E(Icon, { name: 'commit', size: 16 })), title)
+      const scope = nativeScopeOf(props)
+      const [, setStandaloneTick] = useState(0)
+      useEffect(() => standaloneStore.subscribe(() => { setStandaloneTick((value) => value + 1) }), [])
+      /* Follow the panel's non-Git mode live: "Session History" with the clock
+         glyph while the workspace has no checkout, back to the original Git
+         title and commit glyph once a rescan finds one. */
+      const standalone = standaloneStore.has(scope.sessionId, scope.cwd) === true
+      const title = standalone === true
+        ? props.t('checkpoints.standaloneTitle')
+        : (tab === null || tab === undefined || typeof tab.title !== 'string'
+          ? props.t('title')
+          : tab.title)
+      return E(Fragment, null, E('span', { className: 'board-tab-title-icon' },
+        standalone === true
+          ? E(Icon, { name: 'recent', size: 16 })
+          : E(Icon, { name: 'commit', size: 16 })), title)
     }
 
     /* The preview tab's chip title: the diff glyph marks what the tab is for,

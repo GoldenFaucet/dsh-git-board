@@ -2,6 +2,12 @@
 
 Every user message has an **Undo to this point** action in its action row. Rewinding to a message restores workspace files to the state before that message, removes that message and every later turn from the conversation, and puts the original message text back into the composer. The feature ships with `dsh-git-board` alone.
 
+## Non-Git workspaces
+
+- When the workspace scan finishes and finds no Git repository, the panel switches from the repository picker/overview to a lean **Session History** (`会话记录`) view. Git-only chrome (repository switcher, changes tab, commit box, branch/history/stash/action bar) is hidden; the checkpoint toolbar and list stay complete: scope switch (current session / all in this directory, locked to the directory when no session is active), engine label, storage usage, clear with confirmation, per-checkpoint expansion, inline diff preview, single-file and whole-turn restore, copy patch, rewind and delete. The stage-turn button is omitted because there is no Git index.
+- The thin header carries a rescan button. Running `git init` (or otherwise making a checkout discoverable) and rescanning returns the panel to the full Git chrome automatically. Without a repository root, checkpoint calls use the workspace `cwd` (`scope.cwd`), so both `scope: 'session'` and `scope: 'repo'` work in ordinary non-Git directories.
+- In the native right sidebar the tab title follows the mode: **Session History** with a clock glyph while the workspace is non-Git, and back to the original Git tab title and commit glyph once a checkout is discovered.
+
 ## What is recorded
 
 - `turn/start` stores the workspace baseline before the turn runs. `tools/pre-execute` waits for the baseline so tools cannot write before the snapshot exists. The turn-opening `user/message` is linked to the turn by message id, text and event seq. `turn/end` stores the final workspace state.
