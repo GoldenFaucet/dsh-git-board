@@ -325,4 +325,8 @@ async function version() {
   return { git: match === null ? raw : match[1], available: result.code === 0 }
 }
 
-export { repos, openRepo, version }
+function invalidateRepoScanCache() {
+  repoScanCache.clear()
+}
+
+export { repos, openRepo, version, invalidateRepoScanCache }

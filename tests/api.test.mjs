@@ -1984,3 +1984,48 @@ test('gitignoreAdd anchors, escapes and stays idempotent', async () => {
   assert.equal(readFileSync(join(repo, '.gitignore'), 'utf8'), 'a\r\nb\r\n/crlf.txt\r\n',
     'a CRLF .gitignore keeps its own line ending')
 })
+
+test('repoInit initializes a workspace and repoRemoveGit removes only .git while keeping working files', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-git-board-init-remove-'))
+  try {
+    writeFileSync(join(dir, 'keep.txt'), 'keep me\n')
+    mkdirSync(join(dir, 'nested'), { recursive: true })
+    writeFileSync(join(dir, 'nested', 'doc.txt'), 'still here\n')
+
+    const before = await call('repos', { cwd: dir })
+    assert.equal(before.status, 200)
+    assert.equal(before.body.data.isRepo, false)
+    assert.equal(before.body.data.repos.length, 0)
+
+    const created = await call('repoInit', { cwd: dir })
+    assert.equal(created.status, 200)
+    assert.equal(existsSync(join(dir, '.git')), true)
+
+    const afterInit = await call('repos', { cwd: dir })
+    assert.equal(afterInit.status, 200)
+    assert.equal(afterInit.body.data.isRepo, true)
+    assert.equal(afterInit.body.data.repos.length, 1)
+
+    const noConfirm = await call('repoRemoveGit', { cwd: dir, repoRoot: dir })
+    assert.equal(noConfirm.status, 400)
+    assert.equal(existsSync(join(dir, '.git')), true)
+
+    const subRejected = await call('repoRemoveGit', { cwd: dir, repoRoot: join(dir, 'nested'), confirm: true })
+    assert.equal(subRejected.status, 409)
+    assert.equal(existsSync(join(dir, '.git')), true)
+
+    const removed = await call('repoRemoveGit', { cwd: dir, repoRoot: dir, confirm: true })
+    assert.equal(removed.status, 200)
+    assert.equal(removed.body.data.removed, true)
+    assert.equal(existsSync(join(dir, '.git')), false, '.git directory is removed')
+    assert.equal(readFileSync(join(dir, 'keep.txt'), 'utf8'), 'keep me\n', 'working files at root are preserved')
+    assert.equal(readFileSync(join(dir, 'nested', 'doc.txt'), 'utf8'), 'still here\n', 'nested working files are preserved')
+
+    const afterRemove = await call('repos', { cwd: dir })
+    assert.equal(afterRemove.status, 200)
+    assert.equal(afterRemove.body.data.isRepo, false)
+    assert.equal(afterRemove.body.data.repos.length, 0)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

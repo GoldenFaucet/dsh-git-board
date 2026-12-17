@@ -1,6 +1,6 @@
 /** dsh-git-board host: mutating methods. Every destructive one checks confirm. */
 
-import { access, appendFile, readFile, rm, stat } from 'node:fs/promises'
+import { access, appendFile, lstat, readFile, rm, stat } from 'node:fs/promises'
 
 import path from 'node:path'
 
@@ -21,6 +21,8 @@ import {
 } from './git.js'
 
 import { PROTECTED_BRANCHES, pushUndo, snapshotForUndo, snapshotState } from './undo.js'
+
+import { invalidateRepoScanCache } from './repos.js'
 
 
 
@@ -714,6 +716,45 @@ async function clone(payload) {
   return { dir }
 }
 
+async function repoInit(payload) {
+  const cwd = cwdOf(payload)
+  let info
+  try {
+    info = await stat(cwd)
+  } catch {
+    throw new PanelError('not-found', 'directory does not exist: ' + cwd, 404)
+  }
+  if (!info.isDirectory()) throw badRequest('cwd must be an existing directory')
+  await git(cwd, ['init'])
+  invalidateRepoScanCache()
+  return { cwd, path: cwd.replace(/\\/g, '/') }
+}
+
+async function repoRemoveGit(payload) {
+  if (payload === undefined || payload.confirm !== true) {
+    throw badRequest('removing a git repository requires confirm: true')
+  }
+  const rawTarget = payload.repoRoot !== undefined ? payload.repoRoot : (payload.path !== undefined ? payload.path : payload.cwd)
+  const target = requireAbsolute(rawTarget, 'repoRoot')
+  const topResult = await runGit(target, ['rev-parse', '--show-toplevel'])
+  if (topResult.code !== 0) throw new PanelError('not-a-repo', 'not a git repository: ' + target, 409)
+  const top = topResult.stdout.trim()
+  if (top === '' || !sameDirectory(top, target)) {
+    throw new PanelError('not-a-repo', 'path is not the root of a git repository: ' + target, 409)
+  }
+  const gitEntry = path.join(target, '.git')
+  let entryStat
+  try {
+    entryStat = await lstat(gitEntry)
+  } catch {
+    throw new PanelError('not-a-repo', 'no .git entry found at: ' + target, 409)
+  }
+  if (entryStat.isDirectory()) await rm(gitEntry, { recursive: true })
+  else await rm(gitEntry)
+  invalidateRepoScanCache()
+  return { removed: true, path: target.replace(/\\/g, '/') }
+}
+
 export {
 
   stage, unstage, discard, gitignoreAdd, commit, checkout, branchCreate, worktreeAdd, worktreeRemove,
@@ -724,6 +765,6 @@ export {
 
   cherryPick, revert, reset, fetch, pull, push, stashList, stashPush, stashApply,
 
-  stashDrop, tagCreate, tagDelete, clone,
+  stashDrop, tagCreate, tagDelete, clone, repoInit, repoRemoveGit,
 
 }

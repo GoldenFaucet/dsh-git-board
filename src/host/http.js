@@ -14,7 +14,7 @@ import {
 
   cherryPick, revert, reset, fetch, pull, push, stashList, stashPush, stashApply,
 
-  stashDrop, tagCreate, tagDelete, clone,
+  stashDrop, tagCreate, tagDelete, clone, repoInit, repoRemoveGit,
 
 } from './write.js'
 
@@ -85,6 +85,8 @@ const METHODS = {
   tagDeleteRemote,
   pushTags,
   clone,
+  repoInit,
+  repoRemoveGit,
   gitLogs,
   remoteAdd,
   remoteRemove,

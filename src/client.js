@@ -120,6 +120,10 @@ window.__ModuleLoader__.load({
       'repo.filter': '搜索仓库',
       'picker.empty': '没有匹配项',
       'repo.empty': '这个工作区下没有找到 Git 仓库',
+      'repo.init': '创建 Git 仓库',
+      'repo.initBusy': '创建中…',
+      'repo.initHint': '在当前工作区初始化 Git 仓库',
+      'repo.initDone': '已在当前工作区创建 Git 仓库',
       'repo.switch': '切换仓库',
         'repo.manual': '手动',
         'repo.manualOpen': '打开其他仓库…',
@@ -624,6 +628,11 @@ window.__ModuleLoader__.load({
       'all.summary': '{repos} 个仓库 · {changes} 处改动',
       'all.retry': '重试',
       'all.open': '打开仓库',
+      'all.removeGit': '删除 Git 仓库',
+      'all.removeGitTitle': '删除 Git 仓库（保留工作文件）',
+      'all.removeGitBody': '将仅删除「{name}」中的 .git 元数据，不会删除当前目录中的任何工作文件。本地提交历史、分支与暂存记录将被永久清除，无法恢复。',
+      'all.removeGitConfirm': '删除 Git 仓库',
+      'all.removeGitDone': '已移除「{name}」的 Git 仓库（工作文件已保留）',
       'rollback.toPoint': '回退到此处',
       'rollback.confirm': '回退到此处？',
       'rollback.confirmDetail': '将恢复该消息之前的工作区文件，并移除该消息及之后的对话。',
@@ -718,6 +727,10 @@ window.__ModuleLoader__.load({
       'repo.filter': 'Search repositories',
       'picker.empty': 'No matches',
       'repo.empty': 'No Git repository found in this workspace',
+      'repo.init': 'Create Git repository',
+      'repo.initBusy': 'Creating…',
+      'repo.initHint': 'Initialize a Git repository in this workspace',
+      'repo.initDone': 'Git repository created in this workspace',
       'repo.switch': 'Switch repository',
         'repo.manual': 'manual',
         'repo.manualOpen': 'Open another repository…',
@@ -1222,6 +1235,11 @@ window.__ModuleLoader__.load({
       'all.summary': '{repos} repositories · {changes} changes',
       'all.retry': 'Retry',
       'all.open': 'Open repository',
+      'all.removeGit': 'Remove Git repository',
+      'all.removeGitTitle': 'Remove Git repository (keep working files)',
+      'all.removeGitBody': 'This removes only the .git metadata in "{name}" and keeps all working files intact. Local commit history, branches and staged state will be permanently lost.',
+      'all.removeGitConfirm': 'Remove Git',
+      'all.removeGitDone': 'Removed Git repository from "{name}" (working files kept)',
       'rollback.toPoint': 'Undo to this point',
       'rollback.confirm': 'Undo to this point?',
       'rollback.confirmDetail': 'This restores workspace files to before this message and removes this message and everything after it.',
@@ -1658,6 +1676,12 @@ window.__ModuleLoader__.load({
       persistPaint()
     }
 
+    function clearPaintRepos(cwd) {
+      if (typeof cwd === 'string' && cwd !== '') paintRepos.delete(cwd)
+      else paintRepos.clear()
+      persistPaint()
+    }
+
     function readPaintPage(repoRoot) {
       hydratePaint()
       const entry = paintPage.get(repoRoot)
@@ -2030,6 +2054,21 @@ window.__ModuleLoader__.load({
         next[sessionId] = [repoPath].concat(current.filter((entry) => entry !== repoPath)).slice(0, MANUAL_REPO_LIMIT)
         pruneObjectKeys(next, MAX_PERSISTED_SESSIONS)
         window.localStorage.setItem(MANUAL_REPO_KEY, JSON.stringify(next))
+      } catch (error) { void error }
+    }
+
+    function forgetManualRepo(sessionId, repoPath) {
+      if (typeof repoPath !== 'string' || repoPath === '') return
+      try {
+        const raw = window.localStorage.getItem(MANUAL_REPO_KEY)
+        if (raw === null || raw === '') return
+        const parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object') return
+        const current = Array.isArray(parsed[sessionId]) ? parsed[sessionId] : []
+        const filtered = current.filter((entry) => entry !== repoPath)
+        if (filtered.length === current.length) return
+        parsed[sessionId] = filtered
+        window.localStorage.setItem(MANUAL_REPO_KEY, JSON.stringify(parsed))
       } catch (error) { void error }
     }
 
@@ -8259,6 +8298,11 @@ window.__ModuleLoader__.load({
             title: t('toolbar.refresh'), 'data-card-refresh': repo.path,
             onClick: () => props.onReload(repo),
           }, E(Icon, { name: 'refresh', size: 12 })),
+          typeof props.onRemoveGit === 'function' ? E('button', {
+            type: 'button', className: 'board-icon-btn board-icon-btn-small board-all-remove-git',
+            title: t('all.removeGit'), 'aria-label': t('all.removeGit'), 'data-card-remove-git': repo.path,
+            onClick: () => props.onRemoveGit(repo),
+          }, E(Icon, { name: 'trash', size: 12 })) : null,
           E('button', {
             type: 'button', className: 'board-all-open',
             title: t('all.open'), 'data-card-open': repo.path,
@@ -8375,7 +8419,7 @@ window.__ModuleLoader__.load({
           t: t, ctx: props.ctx, sessionId: props.sessionId, repo: repo, card: card,
           compact: props.compact, commitSettings: props.commitSettings,
           onMenu: props.onMenu, onCopy: props.onCopy, onPick: props.onPick, onWrote: props.onWrote,
-          onReload: reload, onToast: props.onToast, onUndoDone: props.onUndoDone,
+          onReload: reload, onToast: props.onToast, onUndoDone: props.onUndoDone, onRemoveGit: props.onRemoveGit,
         }))
       }
 
@@ -8400,7 +8444,12 @@ window.__ModuleLoader__.load({
                   E('span', { className: 'board-all-clean-name', title: repo.path }, repo.name),
                   repo.branch === undefined || repo.branch === null ? null : E('span', { className: 'board-all-clean-branch' }, repo.branch),
                   E('span', { className: 'board-all-clean-note' }, t('changes.empty')),
-                  E('button', { type: 'button', className: 'board-link', onClick: () => props.onPick(repo) }, t('all.open')))))))
+                  E('button', { type: 'button', className: 'board-link', onClick: () => props.onPick(repo) }, t('all.open')),
+                  typeof props.onRemoveGit === 'function' ? E('button', {
+                    type: 'button', className: 'board-icon-btn board-icon-btn-small board-all-remove-git',
+                    title: t('all.removeGit'), 'aria-label': t('all.removeGit'), 'data-card-remove-git': repo.path,
+                    onClick: () => props.onRemoveGit(repo),
+                  }, E(Icon, { name: 'trash', size: 12 })) : null)))))
     }
 
     /* ====================== three-way conflict resolver ====================== */
@@ -8763,6 +8812,7 @@ window.__ModuleLoader__.load({
       const [repoState, setRepoState] = useState(null)
       const [repoRoot, setRepoRoot] = useState(null)
       const [repoScanBusy, setRepoScanBusy] = useState(false)
+      const [initBusy, setInitBusy] = useState(false)
       /* Only a COMPLETED scan that listed no checkout and bound no root means
          this workspace is not a Git repository (repoState === null is still
          loading, and must never flash the standalone view first). */
@@ -11926,10 +11976,55 @@ window.__ModuleLoader__.load({
          later `git init` in this directory flips the panel back to the full
          Git chrome; the body is the checkpoint list plus the same inline diff
          preview (no repository object needed). */
+      const initWorkspaceRepo = async () => {
+        if (typeof cwd !== 'string' || cwd === '' || initBusy === true) return
+        setInitBusy(true)
+        setError(null)
+        setErrorCode(null)
+        try {
+          await request('repoInit', { cwd: cwd })
+          clearPaintRepos(cwd)
+          pushToast({ text: t('repo.initDone'), icon: 'repo', tone: 'success' })
+          setRepoScanBusy(true)
+          setTick((value) => value + 1)
+          notifyBranchSwitched(sessionId, cwd, 'panel')
+        } catch (caught) {
+          setError(caught instanceof Error ? caught.message : String(caught))
+          setErrorCode(caught !== null && typeof caught === 'object' ? caught.code || null : null)
+        } finally {
+          setInitBusy(false)
+        }
+      }
+      const removeGitRepo = async (repo) => {
+        if (repo === null || repo === undefined || typeof repo.path !== 'string' || repo.path === '') return
+        setError(null)
+        setErrorCode(null)
+        try {
+          await request('repoRemoveGit', { cwd: cwd || repo.path, repoRoot: repo.path, confirm: true })
+          forgetManualRepo(sessionId, repo.path)
+          clearPaintRepos(cwd)
+          if (repo.path === repoRoot) setRepoRoot(null)
+          pushToast({ text: fill(t('all.removeGitDone'), { name: repo.name || repo.path }), icon: 'trash', tone: 'warn' })
+          setRepoScanBusy(true)
+          setTick((value) => value + 1)
+          notifyBranchSwitched(sessionId, repo.path, 'panel')
+        } catch (caught) {
+          setError(caught instanceof Error ? caught.message : String(caught))
+          setErrorCode(caught !== null && typeof caught === 'object' ? caught.code || null : null)
+        }
+      }
       const standaloneHeader = E('div', { className: 'board-topbar board-standalone-bar' },
         E('span', { className: 'board-standalone-glyph', 'aria-hidden': 'true' }, E(Icon, { name: 'recent', size: 14 })),
         E('span', { className: 'board-standalone-title' }, t('checkpoints.standaloneTitle')),
         E('span', { className: 'board-topbar-spacer' }),
+        typeof cwd === 'string' && cwd !== '' ? E('button', {
+          type: 'button',
+          className: 'board-btn board-btn-small board-standalone-init',
+          title: t('repo.initHint'),
+          'data-action': 'init-git-repo',
+          disabled: initBusy === true || repoScanBusy === true,
+          onClick: () => { void initWorkspaceRepo() },
+        }, E(Icon, { name: 'repo', size: 12 }), E('span', null, initBusy === true ? t('repo.initBusy') : t('repo.init'))) : null,
         E('button', {
           type: 'button',
           className: 'board-icon-btn board-icon-btn-small' + (repoScanBusy === true ? ' board-spin' : ''),
@@ -12385,6 +12480,7 @@ window.__ModuleLoader__.load({
             void refresh()
             notifyBranchSwitched(sessionId, repo.path, 'panel')
           },
+          onRemoveGit: (repo) => setDialog({ kind: 'removeGit', repo: repo }),
         }))
       } else if (repoRoot === null) {
         body = E('div', { className: 'board-body', ref: bodyRef }, E(RepoPicker, {
@@ -12810,6 +12906,23 @@ window.__ModuleLoader__.load({
       // Batch push of the picked local branches — one confirmation naming every
       // branch, then a plain `git push origin name` per branch (each sets its
       // own upstream when it does not track one yet).
+      if (dialog !== null && dialog.kind === 'removeGit' && dialog.repo !== undefined && dialog.repo !== null) {
+        const target = dialog.repo
+        overlays.push(E(ConfirmDialog, {
+          key: 'dialog',
+          t: t,
+          title: t('all.removeGitTitle'),
+          body: fill(t('all.removeGitBody'), { name: target.name || target.path }),
+          detail: target.path,
+          confirmLabel: t('all.removeGitConfirm'),
+          danger: true,
+          onCancel: () => setDialog(null),
+          onConfirm: () => {
+            setDialog(null)
+            void removeGitRepo(target)
+          },
+        }))
+      }
       if (dialog !== null && dialog.kind === 'pushMany') {
         overlays.push(E(ConfirmDialog, {
           key: 'pushMany', t: t,
@@ -13587,6 +13700,10 @@ window.__ModuleLoader__.load({
       '.board-cs-tab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.board-cs-tab[data-active="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-weight:500}',
       '.board-cs-root:not([data-density="wide"]) .board-cs-unit{display:none}',
+      '.board-cs-init{gap:4px}',
+      '.board-cs-init-btn{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .12s ease,color .12s ease,border-color .12s ease}',
+      '.board-cs-init-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l3,var(--dsw-alias-border-l2))}',
+      '.board-cs-init-btn:disabled{opacity:.5;cursor:default}',
       '.board-cs-pill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:20px;white-space:nowrap;cursor:pointer}',
       '.board-cs-pill:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.board-cs-pill:disabled{cursor:default}',
@@ -13846,6 +13963,9 @@ window.__ModuleLoader__.load({
       '.board-all-clean:hover{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 26%,var(--dsw-alias-border-l2))}',
       '.board-all-clean > svg{flex:none;box-sizing:content-box;padding:4px;border-radius:50%;background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 13%,transparent);color:var(--dsw-alias-state-success-primary)}',
       '.board-all-clean .board-link{flex:none;margin-left:auto;font-size:12px;font-weight:500}',
+      '.board-all-remove-git{color:var(--dsw-alias-label-tertiary)}',
+      '.board-all-remove-git:hover{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}',
+      '.board-all-clean .board-all-remove-git{width:24px;height:24px;flex:none}',
       '.board-root-narrow .board-all-clean-branch{max-width:34%}',
       '.board-root-narrow .board-all-clean-note{display:none}',
       '[data-board-rewound="1"]{display:none!important}',
@@ -13892,6 +14012,7 @@ window.__ModuleLoader__.load({
       '.board-cp-clear.board-link-danger{color:var(--dsw-alias-state-error-primary)}',
       /* Non-Git workspace: "Session History" chrome replaces the Git bars. */
       '.board-standalone-bar{min-height:38px}',
+      '.board-standalone-init{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;flex:none}',
       '.board-standalone-glyph{display:inline-flex;align-items:center;flex:none;color:var(--dsw-alias-label-secondary)}',
       '.board-standalone-title{font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap}',
       '.board-body-standalone{flex-direction:column}',
@@ -14630,6 +14751,8 @@ window.__ModuleLoader__.load({
       const [checkingOut, setCheckingOut] = useState('')
       const [error, setError] = useState('')
       const [tick, setTick] = useState(0)
+      const [repoTick, setRepoTick] = useState(0)
+      const [initBusy, setInitBusy] = useState(false)
       /* Uncommitted line churn (+n −m), fetched lazily: only when the change
          set or HEAD moves — never on the ambient 30s tick by itself (the
          root tag keeps a previous repository's numbers from leaking into
@@ -14801,7 +14924,7 @@ window.__ModuleLoader__.load({
           } catch (error) { void error; if (cancelled !== true && seeded === undefined) setRepoState({ repos: [], isRepo: false }) }
         })()
         return () => { cancelled = true }
-      }, [cwd, sessionId, enabled])
+      }, [cwd, sessionId, enabled, repoTick])
 
       /* Summary on a slow poll: branch, ahead/behind and the change counters.
          The panel keeps its own 12s poll for its bigger surface; 30s here is
@@ -14875,6 +14998,7 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const watcher = (sid, root, source) => {
           if (sid !== sessionId || source === 'composer') return
+          setRepoTick((value) => value + 1)
           setTick((value) => value + 1)
         }
         composerBranchWatchers.add(watcher)
@@ -14904,7 +15028,38 @@ window.__ModuleLoader__.load({
 
       if (enabled !== true) return null
       const data = repoState
-      if (data === null || (data.isRepo !== true && (data.repos === undefined || data.repos.length === 0))) return null
+      if (data === null) return null
+      if (data.isRepo !== true && (data.repos === undefined || data.repos.length === 0)) {
+        if (typeof cwd !== 'string' || cwd === '') return null
+        const onInitFromComposer = async () => {
+          if (initBusy === true) return
+          setInitBusy(true)
+          setError('')
+          try {
+            await request('repoInit', { cwd: cwd })
+            clearPaintRepos(cwd)
+            setRepoTick((value) => value + 1)
+            setTick((value) => value + 1)
+            notifyBranchSwitched(sessionId, cwd, 'composer')
+          } catch (caught) {
+            setError(caught instanceof Error ? caught.message : String(caught))
+          } finally {
+            setInitBusy(false)
+          }
+        }
+        return E('div', {
+          ref: attachRoot, className: 'board-cs-root board-cs-init', 'data-dsh-git-board-status': '',
+        },
+          E('button', {
+            type: 'button',
+            className: 'board-cs-init-btn',
+            title: t('repo.initHint'),
+            'data-action': 'composer-init-git',
+            disabled: initBusy === true,
+            onClick: () => { void onInitFromComposer() },
+          }, E(Icon, { name: 'repo', size: 12 }), E('span', null, initBusy === true ? t('repo.initBusy') : t('repo.init'))),
+          error === '' ? null : E('span', { className: 'board-cs-error', title: error }, error))
+      }
       const repoPaths = data.repos.map((repo) => repo.path)
       /* Keep the menu reachable for a single checkout: it holds the manual
          path entry that opens a repository outside the workspace scan. */

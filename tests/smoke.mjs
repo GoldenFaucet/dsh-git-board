@@ -839,7 +839,7 @@ test('host half keeps the destructive-confirm guards', () => {
 })
 
 test('host half exposes the method table the client calls', () => {
-  const methods = ['summary', 'changes', 'stats', 'branches', 'log', 'me', 'merge-point', 'commitDetail', 'diff', 'compare', 'repos', 'openRepo', 'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream', 'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull', 'push', 'stashList', 'stashPush', 'stashApply', 'stashDrop', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'gitLogs', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'rebaseAbort', 'stashClear', 'undoList', 'undoApply', 'version', 'diagnostics', 'conflictGet', 'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort', 'conflictResolveAi', 'rollbackStatus', 'rollbackToPoint', 'rollbackRestore', 'rollbackTurnFiles', 'rollbackTurnDiff', 'rollbackDelete', 'rollbackClear', 'rollbackRestoreFiles', 'rollbackConfigGet', 'rollbackConfigSet']
+  const methods = ['summary', 'changes', 'stats', 'branches', 'log', 'me', 'merge-point', 'commitDetail', 'diff', 'compare', 'repos', 'openRepo', 'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream', 'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull', 'push', 'stashList', 'stashPush', 'stashApply', 'stashDrop', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'repoInit', 'repoRemoveGit', 'gitLogs', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'rebaseAbort', 'stashClear', 'undoList', 'undoApply', 'version', 'diagnostics', 'conflictGet', 'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort', 'conflictResolveAi', 'rollbackStatus', 'rollbackToPoint', 'rollbackRestore', 'rollbackTurnFiles', 'rollbackTurnDiff', 'rollbackDelete', 'rollbackClear', 'rollbackRestoreFiles', 'rollbackConfigGet', 'rollbackConfigSet']
   for (const method of methods) {
     if (method === 'merge-point') { assert.match(host, /^  'merge-point': mergePoint,$/m, 'host method missing: merge-point'); continue }
     if (method === 'branch-upstream') { assert.match(host, /^  'branch-upstream': branchUpstream,$/m, 'host method missing: branch-upstream'); continue }
@@ -3479,4 +3479,15 @@ test('README keeps namespace upgrade notes in the install section and links GitH
     assert.match(installSection, /git clone https:\/\/github\.com\/GoldenFaucet\/dsh-git-board\.git/, name + ': install section provides git clone command')
     assert.doesNotMatch(installSection, /npm install dsh-git-board/, name + ': install section does not advertise unpublished npm install')
   }
+})
+
+test('non-Git workspace offers Git init button and AllRepos offers safe .git-only removal', () => {
+  assert.match(host, /'repoInit'/, 'repoInit is registered in WRITE_METHODS')
+  assert.match(host, /'repoRemoveGit'/, 'repoRemoveGit is registered in WRITE_METHODS')
+  assert.match(client, /'data-action': 'init-git-repo'/, 'standalone header exposes Create Git repository button')
+  assert.match(client, /'data-action': 'composer-init-git'/, 'composer status exposes Create Git repository button for non-Git workspaces')
+  assert.match(client, /'data-card-remove-git': repo\.path/, 'AllRepos cards expose Remove Git repository button')
+  assert.match(client, /dialog\.kind === 'removeGit'/, 'removing Git repository opens a confirmation dialog')
+  assert.match(client, /request\('repoRemoveGit', \{ cwd: cwd \|\| repo\.path, repoRoot: repo\.path, confirm: true \}\)/,
+    'removing Git repository sends confirm: true to repoRemoveGit')
 })

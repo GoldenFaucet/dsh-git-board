@@ -80,6 +80,7 @@ const WRITE_METHODS = new Set([
   'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort',
   'rollbackToPoint', 'rollbackRestore',
   'rollbackDelete', 'rollbackClear', 'rollbackRestoreFiles', 'rollbackConfigSet',
+  'repoInit', 'repoRemoveGit',
 ])
 
 function normalizeLockPath(value) {
