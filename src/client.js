@@ -11371,7 +11371,8 @@ window.__ModuleLoader__.load({
       const localizeHostError = (raw) => {
         if (typeof raw !== 'string' || raw === '' || t('title') !== 'Git 面板') return raw
         if (/contains invalid characters/i.test(raw)) return '名称包含无效字符（不能含空格或控制字符）'
-        if (/must not be empty|is required/i.test(raw)) return '输入内容不能为空'
+        if (/^(?:sessionId|cwd|checkpointId|path|paths)\s+is required\b/i.test(raw)) return '请求参数缺失（如刚更新插件，请重启 DSH 宿主）：' + raw
+        if (/must not be empty|^(?:message|name|branch|tag|remote|url|target|from|to|ref|upstream)\b.*\bis required\b/i.test(raw)) return '输入内容不能为空'
         if (/nothing to describe/i.test(raw)) return '没有可生成提交信息的改动，请先修改或暂存文件'
         if (/lock files or binary files/i.test(raw)) return '当前只有锁文件或二进制改动，无法生成提交信息'
         if (/already being written/i.test(raw)) return '正在生成提交信息，请稍候'
