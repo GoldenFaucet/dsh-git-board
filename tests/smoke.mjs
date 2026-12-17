@@ -1706,29 +1706,34 @@ test('a rail switch writes exactly its own field, and a refused write rolls back
   }
 })
 
-test('the settings card folds into collapsible sections, collapsed by default', () => {
-  // The card's controls group into three functional domains behind fold headers
-  // (action rail / placement / AI commit), all collapsed until clicked. The
-  // component is HAND-DRAWN on purpose: the official disclosure row is not
-  // reachable through this plugin's restricted require — dsh-gitbash-shell
-  // v0.38.0-0.38.3 watched it silently degrade to a flat title+stack pile on a
-  // real machine. The readonly/error notes stay OUTSIDE the folds: they are
-  // status, not settings, and a collapsed section must never hide them.
+test('the settings card renders five grouped cards with native switches and segmented controls, never folded', () => {
+  // DSH-native multi-section layout: five always-visible groups, each a title
+  // plus a rounded card. Switches are real role=switch buttons and choice rows
+  // render as a tablist SegmentedControl. Nothing folds, and the page never
+  // early-returns for a loading/unavailable host document.
   const card = client.slice(client.indexOf('function RailSettingsCard('), client.indexOf('function RailSettings('))
-  assert.match(card, /const \[folds, setFolds\] = useState\(\{\}\)/,
-    'the fold state is a hook, declared above every early return')
-  assert.match(card, /className: 'board-foldHead'/, 'each section header is a real button')
-  assert.match(card, /'aria-expanded': open \? 'true' : 'false'/, 'the header announces its state to assistive tech')
-  assert.match(card, /open \? E\('div', \{ className: 'board-stack' \}, body\) : null/,
-    'a collapsed section renders no body at all')
-  for (const key of ['settings.rail.title', 'settings.placement.title', 'settings.commit.title']) {
-    assert.match(card, new RegExp("fold\\('" + key.replace(/\./g, '\\.') + "'"),
-      'the ' + key + ' section header comes from the dictionary')
+  for (const key of ['settings.group.workspace', 'settings.group.display', 'settings.group.rail',
+    'settings.group.aiCommit', 'settings.group.checkpoints']) {
+    assert.match(card, new RegExp("'" + key.replace(/\./g, '\\.') + "'"),
+      'the ' + key + ' group title comes from the dictionary')
   }
+  assert.match(card, /className: 'board-settings-group'/, 'groups are sections of the settings page')
+  assert.match(card, /className: 'board-settings-group-title'/, 'each group has a 13px/500 title')
+  assert.match(card, /className: 'board-settings-card'/, 'each group body is a rounded card')
+  assert.match(card, /className: 'board-settings-rail-grid'/, 'the rail group uses an adaptive grid')
+  assert.match(card, /role: 'switch'/, 'switches are native role=switch buttons')
+  assert.match(card, /className: 'board-switch'/, 'switches use the shared native switch class')
+  assert.match(card, /role: 'tablist'/, 'choice rows render a SegmentedControl tablist')
+  assert.match(card, /role: 'tab', 'aria-selected'/, 'segmented items announce the selected tab')
+  assert.match(card, /'data-settings-status': status/, 'the root exposes the host-document status')
+  assert.match(card, /const hostReady = status === 'ready' && values !== null/, 'hostReady gates only the host-backed controls')
+  assert.match(card, /const hostDisabled = hostReady !== true \|\| writable !== true/, 'hostDisabled covers not-ready and read-only')
+  assert.match(card, /className: 'board-settings-banner'/, 'not-ready and read-only states show a banner at the top')
+  assert.doesNotMatch(card, /if \(status === 'loading'/, 'the whole settings page is never hidden while loading')
+  assert.doesNotMatch(card, /const \[folds, setFolds\]/, 'collapsible sections are gone')
+  assert.doesNotMatch(card, /board-foldHead/, 'no fold header renders inside the settings card')
   const titleOccurrences = client.split("'settings.rail.title'").length - 1
   assert.ok(titleOccurrences >= 3, 'settings.rail.title must ship in ZH + EN (saw ' + titleOccurrences + ')')
-  assert.doesNotMatch(card, /className: 'board-settings-sub'/,
-    'the flat section titles are gone, replaced by fold headers')
 })
 
 test('the ai commit message keeps the model honest and the input bounded', async () => {
@@ -1909,7 +1914,7 @@ test('the overwrite-draft confirmation carries both button labels in every dicti
   // DEF-1 (P2): the AI overwrite dialog shipped without okLabel/cancelLabel, so
   // both buttons rendered empty while the other seven dialogs had text.
   const start = client.indexOf('const aiConfirmDialog =')
-  const end = client.indexOf('const composer = props.compact')
+  const end = client.indexOf('const composer = E(')
   assert.ok(start > 0 && end > start, 'the confirm dialog must stay where the smoke test can see it')
   const dialog = client.slice(start, end)
   assert.match(dialog, /okLabel: t\('confirm\.ok'\)/, 'the confirm button needs a label')
@@ -2777,7 +2782,7 @@ test('panel model picker rides the official model directories (v0.21.0, issue #1
   // An older host (or a session with no binding) hides the picker instead of
   // throwing.
   assert.match(client, /function ModelRoutePicker\(/, 'the picker component exists')
-  assert.equal((client.match(/E\(ModelRoutePicker, \{ sessionId: props\.sessionId, t: t, ctx: props\.ctx \}\)/g) || []).length, 2, 'both composer variants mount the picker with the locale context')
+  assert.equal((client.match(/E\(ModelRoutePicker, \{ sessionId: props\.sessionId, t: t, ctx: props\.ctx \}\)/g) || []).length, 1, 'the single composer mounts the picker with the locale context')
   assert.match(client, /function modelBadgeTextOf\(ctx, badge\)/, 'listing badges resolve their active language')
   assert.ok(client.includes('t: t, ctx: props.ctx, summary: summary'), 'the panel passes the real context prop into the changes pane')
   assert.ok(!client.includes('t: t, ctx: ctx, summary: summary'), 'the panel never reads a bare ctx variable (crashes the whole view)')
@@ -3305,25 +3310,23 @@ test('virtual list constants and CSS row heights are locked together by border-b
   assert.doesNotMatch(commit, /height:26px/, 'the old 26px content-box mismatch is gone')
 })
 
-test('compact commit box guards IME and exposes amend / commit-and-push entry', () => {
-  const compactStart = client.indexOf('const composer = props.compact === true')
-  const compactEnd = client.indexOf(": E('div', { className: 'board-commit-box' },", compactStart)
-  assert.ok(compactStart >= 0 && compactEnd > compactStart, 'the compact composer branch must stay sliceable')
-  const compact = client.slice(compactStart, compactEnd)
-  assert.match(compact, /event\.isComposing === true/, 'IME composition Enter must not submit')
-  assert.match(compact, /event\.metaKey \|\| event\.ctrlKey/, 'compact submit uses Ctrl/Cmd + Enter like the wide box')
-  assert.doesNotMatch(compact, /if \(event\.key === 'Enter'\) \{/, 'plain Enter no longer submits the compact box')
-  assert.match(compact, /title: t\('changes\.commitPlaceholder'\)/, 'the shortcut is stated in the tooltip')
-  assert.match(compact, /commitLabel/, 'the commit button carries the pending count label')
-  assert.match(compact, /board-commit-more-toggle/, 'compact mode has an entry for the secondary commit actions')
-  assert.match(compact, /board-commit-compact-extra/, 'the entry expands amend and commit-and-push')
-  assert.match(compact, /t\('changes\.amend'\)/, 'amend is reachable from the compact entry')
-  assert.match(compact, /t\('changes\.commitAndPush'\)/, 'commit and push is reachable from the compact entry')
-  const wideStart = compactEnd
-  const wideEnd = client.indexOf('// Folding hides the FILE LIST only.', wideStart)
-  const wide = client.slice(wideStart, wideEnd)
-  assert.match(wide, /event\.isComposing === true/, 'wide commit box also ignores IME composition Enter')
-  assert.match(wide, /commitLabel/, 'wide commit button carries the pending count too')
+test('narrow and wide commit boxes share one composer with every action visible', () => {
+  const start = client.indexOf('const composer = E(')
+  const end = client.indexOf('// Folding hides the FILE LIST only.', start)
+  assert.ok(start >= 0 && end > start, 'the single composer must stay sliceable')
+  const composer = client.slice(start, end)
+  assert.match(composer, /className: 'board-commit-box'/, 'the narrow sidebar keeps the full commit box')
+  assert.match(composer, /event\.isComposing === true/, 'IME composition Enter must not submit')
+  assert.match(composer, /event\.metaKey \|\| event\.ctrlKey/, 'the composer submits on Ctrl/Cmd + Enter')
+  assert.match(composer, /commitLabel/, 'the commit button carries the pending count label')
+  for (const key of ['changes.amend', 'changes.stageAll', 'changes.commitAndPush']) {
+    assert.match(composer, new RegExp("t\\('" + key.replace('.', '\\.') + "'\\)"), key + ' stays visible in every width')
+  }
+  assert.doesNotMatch(composer, /compactMore|commit-more|board-commit-compact-extra/, 'no secondary action folds behind a toggle')
+  assert.match(cssRule('.board-root'), /min-width:0/, 'the panel follows its host without overflowing')
+  assert.match(cssRule('.board-commit-actions'), /flex-wrap:wrap/, 'narrow action rows wrap instead of clipping the rightmost button')
+  assert.match(client, /\.board-root-narrow \.board-commit-actions\{gap:5px\}/, 'narrow commit actions tighten spacing before wrapping')
+  assert.doesNotMatch(client, /board-commit-more-toggle|board-commit-compact-extra/, 'the folded compact composer is gone')
 })
 
 test('three-column threshold and flexible widths protect the commit graph', () => {

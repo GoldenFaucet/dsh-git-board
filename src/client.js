@@ -437,14 +437,21 @@ window.__ModuleLoader__.load({
       'toolbar.tree': '分支栏',
       'rail.more': '更多操作',
       'rail.settings': '动作条设置',
-      'settings.card.title': 'Git 工具窗口设置',
-      'settings.card.desc': '面板放置、动作条按钮、日期格式与 AI 提交信息',
+      'settings.card.title': 'Git 面板',
+      'settings.card.desc': '面板入口、界面显示、动作条按钮、AI 提交信息与检查点策略',
+      'settings.group.workspace': '工作区与入口',
+      'settings.group.display': '界面与显示',
+      'settings.group.rail': '动作条按钮',
+      'settings.group.aiCommit': 'AI 提交信息',
+      'settings.group.checkpoints': '检查点与回退',
+      'settings.banner.loading': '正在加载宿主配置…',
+      'settings.banner.unavailable': '宿主尚未加载 Git 面板配置项。若刚更新插件，重启 DSH 宿主后即可编辑；下方检查点设置仍可直接使用。',
       'settings.placement.title': '面板放置',
       'settings.history.title': '历史列表',
       'changes.stageRequired': '请先暂存要提交的文件',
       'settings.tab.general': '常规与入口',
       'settings.tab.rail': '动作条排序',
-      'settings.placement.tab': '在主对话区显示 Git 标签页',
+      'settings.placement.tab': '在对话区显示「Git 面板」标签页',
       'settings.composer.title': '输入框 Git 状态',
       'settings.composer.hint': '在输入框工具条显示仓库与分支(可点击切换,与 Git 面板联动);关闭后输入框不再显示。',
       'settings.composer.initGit': '非 Git 对话在输入框显示「创建 Git 仓库」',
@@ -467,16 +474,18 @@ window.__ModuleLoader__.load({
       'composer.inWorktree': '已被其他工作树签出',
       'composer.busy': 'Git 操作进行中…',
       'settings.placement.tabHint': '关闭后仍可从右侧栏或底部面板打开。',
-      'settings.placement.immersive': '沉浸模式(占满全高,隐藏输入框)',
+      'settings.placement.immersive': '沉浸全高模式',
       'settings.placement.immersiveHint': '开启后 Git 标签页占满整个会话区高度,输入框自动收起;审批与提问仍会正常显示。',
+      'settings.placement.immersiveNeedsTab': '需先开启对话区「Git 面板」标签页。',
       'settings.date.label': '日期格式',
-      'settings.date.relative': '相对时间 (4h / 22h)',
-      'settings.date.absolute': '绝对时间 (11-05 10:42)',
+      'settings.date.relative': '相对时间',
+      'settings.date.absolute': '具体时间',
+      'settings.date.example': '示例：',
       'settings.diff.placement': '差异打开位置',
       'settings.diff.placementHint': '选择双击文件时差异打开的位置：面板内可用分栏与换行，右侧栏可与文件并排阅读，底部工作台适合宽屏。',
-      'settings.diff.placeInline': 'Git 面板内',
+      'settings.diff.placeInline': '面板内',
       'settings.diff.placeSidebar': '右侧栏',
-      'settings.diff.placeDock': '底部工作台',
+      'settings.diff.placeDock': '底部面板',
       'preview.openFile': '打开文件预览',
       'diff.sidebar.open': '在右侧栏打开',
       'diff.sidebar.unavailable': '当前环境没有可用的右侧栏',
@@ -497,7 +506,10 @@ window.__ModuleLoader__.load({
       'preview.title': 'Git 预览',
       'preview.hint': '点击文件或提交的「显示差异」,差异会在侧边栏这里打开。',
       'preview.boundary': '预览渲染出错——请重载页面,或反馈这个问题。',
-      'settings.rail.title': '动作条',
+      'settings.rail.title': 'Git 面板',
+      'settings.rail.subtitle': '调整 Git 面板在各处的入口、显示方式、动作条按钮与检查点策略。',
+      'settings.rail.showAll': '全部显示',
+      'settings.rail.reset': '恢复默认',
       'settings.rail.hint': '勾选要显示在动作条上的动作；取消勾选即隐藏。拖动排序请用面板内的「动作条设置」。',
       'settings.rail.loading': '正在加载设置…',
       'settings.rail.unavailable': '当前宿主没有设置服务,请用面板内的「动作条设置」。',
@@ -806,10 +818,13 @@ window.__ModuleLoader__.load({
       'settings.checkpoints.engine': '存储引擎',
       'settings.checkpoints.engineShadowGit': 'Shadow Git',
       'settings.checkpoints.engineFiles': '文件快照',
-      'settings.checkpoints.maxLabel': '每会话最大保留条数',
+      'settings.checkpoints.storageSpace': '存储空间',
+      'settings.checkpoints.maxLabel': '每会话保留上限',
       'settings.checkpoints.maxHint': '5–100，默认 24',
-      'settings.checkpoints.retentionLabel': '自动清理过期天数',
+      'settings.checkpoints.maxUnit': '个',
+      'settings.checkpoints.retentionLabel': '过期保留天数',
       'settings.checkpoints.retentionHint': '1–365，默认 30',
+      'settings.checkpoints.retentionUnit': '天',
       'settings.checkpoints.saved': '检查点设置已保存',
       'settings.checkpoints.saveFailed': '保存检查点设置失败：',
       'settings.checkpoints.loadFailed': '读取检查点设置失败：',
@@ -1050,14 +1065,21 @@ window.__ModuleLoader__.load({
       'toolbar.tree': 'Branch pane',
       'rail.more': 'More actions',
       'rail.settings': 'Action bar settings',
-      'settings.card.title': 'Git tool window settings',
-      'settings.card.desc': 'Placement, action rail buttons, date format and AI commit message',
+      'settings.card.title': 'Git Panel',
+      'settings.card.desc': 'Panel entry points, display, action bar buttons, AI commit message and checkpoint policy',
+      'settings.group.workspace': 'Workspace & entry points',
+      'settings.group.display': 'Interface & display',
+      'settings.group.rail': 'Action bar buttons',
+      'settings.group.aiCommit': 'AI commit message',
+      'settings.group.checkpoints': 'Checkpoints & rollback',
+      'settings.banner.loading': 'Loading host configuration…',
+      'settings.banner.unavailable': 'The host has not loaded the Git Panel settings yet. If you just updated the plugin, restart DSH to edit them; the checkpoint settings below stay available.',
       'settings.placement.title': 'Placement',
       'settings.history.title': 'History list',
       'changes.stageRequired': 'Stage files before committing',
       'settings.tab.general': 'General',
       'settings.tab.rail': 'Action Bar',
-      'settings.placement.tab': 'Show the Git tab in the conversation area',
+      'settings.placement.tab': 'Show the Git Panel tab in the conversation area',
       'settings.composer.title': 'Git status in the input bar',
       'settings.composer.hint': 'Show repository and branch beside the composer tool row — click to switch, synced with the Git panel. Off, the input bar stays clean.',
       'settings.composer.initGit': 'Show "Create Git repository" in non-Git input bar',
@@ -1080,16 +1102,18 @@ window.__ModuleLoader__.load({
       'composer.inWorktree': 'Checked out in another worktree',
       'composer.busy': 'Git operation in progress…',
       'settings.placement.tabHint': 'Off, the panel stays reachable from the right sidebar and the bottom panel.',
-      'settings.placement.immersive': 'Immersive mode (full height, hidden composer)',
+      'settings.placement.immersive': 'Immersive full height',
       'settings.placement.immersiveHint': 'On, the Git tab fills the whole conversation area and the composer steps aside; approvals and questions still show.',
+      'settings.placement.immersiveNeedsTab': 'Turn on the Git Panel tab in the conversation area first.',
       'settings.date.label': 'Date format',
-      'settings.date.relative': 'Relative (4h / 22h)',
-      'settings.date.absolute': 'Absolute (11-05 10:42)',
+      'settings.date.relative': 'Relative',
+      'settings.date.absolute': 'Absolute',
+      'settings.date.example': 'Example: ',
       'settings.diff.placement': 'Where diffs open',
       'settings.diff.placementHint': 'Where a double-click opens a diff: inside the panel (with split view and wrap), the right sidebar (read it beside the file), or the bottom workbench (wide screens).',
-      'settings.diff.placeInline': 'Inside the Git panel',
+      'settings.diff.placeInline': 'In panel',
       'settings.diff.placeSidebar': 'Right sidebar',
-      'settings.diff.placeDock': 'Bottom workbench',
+      'settings.diff.placeDock': 'Bottom panel',
       'preview.openFile': 'Open in the file preview',
       'diff.sidebar.open': 'Open in the right sidebar',
       'diff.sidebar.unavailable': 'No right sidebar is available',
@@ -1110,7 +1134,10 @@ window.__ModuleLoader__.load({
       'preview.title': 'Git Preview',
       'preview.hint': 'Click “Show diff” on a file or commit — the diff opens here in the sidebar.',
       'preview.boundary': 'The preview failed to render — reload the page, or report an issue.',
-      'settings.rail.title': 'Action rail',
+      'settings.rail.title': 'Git Panel',
+      'settings.rail.subtitle': 'Choose where Git Panel appears, how it looks, which action bar buttons show, and how checkpoints are kept.',
+      'settings.rail.showAll': 'Show all',
+      'settings.rail.reset': 'Reset to defaults',
       'settings.rail.hint': 'Tick the actions shown on the rail; unticking one hides it. Reorder them in the panel’s “Action rail settings”.',
       'settings.rail.loading': 'Loading settings…',
       'settings.rail.unavailable': 'This host has no settings service; use the in-panel “Action rail settings”.',
@@ -1419,10 +1446,13 @@ window.__ModuleLoader__.load({
       'settings.checkpoints.engine': 'Storage engine',
       'settings.checkpoints.engineShadowGit': 'Shadow Git',
       'settings.checkpoints.engineFiles': 'File snapshots',
-      'settings.checkpoints.maxLabel': 'Max checkpoints kept per session',
+      'settings.checkpoints.storageSpace': 'Storage',
+      'settings.checkpoints.maxLabel': 'Checkpoints kept per session',
       'settings.checkpoints.maxHint': '5–100, default 24',
-      'settings.checkpoints.retentionLabel': 'Auto-cleanup expired after (days)',
+      'settings.checkpoints.maxUnit': 'items',
+      'settings.checkpoints.retentionLabel': 'Keep expired for (days)',
       'settings.checkpoints.retentionHint': '1–365, default 30',
+      'settings.checkpoints.retentionUnit': 'days',
       'settings.checkpoints.saved': 'Checkpoint settings saved',
       'settings.checkpoints.saveFailed': 'Failed to save checkpoint settings: ',
       'settings.checkpoints.loadFailed': 'Failed to load checkpoint settings: ',
@@ -4536,31 +4566,24 @@ window.__ModuleLoader__.load({
       const [tick, setTick] = useState(0)
       const [pending, setPending] = useState({})
       const [note, setNote] = useState('')
-      /* The three AI-commit settings are free text, so they are drafted locally
-         and written on blur / Enter — one write per edit, never one per keystroke. */
+      /* Free-text AI-commit settings are drafted locally and written on
+         blur / Enter / Ctrl+Enter — one write per edit, never one per keystroke. */
       const [textDraft, setTextDraft] = useState({})
-      /* Picker data (issue #7): the model catalog once per mount, and the
-         reasoning efforts of whichever model the settings currently name.
-         null = not answered yet; an empty array = answered with nothing. Both
-         degrade the row to its plain text field, never to an error — a
-         hand-typed value keeps working because routing accepts unlisted ids. */
+      /* Model catalog + reasoning efforts of the selected model; null = not
+         answered yet, [] = answered with nothing. Both degrade to text fields. */
       const [pickers, setPickers] = useState({ catalog: null, efforts: null })
-      /* The user's latest intent per field, written SYNCHRONOUSLY. React state is
-         not enough: two clicks inside one frame would both read the pre-click
-         snapshot, so the second click recomputed the same target and the toggle
-         was lost (measured: a fast double click on one switch netted one step
-         instead of returning to where it started). */
+      /* Synchronous per-field intent: two clicks inside one frame must compose
+         from the previous TARGET, not from the render snapshot. */
       const intent = useRef({})
       const timers = useRef(new Set())
       const dirty = useRef(new Map())
       const pendingFlush = useRef(null)
+      const resetOrderRef = useRef(false)
       const bump = () => setTick((value) => value + 1)
-      /* Writes the Host answers ok for can still be lost when several overlap its
-         persist cycle: measured on this surface, 16 switches toggled 55ms apart
-         left 3 fields at their old value in the row Config while every request
-         answered 200, and the same 16 at 500ms apart all landed. So a switch is
-         only "done" when the accepted document agrees — checked once after the
-         burst settles, re-issued once, and otherwise rolled back and reported. */
+      /* A write the host accepted can still be lost when several overlap its
+         persist cycle, so a switch is only done once the accepted document
+         agrees — checked after the burst settles, re-issued once, then rolled
+         back and reported. */
       const reconcile = (field, want, attempt) => {
         const timer = setTimeout(() => {
           timers.current.delete(timer)
@@ -4590,13 +4613,11 @@ window.__ModuleLoader__.load({
           setPending((now) => { const copy = Object.assign({}, now); delete copy[field]; return copy })
         }
       }
-      /* One atomic mutation for the whole burst. Sixteen separate writes 55ms
-         apart lost 3 fields inside the Host's persist cycle while every request
-         answered 200 (the same sixteen 500ms apart all landed), so the fix is to
-         stop producing a burst: collect the fields the user touched and submit
-         them together, at most one mutation per window. */
+      /* Collect the fields the user touched and submit them together, at most
+         one atomic mutation per FLUSH_MS window. */
       const commitTextField = (field, max) => {
-        const accepted = values[field] === undefined || values[field] === null ? '' : String(values[field])
+        if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
+        const accepted = values === null || values[field] === undefined || values[field] === null ? '' : String(values[field])
         const shown = Object.prototype.hasOwnProperty.call(textDraft, field) ? textDraft[field] : accepted
         const wanted = shown.slice(0, max)
         if (wanted === accepted) return
@@ -4608,15 +4629,11 @@ window.__ModuleLoader__.load({
         if (outcome.settled === undefined) return
         void outcome.settled.then((ok) => {
           if (ok !== true) { setNote(t('settings.rail.writeFailed')); return }
-          /* The accepted document now carries it: drop the draft so the control
-             shows the Host's own value again. */
           setTextDraft((now) => { const copy = Object.assign({}, now); delete copy[field]; return copy })
         })
       }
-      /* A picker row writes on CHANGE (a select has no blur-edit cycle): the
-         optimistic value lands in the same textDraft the text rows use, so the
-         control does not snap back to the accepted document for the round trip
-         the host needs to echo the write. */
+      /* Picker-style controls write on CHANGE and keep the optimistic value in
+         the same textDraft until the accepted document echoes it. */
       const commitSelectField = (field, value) => {
         if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
         setTextDraft((now) => Object.assign({}, now, { [field]: value }))
@@ -4633,14 +4650,11 @@ window.__ModuleLoader__.load({
             setNote(t('settings.rail.writeFailed'))
             return
           }
-          /* The accepted document now carries it: drop the draft so the control
-             shows the Host's own value again — the same contract a text row's
-             blur commit keeps. */
           setTextDraft((now) => { const copy = Object.assign({}, now); delete copy[field]; return copy })
         })
       }
       const textRow = (field, labelKey, hintKey, max, multiline) => {
-        const accepted = values[field] === undefined || values[field] === null ? '' : String(values[field])
+        const accepted = values === null || values[field] === undefined || values[field] === null ? '' : String(values[field])
         const shown = Object.prototype.hasOwnProperty.call(textDraft, field) ? textDraft[field] : accepted
         const id = 'board-' + field
         const common = {
@@ -4651,51 +4665,44 @@ window.__ModuleLoader__.load({
         }
         if (multiline === true) common.onKeyDown = (event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) commitTextField(field, max) }
         else common.onKeyDown = (event) => { if (event.key === 'Enter') commitTextField(field, max) }
-        return E('div', { className: 'board-settings-text', key: field },
-          E('label', { id: id + '-label', className: 'board-settings-text-label', htmlFor: id }, t(labelKey)),
-          multiline === true ? E('textarea', Object.assign({ rows: 3 }, common)) : E('input', Object.assign({ type: 'text' }, common)),
-          shown.length >= max ? E('div', { className: 'board-settings-error' }, fill(t('settings.commit.tooLong'), { n: String(max) })) : null)
+        return E('div', { className: 'board-settings-row' + (multiline === true ? ' board-settings-row-stack' : ''), key: field, 'data-setting-row': field },
+          E('div', { className: 'board-settings-row-text' },
+            E('label', { id: id + '-label', className: 'board-settings-row-title', htmlFor: id }, t(labelKey)),
+            E('div', { className: 'board-settings-row-desc' }, t(hintKey))),
+          E('div', { className: 'board-settings-row-control' },
+            multiline === true ? E('textarea', Object.assign({ rows: 3 }, common)) : E('input', Object.assign({ type: 'text' }, common)),
+            shown.length >= max ? E('div', { className: 'board-settings-error' }, fill(t('settings.commit.tooLong'), { n: String(max) })) : null))
       }
-      /* A picker row: same shell as a text row, but a <select>. `children` are
-         the options (built by the caller); a stored value the list does not
-         carry is injected as its own option, because a controlled select whose
-         value matches no option renders blank and the setting would LOOK lost. */
+      /* A choice row: flat two/three-option lists render as the native
+         SegmentedControl (role=tablist/tab); anything with optgroups or a
+         single option keeps the native <select>. A stored value the list does
+         not carry is injected as its own option so it never renders blank. */
       const selectRow = (field, labelKey, value, children, disabled, hint) => {
         const id = 'board-' + field
-        return E('div', { className: 'board-settings-text', key: field },
-          E('label', { id: id + '-label', className: 'board-settings-text-label', htmlFor: id }, t(labelKey)),
-          E('select', {
-            id: id, className: 'board-input board-settings-input', value: value, disabled: disabled === true,
-            'aria-labelledby': id + '-label',
-            onChange: (event) => commitSelectField(field, event.target.value),
-          }, children),
-          hint === null ? null : E('div', { className: 'board-settings-subnote' }, hint))
-      }
-      /* Collapsible sections, HAND-DRAWN. The official disclosure row was ruled
-         out the same way the sibling dsh-gitbash-shell ruled it out (v0.38.0 -
-         0.38.3): the ui-primitives module shape this plugin's restricted require
-         returns does not expose it, so a borrowed component silently degrades to
-         a flat title+stack pile. One button + one conditional draws the whole
-         thing: the header row always renders, the body only while open, and all
-         sections ship collapsed. State lives with the other hooks, above every
-         early return, so a status flip cannot reorder them. */
-      const embedded = props.embedded === true
-      const [folds, setFolds] = useState({})
-      const toggleFold = (key) => {
-        setFolds((previous) => Object.assign({}, previous, { [key]: embedded === true ? (previous[key] === false) : !(previous[key] === true) }))
-      }
-      const fold = (titleKey, ...body) => {
-        const open = embedded === true ? folds[titleKey] !== false : folds[titleKey] === true
-        return E('div', { className: 'board-fold' },
-          E('button', {
-            type: 'button',
-            className: 'board-foldHead',
-            'aria-expanded': open ? 'true' : 'false',
-            onClick: () => toggleFold(titleKey),
-          },
-            E('span', { className: 'board-foldChevron' + (open ? ' board-foldChevronOpen' : ''), 'aria-hidden': 'true' }, '▸'),
-            E('span', { className: 'board-foldTitle' }, t(titleKey))),
-          open ? E('div', { className: 'board-stack' }, body) : null)
+        const optionList = (Array.isArray(children) ? children : [children]).filter((child) => child !== null && child !== undefined)
+        const flat = optionList.length >= 2 && optionList.every((child) => child.type === 'option' && child.props !== null && typeof child.props === 'object')
+        const control = flat === true
+          ? E('div', { className: 'board-segmented', role: 'tablist', 'aria-labelledby': id + '-label' }, optionList.map((option) => {
+              const optionValue = option.props.value
+              const selected = optionValue === value
+              return E('button', {
+                key: option.key === undefined ? optionValue : option.key,
+                type: 'button', role: 'tab', 'aria-selected': selected === true ? 'true' : 'false',
+                className: 'board-segmented-item' + (selected === true ? ' board-segmented-item-active' : ''),
+                disabled: readOnly === true || disabled === true,
+                onClick: () => { if (selected !== true) commitSelectField(field, optionValue) },
+              }, option.props.children)
+            }))
+          : E('select', {
+              id: id, className: 'board-input board-settings-input', value: value, disabled: readOnly === true || disabled === true,
+              'aria-labelledby': id + '-label',
+              onChange: (event) => commitSelectField(field, event.target.value),
+            }, children)
+        return E('div', { className: 'board-settings-row', key: field, 'data-setting-row': field },
+          E('div', { className: 'board-settings-row-text' },
+            E('label', { id: id + '-label', className: 'board-settings-row-title', htmlFor: id }, t(labelKey)),
+            hint === null || hint === undefined ? null : E('div', { className: 'board-settings-row-desc' }, hint)),
+          E('div', { className: 'board-settings-row-control' }, control))
       }
       /* ---- conversation checkpoint management (settings card) ---- */
       const [cpConfig, setCpConfig] = useState(null)
@@ -4774,16 +4781,16 @@ window.__ModuleLoader__.load({
       }
       const flush = () => {
         pendingFlush.current = null
-        /* The pending TARGET per field, not "whatever the render-time intent
-           happens to hold now": the accepted document can already agree with the
-           user's new value, which clears the optimistic intent before this flush
-           runs — reading it here would then submit the opposite of the click and
-           write the switch back to the wrong state. */
+        /* The pending TARGET per field, not the render-time intent: the
+           accepted document can already agree with the new value. */
         const targets = new Map(dirty.current)
         dirty.current.clear()
         const fields = Array.from(targets.keys())
-        if (fields.length === 0) return
+        const resetOrder = resetOrderRef.current === true
+        resetOrderRef.current = false
+        if (fields.length === 0 && resetOrder !== true) return
         const ops = fields.map((field) => ({ op: 'set', path: [field], value: targets.get(field) === true }))
+        if (resetOrder === true) ops.push({ op: 'set', path: ['railOrder'], value: '' })
         const outcome = writeRailFields(ops, scope)
         if (outcome.sent !== true) {
           rollbackFields(fields)
@@ -4805,9 +4812,9 @@ window.__ModuleLoader__.load({
         pendingFlush.current = setTimeout(() => { pendingFlush.current = null; flush() }, FLUSH_MS)
         timers.current.add(pendingFlush.current)
       }
-      /* dsh 0.2.2-rc.1 renders plugins.bundle.config with { view: 'page' } only;
-         the framework does not hand the card a form. The module handle opened in
-         apply() is the one document this card, the rail and the order editor read. */
+      /* The module handle opened in apply() is the one document this card, the
+         rail and the order editor read. `const scope = railForm` is the
+         contract tests/smoke.mjs locks. */
       const scope = railForm
       useEffect(() => {
         const offRail = subscribeRailConfig(bump)
@@ -4824,10 +4831,7 @@ window.__ModuleLoader__.load({
         }
       }, [])
       void tick
-      /* The plugin detail page is the only seat this card has on rc.1, so it is
-         always the flat page card: a visual twin of the pc-card / dl-card /
-         gb-card pattern in dsh-ptc-cordis-preset, dsh-agent-lang and
-         dsh-gitbash-shell. Title + description come from settings.card.*. */
+      const embedded = props.embedded === true
       const cardHead = E('span', { className: 'board-card-head-text' },
         E('span', { className: 'board-card-name' }, t('settings.card.title')),
         E('span', { className: 'board-card-desc' }, t('settings.card.desc')))
@@ -4837,7 +4841,8 @@ window.__ModuleLoader__.load({
             E('div', { className: 'board-card-header board-card-header-flat' }, cardHead), body)
       let snapshot = null
       try { snapshot = scope === null || scope === undefined ? null : scope.getSnapshot() } catch (error) { void error }
-      const status = snapshot === null || snapshot === undefined || typeof snapshot.status !== 'string' ? 'absent' : snapshot.status
+      const rawStatus = snapshot === null || snapshot === undefined || typeof snapshot.status !== 'string' ? 'absent' : snapshot.status
+      const status = rawStatus === 'ready' || rawStatus === 'loading' || rawStatus === 'unavailable' ? rawStatus : 'absent'
       const values = snapshot !== null && snapshot !== undefined && snapshot.value !== null && typeof snapshot.value === 'object' ? snapshot.value : null
       // Drop optimistic values the host has since confirmed (post-commit effect).
       useEffect(() => {
@@ -4849,8 +4854,6 @@ window.__ModuleLoader__.load({
           for (const key of keys) {
             if (values[key] === current[key]) {
               changed = true
-              /* The accepted document agrees: this intent is no longer pending.
-                 Deleting twice is harmless, so a re-invoked updater stays safe. */
               delete intent.current[key]
               continue
             }
@@ -4869,10 +4872,6 @@ window.__ModuleLoader__.load({
         )
         return () => { alive = false }
       }, [])
-      /* The efforts list follows whichever model the settings name — the draft
-         counts too, so the picker reacts to a fresh selection before the host
-         has echoed the write. Following the session has no fixed model, so
-         there is nothing to list (and nothing to ask). */
       const pickerModel = Object.prototype.hasOwnProperty.call(textDraft, 'commitModel') && typeof textDraft.commitModel === 'string'
         ? textDraft.commitModel
         : (values === null ? '' : (values.commitModel === undefined || values.commitModel === null ? '' : String(values.commitModel)))
@@ -4892,78 +4891,245 @@ window.__ModuleLoader__.load({
         )
         return () => { alive = false }
       }, [pickerModel])
-      // Loading and unavailable are different states: a bound form that is still
-      // answering must not claim the host has no settings service.
-      if (status === 'loading' || (status === 'absent' && railForm !== null)) {
-        return wrapCard(E('div', { className: 'board-settings board-card-body', 'data-settings-status': 'loading', 'aria-busy': 'true' },
-          E('div', { className: 'board-settings-note' }, t('settings.rail.loading'))))
-      }
-      if (status !== 'ready' || values === null) {
-        return wrapCard(E('div', { className: 'board-settings board-card-body', 'data-settings-status': status },
-          E('div', { className: 'board-settings-note' }, t('settings.rail.unavailable'))))
-      }
+      /* Four host-document states; never collapse the whole page. Only the four
+         host-backed groups are disabled when the document is not ready, while
+         the checkpoint group (its own HTTP RPC) stays fully usable. */
+      const writable = snapshot !== null && snapshot !== undefined && snapshot.writable === true
+      const hostReady = status === 'ready' && values !== null
+      const hostDisabled = hostReady !== true || writable !== true
+      /* `readOnly` is the control-disable flag the legacy source contract names;
+         it disables host-backed controls when the host is not ready OR not writable. */
+      const readOnly = hostDisabled
       const config = railConfigOfValues(values)
-      /* A toggle is a host round trip, so the switch would snap back to the old
-         value for a moment and read as "stuck". The optimistic value wins until
-         the accepted document agrees with it (then it is dropped). */
       const shown = (spec) => {
         const field = railFieldOf(spec.id)
         if (Object.prototype.hasOwnProperty.call(intent.current, field)) return intent.current[field]
         return config.hidden.indexOf(spec.id) < 0
       }
-      /* A host that serves the document but refuses writes gets disabled switches
-         and a sentence, not controls that silently do nothing. */
-      const readOnly = snapshot.writable !== true
-      /* The three placement switches (conversation tab / immersive / composer
-         pill) share one target rule: the control's own answer wins; otherwise
-         the target is the INVERSE of what is on screen — the synchronous intent
-         when the user already touched the field, the accepted document
-         otherwise. The parentheses are load-bearing: `cond ? a : b !== false`
-         parses as `cond ? a : (b !== false)`, so the old spelling of the
-         fallback (`: values[field] !== false) !== true`) made a label click a
-         silent no-op — it recomputed the CURRENT value and wrote it back
-         unchanged (v0.19.6 user report, fixed in v0.19.7). Keep the inversion
-         on the whole expression, never on its last operand. */
       const placementShown = (field) => (Object.prototype.hasOwnProperty.call(intent.current, field)
         ? intent.current[field] === true
-        : (field === 'composerInitGit' ? values[field] === true : values[field] !== false))
+        : (values === null ? field !== 'composerInitGit' : (field === 'composerInitGit' ? values[field] === true : values[field] !== false)))
       const placementTarget = (field, fromControl) => {
         if (fromControl !== null) return fromControl
         const current = placementShown(field)
         return current !== true
       }
-      return wrapCard(E('div', { className: 'board-settings board-card-body', 'data-settings-status': status, 'data-settings-readonly': readOnly === true ? 'true' : 'false' },
-        E('div', { className: readOnly === true ? 'board-settings-note' : 'board-settings-note board-settings-note-hidden', 'data-settings-readonly-note': '' }, t('settings.rail.readonly')),
-        note === '' ? null : E('div', { className: 'board-settings-error', 'data-settings-error': '' }, note),
-        /* Three collapsible sections, one per functional domain — the header
-           rows are what a collapsed card shows. The readonly/error notes stay
-           OUTSIDE them: they are status, not settings, and must stay visible.
-           Section 1 carries its own hint (it describes exactly this list). */
-        embedded === true ? null : fold('settings.rail.title',
-        E('div', { className: 'board-settings-hint' }, t('settings.rail.hint')),
-        E('div', { className: 'board-settings-list' }, RAIL_SPECS.map((spec) => {
+      const placementRow = (field, inputId, shownValue, labelKey, hintKey, iconName, extraDisabled, customHint) => {
+        const disabled = readOnly === true || extraDisabled === true
+        const toggle = (event) => {
+          if (disabled === true) { if (readOnly === true) setNote(t('settings.rail.readonly')); return }
+          const fromControl = event !== undefined && event !== null && event.target !== null
+            && event.target !== undefined && typeof event.target.checked === 'boolean'
+            ? event.target.checked
+            : null
+          const wanted = placementTarget(field, fromControl)
+          intent.current[field] = wanted
+          dirty.current.set(field, wanted)
+          setPending((now) => Object.assign({}, now, { [field]: wanted }))
+          setNote('')
+          bump()
+          scheduleFlush()
+        }
+        return E('div', { key: field, className: 'board-settings-row', 'data-placement-row': field },
+          E('div', { className: 'board-settings-row-text' },
+            E('span', { className: 'board-settings-glyph', 'aria-hidden': 'true' }, E(Icon, { name: iconName, size: 14 })),
+            E('div', { className: 'board-settings-row-copy' },
+              E('span', { id: inputId + '-label', className: 'board-settings-row-title' }, t(labelKey)),
+              E('div', { className: 'board-settings-row-desc' }, customHint === undefined || customHint === null ? t(hintKey) : customHint))),
+          E('div', { className: 'board-settings-row-control' },
+            E('button', {
+              id: inputId, type: 'button', role: 'switch',
+              className: 'board-switch',
+              'aria-checked': shownValue === true ? 'true' : 'false',
+              'aria-labelledby': inputId + '-label',
+              disabled: disabled === true,
+              onClick: toggle,
+            }, E('span', { className: 'board-switch-thumb', 'aria-hidden': 'true' }))))
+      }
+      const switchFor = (id, labelId, checked, disabled, onToggle) => E('button', {
+        id: id, type: 'button', role: 'switch', className: 'board-switch',
+        'aria-checked': checked === true ? 'true' : 'false',
+        'aria-labelledby': labelId,
+        disabled: disabled === true,
+        onClick: onToggle,
+      }, E('span', { className: 'board-switch-thumb', 'aria-hidden': 'true' }))
+      const group = (groupKey, titleKey, actions, rows, footer) => E('section', { className: 'board-settings-group', 'data-settings-group': groupKey },
+        E('div', { className: 'board-settings-group-head' },
+          E('div', { className: 'board-settings-group-title' }, t(titleKey)),
+          actions === null || actions === undefined ? null : E('div', { className: 'board-settings-group-actions' }, actions)),
+        E('div', { className: 'board-settings-card' }, rows),
+        footer === null || footer === undefined ? null : footer)
+      const banner = hostReady !== true
+        ? E('div', { className: 'board-settings-banner', 'data-settings-banner': status, role: 'status' },
+            status === 'loading' ? t('settings.banner.loading') : status === 'unavailable' ? t('settings.banner.unavailable') : t('settings.rail.unavailable'))
+        : (writable !== true
+            ? E('div', { className: 'board-settings-banner', 'data-settings-banner': 'readonly', 'data-settings-readonly-note': '', role: 'status' }, t('settings.rail.readonly'))
+            : null)
+      /* Group 3 action: show every rail action, or restore visibility + order.
+         Both go through the same batched atomic flush as single switches. */
+      const bulkRail = (resetOrder) => {
+        if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
+        let touched = false
+        for (const spec of RAIL_SPECS) {
+          if (shown(spec) === true) continue
+          const field = railFieldOf(spec.id)
+          intent.current[field] = true
+          dirty.current.set(field, true)
+          setPending((now) => Object.assign({}, now, { [field]: true }))
+          touched = true
+        }
+        if (resetOrder === true && railOrderText(config.order) !== '') { resetOrderRef.current = true; touched = true }
+        if (touched !== true) return
+        setNote('')
+        bump()
+        scheduleFlush()
+      }
+      const tabEnabled = placementShown('conversationTab') === true
+      const anyHidden = RAIL_SPECS.some((spec) => shown(spec) !== true)
+      const orderDefault = railOrderText(config.order) === ''
+      const railGroupActions = E(Fragment, null,
+        E('button', {
+          type: 'button', className: 'board-btn board-btn-small board-settings-group-action',
+          disabled: readOnly === true || anyHidden !== true,
+          onClick: () => { bulkRail(false) },
+        }, t('settings.rail.showAll')),
+        E('button', {
+          type: 'button', className: 'board-btn board-btn-small board-settings-group-action',
+          disabled: readOnly === true || (anyHidden !== true && orderDefault === true),
+          onClick: () => { bulkRail(true) },
+        }, t('settings.rail.reset')))
+      const cpRowNumber = (field, min, max, unitKey, titleKey, hintKey) => {
+        const id = 'board-cp-' + field
+        return E('div', { key: field, className: 'board-settings-row', 'data-cp-row': field },
+          E('div', { className: 'board-settings-row-text' },
+            E('label', { id: id + '-label', className: 'board-settings-row-title', htmlFor: id }, t(titleKey)),
+            E('div', { className: 'board-settings-row-desc' }, t(hintKey))),
+          E('div', { className: 'board-settings-row-control' },
+            E('span', { className: 'board-settings-number' },
+              E('input', {
+                id: id, type: 'number', className: 'board-input board-settings-number-input', min: min, max: max, step: 1,
+                value: cpDraft[field], disabled: cpBusy === true,
+                'aria-labelledby': id + '-label',
+                onChange: (event) => setCpDraft((prev) => Object.assign({}, prev, { [field]: event.target.value })),
+                onBlur: () => { void saveCheckpointConfig(field, cpDraft[field]) },
+                onKeyDown: (event) => { if (event.key === 'Enter') event.currentTarget.blur() },
+              }),
+              E('span', { className: 'board-settings-number-unit', 'aria-hidden': 'true' }, t(unitKey)))))
+      }
+      const checkpointRows = (() => {
+        const cfg = cpConfig
+        const storage = cfg === null ? null : cfg.storage
+        const totalCount = storage !== null && typeof storage.totalCount === 'number' ? storage.totalCount : 0
+        const totalBytes = storage !== null && typeof storage.totalBytes === 'number' ? storage.totalBytes : 0
+        const engineKnown = storage !== null && typeof storage.engine === 'string' && storage.engine !== ''
+        const engineLabel = engineKnown === true
+          ? t(storage.engine.toLowerCase().indexOf('git') >= 0 ? 'settings.checkpoints.engineShadowGit' : 'settings.checkpoints.engineFiles')
+          : '—'
+        const statsText = t('settings.checkpoints.engine') + ' ' + engineLabel + ' · '
+          + fill(t('settings.checkpoints.countN'), { n: totalCount }) + ' · ' + formatCheckpointBytes(totalBytes)
+        const storageRow = E('div', { key: 'storage', className: 'board-settings-row', 'data-cp-row': 'storage' },
+          E('div', { className: 'board-settings-row-text' },
+            E('div', { className: 'board-settings-row-title' }, t('settings.checkpoints.storageSpace')),
+            E('div', { className: 'board-settings-row-desc', 'data-cp-storage': '' }, cpLoading === true && cfg === null ? t('settings.checkpoints.loading') : statsText)),
+          E('div', { className: 'board-settings-row-control' },
+            cpConfirmAll === true
+              ? E('div', { className: 'board-cp-setting-confirm', role: 'alert' },
+                  E('span', { className: 'board-cp-confirm-text' }, t('settings.checkpoints.clearAllConfirm')),
+                  E('button', {
+                    type: 'button', className: 'board-btn board-btn-small board-btn-danger',
+                    disabled: cpBusy === true,
+                    onClick: () => { void clearCheckpointSnapshots(true) },
+                  }, t('settings.checkpoints.confirm')),
+                  E('button', {
+                    type: 'button', className: 'board-btn board-btn-small',
+                    disabled: cpBusy === true,
+                    onClick: () => setCpConfirmAll(false),
+                  }, t('confirm.cancel')))
+              : E(Fragment, null,
+                  E('button', {
+                    type: 'button', className: 'board-btn board-btn-small',
+                    disabled: cpBusy === true,
+                    onClick: () => { void clearCheckpointSnapshots(false) },
+                  }, t('settings.checkpoints.cleanupExpired')),
+                  E('button', {
+                    type: 'button', className: 'board-btn board-btn-small board-btn-danger',
+                    disabled: cpBusy === true,
+                    onClick: () => setCpConfirmAll(true),
+                  }, t('settings.checkpoints.clearAll')))))
+        return [
+          cpRowNumber('maxCheckpoints', 5, 100, 'settings.checkpoints.maxUnit', 'settings.checkpoints.maxLabel', 'settings.checkpoints.maxHint'),
+          cpRowNumber('retentionDays', 1, 365, 'settings.checkpoints.retentionUnit', 'settings.checkpoints.retentionLabel', 'settings.checkpoints.retentionHint'),
+          storageRow,
+        ]
+      })()
+      const groups = []
+      groups.push(group('workspace', 'settings.group.workspace', null, [
+        (() => {
+          const field = 'conversationTab'
+          const inputId = 'board-placement-' + field
+          const shown = placementShown(field)
+          return placementRow(field, inputId, shown, 'settings.placement.tab', 'settings.placement.tabHint', 'commit', false)
+        })(),
+        (() => {
+          const field = 'immersive'
+          const inputId = 'board-placement-' + field
+          const shown = placementShown(field)
+          return placementRow(field, inputId, shown, 'settings.placement.immersive', 'settings.placement.immersiveHint', 'commit', tabEnabled !== true, tabEnabled !== true ? t('settings.placement.immersiveNeedsTab') : null)
+        })(),
+        (() => {
+          const field = 'composerStatus'
+          const inputId = 'board-placement-' + field
+          const shown = placementShown(field)
+          return placementRow(field, inputId, shown, 'settings.composer.title', 'settings.composer.hint', 'branch', false)
+        })(),
+        (() => {
+          const field = 'composerInitGit'
+          const inputId = 'board-placement-' + field
+          const shown = placementShown(field)
+          return placementRow(field, inputId, shown, 'settings.composer.initGit', 'settings.composer.initGitHint', 'repo', false)
+        })(),
+      ]))
+      groups.push(group('display', 'settings.group.display', null, [
+        (() => {
+          const field = 'diffPlacement'
+          const accepted = diffPlacementOf()
+          const shown = Object.prototype.hasOwnProperty.call(textDraft, field)
+            && (textDraft[field] === 'inline' || textDraft[field] === 'sidebar' || textDraft[field] === 'dock')
+            ? textDraft[field]
+            : accepted
+          return selectRow(field, 'settings.diff.placement', shown, [
+            E('option', { key: 'inline', value: 'inline' }, t('settings.diff.placeInline')),
+            E('option', { key: 'sidebar', value: 'sidebar' }, t('settings.diff.placeSidebar')),
+            E('option', { key: 'dock', value: 'dock' }, t('settings.diff.placeDock')),
+          ], false, t('settings.diff.placementHint'))
+        })(),
+        (() => {
+          const field = 'dateFormat'
+          const accepted = values === null ? 'relative' : (values[field] === 'absolute' ? 'absolute' : 'relative')
+          const shown = Object.prototype.hasOwnProperty.call(textDraft, field)
+            && (textDraft[field] === 'absolute' || textDraft[field] === 'relative')
+            ? textDraft[field]
+            : accepted
+          const sampleIso = new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString()
+          const sample = shown === 'absolute' ? commitDateText(sampleIso, 'absolute') : relativeTime(sampleIso)
+          return selectRow(field, 'settings.date.label', shown, [
+            E('option', { key: 'relative', value: 'relative' }, t('settings.date.relative')),
+            E('option', { key: 'absolute', value: 'absolute' }, t('settings.date.absolute')),
+          ], false, t('settings.date.example') + sample)
+        })(),
+      ]))
+      groups.push(group('rail', 'settings.group.rail', railGroupActions, [
+        E('div', { key: 'rail-grid', className: 'board-settings-rail-grid' }, RAIL_SPECS.map((spec) => {
           const inputId = 'board-rail-' + spec.id
           const visible = shown(spec)
-          /* A row, not a <label>: a label that both carries htmlFor and wraps its
-             own input toggles twice per click (once for the input, once for the
-             label activation), which reads as a stuck switch and writes twice. */
+          const field = railFieldOf(spec.id)
           const toggle = (event) => {
             if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
-            const field = railFieldOf(spec.id)
-            /* The control's own answer when the browser gives it to us: a click that
-               lands while the previous one is still rendering would otherwise
-               compose from the pre-click snapshot and be lost (measured: a fast
-               double click netted one step instead of returning to its start). The
-               row's label span is not a control, so it falls back to the
-               synchronous intent — never to the render snapshot alone. */
-            const fromControl = event !== undefined && event !== null && event.target !== null
-              && event.target !== undefined && typeof event.target.checked === 'boolean'
-              ? event.target.checked
+            const attr = event !== undefined && event !== null && event.target !== null && event.target !== undefined
+              && typeof event.target.getAttribute === 'function'
+              ? event.target.getAttribute('aria-checked')
               : null
-            /* The control already holds the state the user just asked for, so it is
-               the TARGET — inverting it here would write the opposite of the click.
-               Without a control (the row's label span) the target is the inverse of
-               the current intent, falling back to the accepted document. */
+            const fromControl = attr === 'true' ? true : (attr === 'false' ? false : null)
             const wanted = fromControl !== null
               ? fromControl
               : (Object.prototype.hasOwnProperty.call(intent.current, field)
@@ -4976,209 +5142,15 @@ window.__ModuleLoader__.load({
             bump()
             scheduleFlush()
           }
-          return E('div', { key: spec.id, className: 'board-settings-row', 'data-rail-action': spec.id },
-            E('input', {
-              id: inputId,
-              type: 'checkbox',
-              className: 'board-settings-check',
-              'aria-labelledby': inputId + '-label',
-              checked: visible,
-              disabled: readOnly === true,
-              onChange: toggle,
-            }),
-            E('span', { className: 'board-settings-glyph' }, E(Icon, { name: spec.icon, size: 13 })),
-            E('span', { id: inputId + '-label', className: 'board-settings-label', onClick: toggle }, t(spec.key)))
-        }))),
-        /* Section 2 — placement (issue #8): one switch, the same optimistic-write
-           contract the rail rows keep. The conversation tab registers/unregisters
-           live (see door 3 in apply), so the flip is visible without a reload. */
-        fold('settings.placement.title',
+          return E('div', { key: spec.id, className: 'board-settings-rail-item', 'data-rail-action': spec.id },
+            E('span', { className: 'board-settings-glyph', 'aria-hidden': 'true' }, E(Icon, { name: spec.icon, size: 14 })),
+            E('span', { id: inputId + '-label', className: 'board-settings-rail-label' }, t(spec.key)),
+            switchFor(inputId, inputId + '-label', visible, readOnly === true, toggle))
+        }))
+      ]))
+      groups.push(group('aiCommit', 'settings.group.aiCommit', null, [
         (() => {
-          const field = 'conversationTab'
-          const inputId = 'board-placement-' + field
-          const shown = placementShown(field)
-          const toggle = (event) => {
-            if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
-            const fromControl = event !== undefined && event !== null && event.target !== null
-              && event.target !== undefined && typeof event.target.checked === 'boolean'
-              ? event.target.checked
-              : null
-            const wanted = placementTarget(field, fromControl)
-            intent.current[field] = wanted
-            dirty.current.set(field, wanted)
-            setPending((now) => Object.assign({}, now, { [field]: wanted }))
-            setNote('')
-            bump()
-            scheduleFlush()
-          }
-          return E('div', { key: field },
-            E('div', { className: 'board-settings-row', 'data-placement-row': field },
-              E('input', {
-                id: inputId,
-                type: 'checkbox',
-                className: 'board-settings-check',
-                'aria-labelledby': inputId + '-label',
-                checked: shown,
-                disabled: readOnly === true,
-                onChange: toggle,
-              }),
-              E('span', { className: 'board-settings-glyph' }, E(Icon, { name: 'commit', size: 13 })),
-              E('span', { id: inputId + '-label', className: 'board-settings-label', onClick: toggle }, t('settings.placement.tab'))),
-            E('div', { className: 'board-settings-subnote' }, t('settings.placement.tabHint')))
-        })(),
-        (() => {
-          /* Immersive mode (issue #8 round 3): the conversation seat's
-             full-height overlay layout + hidden composer. Default ON — the
-             full-height space is what the tab placement is for; flipping it
-             re-renders the seat live (the ConversationPanel subscribes to the
-             same config). */
-          const field = 'immersive'
-          const inputId = 'board-placement-' + field
-          const shown = placementShown(field)
-          const toggle = (event) => {
-            if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
-            const fromControl = event !== undefined && event !== null && event.target !== null
-              && event.target !== undefined && typeof event.target.checked === 'boolean'
-              ? event.target.checked
-              : null
-            const wanted = placementTarget(field, fromControl)
-            intent.current[field] = wanted
-            dirty.current.set(field, wanted)
-            setPending((now) => Object.assign({}, now, { [field]: wanted }))
-            setNote('')
-            bump()
-            scheduleFlush()
-          }
-          return E('div', { key: field },
-            E('div', { className: 'board-settings-row', 'data-placement-row': field },
-              E('input', {
-                id: inputId,
-                type: 'checkbox',
-                className: 'board-settings-check',
-                'aria-labelledby': inputId + '-label',
-                checked: shown,
-                disabled: readOnly === true,
-                onChange: toggle,
-              }),
-              E('span', { className: 'board-settings-glyph' }, E(Icon, { name: 'commit', size: 13 })),
-              E('span', { id: inputId + '-label', className: 'board-settings-label', onClick: toggle }, t('settings.placement.immersive'))),
-            E('div', { className: 'board-settings-subnote' }, t('settings.placement.immersiveHint')))
-        })(),
-        (() => {
-          /* Composer status pill (issue: status in the input bar). Same
-             optimistic-write contract as the two rows above; the pill reads
-             composerStatus through composerStatusEnabled() and appears or
-             disappears live. Default ON. */
-          const field = 'composerStatus'
-          const inputId = 'board-placement-' + field
-          const shown = placementShown(field)
-          const toggle = (event) => {
-            if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
-            const fromControl = event !== undefined && event !== null && event.target !== null
-              && event.target !== undefined && typeof event.target.checked === 'boolean'
-              ? event.target.checked
-              : null
-            const wanted = placementTarget(field, fromControl)
-            intent.current[field] = wanted
-            dirty.current.set(field, wanted)
-            setPending((now) => Object.assign({}, now, { [field]: wanted }))
-            setNote('')
-            bump()
-            scheduleFlush()
-          }
-          return E('div', { key: field },
-            E('div', { className: 'board-settings-row', 'data-placement-row': field },
-              E('input', {
-                id: inputId,
-                type: 'checkbox',
-                className: 'board-settings-check',
-                'aria-labelledby': inputId + '-label',
-                checked: shown,
-                disabled: readOnly === true,
-                onChange: toggle,
-              }),
-              E('span', { className: 'board-settings-glyph' }, E(Icon, { name: 'branch', size: 13 })),
-              E('span', { id: inputId + '-label', className: 'board-settings-label', onClick: toggle }, t('settings.composer.title'))),
-            E('div', { className: 'board-settings-subnote' }, t('settings.composer.hint')))
-        })(),
-        (() => {
-          /* Non-Git composer init button: OFF by default so non-Git sessions
-             stay clean in the input bar unless opted in. */
-          const field = 'composerInitGit'
-          const inputId = 'board-placement-' + field
-          const shown = placementShown(field)
-          const toggle = (event) => {
-            if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
-            const fromControl = event !== undefined && event !== null && event.target !== null
-              && event.target !== undefined && typeof event.target.checked === 'boolean'
-              ? event.target.checked
-              : null
-            const wanted = placementTarget(field, fromControl)
-            intent.current[field] = wanted
-            dirty.current.set(field, wanted)
-            setPending((now) => Object.assign({}, now, { [field]: wanted }))
-            setNote('')
-            bump()
-            scheduleFlush()
-          }
-          return E('div', { key: field },
-            E('div', { className: 'board-settings-row', 'data-placement-row': field },
-              E('input', {
-                id: inputId,
-                type: 'checkbox',
-                className: 'board-settings-check',
-                'aria-labelledby': inputId + '-label',
-                checked: shown,
-                disabled: readOnly === true,
-                onChange: toggle,
-              }),
-              E('span', { className: 'board-settings-glyph' }, E(Icon, { name: 'repo', size: 13 })),
-              E('span', { id: inputId + '-label', className: 'board-settings-label', onClick: toggle }, t('settings.composer.initGit'))),
-            E('div', { className: 'board-settings-subnote' }, t('settings.composer.initGitHint')))
-        })(),
-        (() => {
-          /* Diff placement (issue #28). The old on/off switch could only say
-             "panel" or "somewhere external", so "double-click → right sidebar"
-             had no way to be expressed. One three-way row now answers WHERE:
-             the panel's own pane (which owns split / wrap), the right dock, or
-             the bottom workbench. A stored value outside the three reads as the
-             default, exactly like diffPlacementOf() decides it at click time —
-             one reader, one answer. */
-          const field = 'diffPlacement'
-          const accepted = diffPlacementOf()
-          const shown = Object.prototype.hasOwnProperty.call(textDraft, field)
-            && (textDraft[field] === 'inline' || textDraft[field] === 'sidebar' || textDraft[field] === 'dock')
-            ? textDraft[field]
-            : accepted
-          return selectRow(field, 'settings.diff.placement', shown, [
-            E('option', { key: 'inline', value: 'inline' }, t('settings.diff.placeInline')),
-            E('option', { key: 'sidebar', value: 'sidebar' }, t('settings.diff.placeSidebar')),
-            E('option', { key: 'dock', value: 'dock' }, t('settings.diff.placeDock')),
-          ], readOnly === true, t('settings.diff.placementHint'))
-        })()),
-        /* Section 3 — history list display (issue #26): the commit list's date
-           column shows relative labels or absolute timestamps. */
-        fold('settings.history.title',
-        (() => {
-          const field = 'dateFormat'
-          const accepted = values[field] === 'absolute' ? 'absolute' : 'relative'
-          const shown = Object.prototype.hasOwnProperty.call(textDraft, field)
-            && (textDraft[field] === 'absolute' || textDraft[field] === 'relative')
-            ? textDraft[field]
-            : accepted
-          return selectRow(field, 'settings.date.label', shown, [
-            E('option', { key: 'relative', value: 'relative' }, t('settings.date.relative')),
-            E('option', { key: 'absolute', value: 'absolute' }, t('settings.date.absolute')),
-          ], readOnly === true, null)
-        })()),
-        /* Section 4 — the AI commit message (issue #6): model, reasoning and the
-           prompt template. */
-        fold('settings.commit.title',
-        (() => {
-          /* The model row is a picker over the host's provider catalog; while
-             the catalog has not answered (or cannot), the row stays the plain
-             text field it always was. */
-          const accepted = values.commitModel === undefined || values.commitModel === null ? '' : String(values.commitModel)
+          const accepted = values === null || values.commitModel === undefined || values.commitModel === null ? '' : String(values.commitModel)
           const shown = Object.prototype.hasOwnProperty.call(textDraft, 'commitModel') && typeof textDraft.commitModel === 'string' ? textDraft.commitModel : accepted
           if (Array.isArray(pickers.catalog)) {
             const listed = pickers.catalog.some((provider) => Array.isArray(provider.models)
@@ -5196,18 +5168,13 @@ window.__ModuleLoader__.load({
           return textRow('commitModel', 'settings.commit.model', 'settings.commit.modelHint', 120, false)
         })(),
         (() => {
-          /* The reasoning row follows the model row: following the session has
-             no fixed model, so it is the fixed no-reasoning default (the host
-             asks for "off" for us); a fixed model lists exactly the efforts
-             that route accepts — hand-typing an effort id was issue #7's
-             error-prone path. No list (yet/unavailable) keeps the text field. */
           if (pickerModel === '') {
             return selectRow('commitReasoning', 'settings.commit.reasoning', '', [
               E('option', { key: 'default', value: '' }, t('settings.commit.reasoningDefault')),
             ], true, t('settings.commit.reasoningFollowHint'))
           }
           if (pickers.efforts !== null && pickers.efforts.length > 0) {
-            const accepted = values.commitReasoning === undefined || values.commitReasoning === null ? '' : String(values.commitReasoning)
+            const accepted = values === null || values.commitReasoning === undefined || values.commitReasoning === null ? '' : String(values.commitReasoning)
             const shown = Object.prototype.hasOwnProperty.call(textDraft, 'commitReasoning') && typeof textDraft.commitReasoning === 'string' ? textDraft.commitReasoning : accepted
             const listed = pickers.efforts.some((row) => row.id === shown)
             return selectRow('commitReasoning', 'settings.commit.reasoning', shown, [
@@ -5219,86 +5186,19 @@ window.__ModuleLoader__.load({
           }
           return textRow('commitReasoning', 'settings.commit.reasoning', 'settings.commit.reasoningHint', 60, false)
         })(),
-        textRow('commitPrompt', 'settings.commit.prompt', 'settings.commit.promptHint', 2000, true)),
-        /* Section 5 — conversation checkpoint management (storage, retention,
-           bulk cleanup). Reads rollbackConfigGet on mount. */
-        (() => {
-          const cfg = cpConfig
-          const storage = cfg === null ? null : cfg.storage
-          const storagePath = storage !== null && typeof storage.root === 'string' ? storage.root : ''
-          const totalCount = storage !== null && typeof storage.totalCount === 'number' ? storage.totalCount : 0
-          const totalBytes = storage !== null && typeof storage.totalBytes === 'number' ? storage.totalBytes : 0
-          const engineKnown = storage !== null && typeof storage.engine === 'string' && storage.engine !== ''
-          const engineLabel = engineKnown === true
-            ? t(storage.engine.toLowerCase().indexOf('git') >= 0 ? 'settings.checkpoints.engineShadowGit' : 'settings.checkpoints.engineFiles')
-            : '—'
-          return fold('settings.checkpoints.title',
-            E('div', { className: 'board-cp-settings', 'data-cp-settings': '' },
-              cpLoading === true && cfg === null ? E('div', { className: 'board-settings-note' }, t('settings.checkpoints.loading')) : null,
-              E('div', { className: 'board-cp-setting-line' },
-                E('span', { className: 'board-cp-setting-key' }, t('settings.checkpoints.storage')),
-                E('span', { className: 'board-cp-setting-path', title: storagePath }, storagePath === '' ? '—' : storagePath),
-                E('button', {
-                  type: 'button', className: 'board-btn board-btn-small',
-                  disabled: storagePath === '',
-                  onClick: () => { copyText(storagePath); setCpNote({ tone: 'ok', text: t('settings.checkpoints.pathCopied') }) },
-                }, t('settings.checkpoints.copyPath'))),
-              E('div', { className: 'board-cp-setting-line' },
-                E('span', { className: 'board-cp-setting-key' }, t('settings.checkpoints.stats')),
-                E('span', { className: 'board-cp-setting-value' }, fill(t('settings.checkpoints.countN'), { n: totalCount }) + ' · ' + formatCheckpointBytes(totalBytes))),
-              E('div', { className: 'board-cp-setting-line' },
-                E('span', { className: 'board-cp-setting-key' }, t('settings.checkpoints.engine')),
-                E('span', { className: 'board-cp-setting-value' }, engineLabel)),
-              E('div', { className: 'board-cp-setting-fields' },
-                E('label', { className: 'board-cp-field' },
-                  E('span', { className: 'board-cp-field-label' }, t('settings.checkpoints.maxLabel')),
-                  E('input', {
-                    type: 'number', className: 'board-input board-settings-input', min: 5, max: 100, step: 1,
-                    value: cpDraft.maxCheckpoints, disabled: cpBusy === true,
-                    'aria-label': t('settings.checkpoints.maxLabel'),
-                    onChange: (event) => setCpDraft((prev) => Object.assign({}, prev, { maxCheckpoints: event.target.value })),
-                    onBlur: () => { void saveCheckpointConfig('maxCheckpoints', cpDraft.maxCheckpoints) },
-                    onKeyDown: (event) => { if (event.key === 'Enter') event.currentTarget.blur() },
-                  }),
-                  E('span', { className: 'board-settings-subnote' }, t('settings.checkpoints.maxHint'))),
-                E('label', { className: 'board-cp-field' },
-                  E('span', { className: 'board-cp-field-label' }, t('settings.checkpoints.retentionLabel')),
-                  E('input', {
-                    type: 'number', className: 'board-input board-settings-input', min: 1, max: 365, step: 1,
-                    value: cpDraft.retentionDays, disabled: cpBusy === true,
-                    'aria-label': t('settings.checkpoints.retentionLabel'),
-                    onChange: (event) => setCpDraft((prev) => Object.assign({}, prev, { retentionDays: event.target.value })),
-                    onBlur: () => { void saveCheckpointConfig('retentionDays', cpDraft.retentionDays) },
-                    onKeyDown: (event) => { if (event.key === 'Enter') event.currentTarget.blur() },
-                  }),
-                  E('span', { className: 'board-settings-subnote' }, t('settings.checkpoints.retentionHint')))),
-              E('div', { className: 'board-cp-setting-actions' },
-                E('button', {
-                  type: 'button', className: 'board-btn board-btn-small',
-                  disabled: cpBusy === true,
-                  onClick: () => { void clearCheckpointSnapshots(false) },
-                }, t('settings.checkpoints.cleanupExpired')),
-                E('button', {
-                  type: 'button', className: 'board-btn board-btn-small board-btn-danger',
-                  disabled: cpBusy === true,
-                  onClick: () => setCpConfirmAll(true),
-                }, t('settings.checkpoints.clearAll'))),
-              cpConfirmAll === true ? E('div', { className: 'board-cp-setting-confirm', role: 'alert' },
-                E('span', { className: 'board-cp-confirm-text' }, t('settings.checkpoints.clearAllConfirm')),
-                E('button', {
-                  type: 'button', className: 'board-btn board-btn-small board-btn-danger',
-                  disabled: cpBusy === true,
-                  onClick: () => { void clearCheckpointSnapshots(true) },
-                }, t('settings.checkpoints.confirm')),
-                E('button', {
-                  type: 'button', className: 'board-btn board-btn-small',
-                  disabled: cpBusy === true,
-                  onClick: () => setCpConfirmAll(false),
-                }, t('confirm.cancel'))) : null,
-              cpNote === null ? null : E('div', {
-                className: 'board-cp-setting-note' + (cpNote.tone === 'ok' ? ' board-cp-setting-note-ok' : cpNote.tone === 'error' ? ' board-cp-setting-note-error' : ''),
-              }, cpNote.text)))
-        })()))
+        textRow('commitPrompt', 'settings.commit.prompt', 'settings.commit.promptHint', 2000, true),
+      ]))
+      groups.push(group('checkpoints', 'settings.group.checkpoints', null, checkpointRows,
+        cpNote === null ? null : E('div', {
+          className: 'board-cp-setting-note' + (cpNote.tone === 'ok' ? ' board-cp-setting-note-ok' : cpNote.tone === 'error' ? ' board-cp-setting-note-error' : ''),
+        }, cpNote.text)))
+      return wrapCard(E('div', { className: 'board-settings board-card-body', 'data-settings-status': status, 'data-settings-readonly': readOnly === true ? 'true' : 'false' },
+        E('div', { className: 'board-settings-head' },
+          E('div', { className: 'board-settings-title' }, t('settings.rail.title')),
+          E('div', { className: 'board-settings-subtitle' }, t('settings.rail.subtitle'))),
+        banner,
+        note === '' ? null : E('div', { className: 'board-settings-error', 'data-settings-error': '' }, note),
+        groups))
     }
 
     function RailSettings(props) {
@@ -6629,7 +6529,6 @@ window.__ModuleLoader__.load({
          ModelRoutePicker for why a bare ctx property read cannot work. */
       const [message, setMessage] = useState('')
       const [amend, setAmend] = useState(false)
-      const [compactMore, setCompactMore] = useState(false)
       const [collapsed, setCollapsed] = useState(() => {
         const stored = readTreeState()
         return stored !== null && typeof stored === 'object' && stored.changesCollapsed === true
@@ -6939,58 +6838,10 @@ window.__ModuleLoader__.load({
       const aiNoticeRow = aiNote === null && aiFixedNote === null ? null : E('div', {
         className: 'board-commit-ai-note', 'data-ai-note': '',
       }, aiNote === null ? null : E('span', null, aiNote), aiFixedNote, aiFollowButton)
-      const composer = props.compact === true
-        ? E('div', { className: 'board-commit-box board-commit-box-compact' },
-            E('input', {
-              className: 'board-input board-input-compact', value: message, spellCheck: false,
-              placeholder: t('changes.commitPlaceholder'),
-              title: t('changes.commitPlaceholder'),
-              onChange: (event) => setMessage(event.target.value),
-              onKeyDown: (event) => {
-                if (event.isComposing === true) return
-                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void submit(false) }
-              },
-            }),
-            E('button', {
-              type: 'button', className: 'board-btn board-btn-small board-btn-ai',
-              disabled: aiBusy === true || props.busy === true,
-              title: t('changes.aiQuota'),
-              onClick: () => { void aiRun() },
-            }, aiBusy === true ? t('changes.aiBusy') : t('changes.aiWrite')),
-            E('label', { className: 'board-check' },
-              E('input', { type: 'checkbox', checked: aiLang.zh, onChange: (event) => toggleAiLang('zh', event.target.checked) }),
-              E('span', null, t('changes.aiLangZh'))),
-            E('label', { className: 'board-check' },
-              E('input', { type: 'checkbox', checked: aiLang.en, onChange: (event) => toggleAiLang('en', event.target.checked) }),
-              E('span', null, t('changes.aiLangEn'))),
-            E(ModelRoutePicker, { sessionId: props.sessionId, t: t, ctx: props.ctx }),
-            E('button', {
-              type: 'button', className: 'board-btn board-btn-primary board-btn-small',
-              disabled: commitDisabled,
-              title: commitHint,
-              onClick: () => { void submit(false) },
-            }, commitLabel),
-            E('button', {
-              type: 'button', className: 'board-btn board-btn-small board-commit-more-toggle',
-              title: t('changes.amend') + ' / ' + t('changes.commitAndPush'),
-              'aria-label': t('changes.amend') + ' / ' + t('changes.commitAndPush'),
-              'aria-expanded': compactMore === true ? 'true' : 'false',
-              'data-action': 'commit-more',
-              disabled: props.busy === true,
-              onClick: () => setCompactMore((value) => !value),
-            }, E(Icon, { name: 'more', size: 14 })),
-            compactMore === true ? E('div', { className: 'board-commit-compact-extra' },
-              E('label', { className: 'board-check' },
-                E('input', { type: 'checkbox', checked: amend, onChange: (event) => setAmend(event.target.checked) }),
-                E('span', null, t('changes.amend'))),
-              E('button', {
-                type: 'button', className: 'board-btn board-btn-small',
-                disabled: commitDisabled,
-                title: commitHint,
-                onClick: () => { setCompactMore(false); void submit(true) },
-              }, t('changes.commitAndPush'))) : null,
-            aiNoticeRow)
-        : E('div', { className: 'board-commit-box' },
+      /* The narrow sidebar keeps the same full commit composer as the wide one:
+         amend, stage all, commit and commit-and-push stay visible instead of
+         folding behind a "more" toggle (which left staging and pushing hidden). */
+      const composer = E('div', { className: 'board-commit-box' },
             E('textarea', {
               className: 'board-textarea', value: message, spellCheck: false,
               placeholder: t('changes.commitPlaceholder'),
@@ -7040,7 +6891,7 @@ window.__ModuleLoader__.load({
                 disabled: commitDisabled,
                 title: commitHint,
                 onClick: () => { void submit(true) },
-              }, t('changes.commitAndPush'))))
+            }, t('changes.commitAndPush'))))
       // Folding hides the FILE LIST only. The commit box is the panel's primary
       // action and used to vanish together with the list, leaving an empty pane
       // with no way to commit anything (reported on v0.3.5).
@@ -13289,7 +13140,7 @@ window.__ModuleLoader__.load({
     LANE_TRACE_RULES.push('@keyframes board-spin-rotate{to{transform:rotate(360deg)}}')
 
     const CSS = [
-      '.board-root{position:relative;display:flex;flex-direction:column;height:100%;min-height:0;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--board-font-ui);font-size:13px;line-height:1.45;font-weight:400;overflow:hidden;--dsw-radius-xs:4px;--dsw-radius-sm:6px;--dsw-radius-md:6px;--dsw-radius-lg:8px;--dsw-radius-panel:12px;--board-font-ui:var(--dsw-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",Helvetica,Arial,sans-serif)}',
+      '.board-root{position:relative;display:flex;flex-direction:column;height:100%;min-height:0;min-width:0;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--board-font-ui);font-size:13px;line-height:1.45;font-weight:400;overflow:hidden;--dsw-radius-xs:4px;--dsw-radius-sm:6px;--dsw-radius-md:6px;--dsw-radius-lg:8px;--dsw-radius-panel:12px;--board-font-ui:var(--dsw-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",Helvetica,Arial,sans-serif)}',
       '.board-topbar{display:flex;align-items:center;gap:8px;padding:7px 10px;flex:none;min-width:0;border-bottom:1px solid var(--dsw-alias-border-l2);overflow:hidden;min-height:40px;box-sizing:border-box;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 55%,transparent)}',
       '.board-topbar-spacer{flex:1;min-width:4px}',
       '.board-busy{color:var(--dsw-alias-label-tertiary);flex:none;white-space:nowrap;font-size:12px;font-weight:500}',
@@ -13390,31 +13241,62 @@ window.__ModuleLoader__.load({
       '.board-card-desc{font-size:13px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}',
       '.board-card-body{padding:8px 16px 16px}',
       '.board-card-page{max-width:640px}',
-      '.board-settings{display:flex;flex-direction:column;gap:8px;min-width:0}',
-      '.board-settings-head{display:flex;flex-direction:column;gap:2px}',
-      '.board-settings-title{font-weight:600;color:var(--dsw-alias-label-primary)}',
-      '.board-settings-hint{color:var(--dsw-alias-label-tertiary);font-weight:400}',
+      '.board-settings{display:flex;flex-direction:column;gap:14px;min-width:0}',
+      '.board-settings-head{display:flex;flex-direction:column;gap:3px;min-width:0}',
+      '.board-settings-title{font-size:18px;font-weight:500;line-height:1.35;color:var(--dsw-alias-label-primary)}',
+      '.board-settings-subtitle{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-tertiary);font-weight:400}',
+      '.board-settings-embedded{gap:10px}',
+      '.board-settings-embedded .board-settings-title{font-size:15px}',
+      '.board-settings-banner{padding:8px 12px;border-radius:var(--dsw-radius-md,6px);border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:400;line-height:1.5;overflow-wrap:anywhere}',
+      '.board-settings-banner[data-settings-banner="unavailable"],.board-settings-banner[data-settings-banner="absent"]{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 35%,var(--dsw-alias-border-l2));color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary))}',
       '.board-settings-note{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-weight:400}',
       '.board-settings-note-hidden{display:none}',
-      '.board-settings-error{color:var(--dsw-alias-state-error-primary);font-weight:400}',
+      '.board-settings-error{color:var(--dsw-alias-state-error-primary);font-weight:400;font-size:12px}',
       '.board-settings-subnote{color:var(--dsw-alias-label-tertiary);font-weight:400;font-size:12px}',
-      '.board-settings-sub{margin-top:6px;font-weight:600;color:var(--dsw-alias-label-primary)}',
-      '.board-settings-text{display:flex;flex-direction:column;gap:3px;min-width:0}',
-      '.board-settings-text-label{color:var(--dsw-alias-label-secondary);font-weight:400}',
+      '.board-settings-group{display:flex;flex-direction:column;gap:8px;min-width:0}',
+      '.board-settings-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap}',
+      '.board-settings-group-title{font-size:13px;font-weight:500;line-height:1.4;color:var(--dsw-alias-label-secondary)}',
+      '.board-settings-group-actions{display:inline-flex;align-items:center;gap:4px;margin-left:auto;flex-wrap:wrap}',
+      '.board-settings-group-action{height:24px;padding:0 8px;font-size:12px}',
+      '.board-settings-card{border:0.5px solid var(--dsw-alias-settings-card-stroke,var(--dsw-alias-border-l3));border-radius:var(--dsw-radius-xl,12px);background:var(--dsw-alias-settings-card-fill,var(--dsw-alias-bg-layer-1));overflow:hidden;min-width:0}',
+      '.board-settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 14px;border-bottom:0.5px solid var(--dsw-alias-border-l2);min-width:0;box-sizing:border-box}',
+      '.board-settings-row:last-child{border-bottom:0}',
+      '.board-settings-row-stack{flex-direction:column;align-items:stretch;gap:8px}',
+      '.board-settings-row-text{display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1}',
+      '.board-settings-row-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}',
+      '.board-settings-row-title{display:block;color:var(--dsw-alias-label-primary);font-size:13px;font-weight:400;line-height:1.45;overflow-wrap:anywhere}',
+      '.board-settings-row-desc{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.5;font-weight:400;overflow-wrap:anywhere}',
+      '.board-settings-row-control{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;flex:none;min-width:0;max-width:100%;flex-wrap:wrap}',
+      '.board-settings-row-stack .board-settings-row-control{display:block;flex:none;width:100%}',
+      '.board-settings-glyph{display:inline-flex;flex:none;color:var(--dsw-alias-label-secondary);margin-top:1px}',
       '.board-settings-input{width:100%;box-sizing:border-box;font:inherit}',
-      '.board-commit-ai{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:0;row-gap:6px}',
-      '.board-commit-ai-hint{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1.45}',
-      '.board-commit-ai-hint-block{flex:1 0 100%;font-size:11px}',
-      '.board-commit-ai-note{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));font-size:11px;margin-bottom:4px;word-break:break-word}',
-      '.board-commit-ai-follow{margin-left:0;color:var(--dsw-alias-brand-primary);text-decoration:underline;white-space:nowrap}',
-      '.board-commit-box-compact .board-commit-ai-note{flex:1 0 100%;margin-bottom:0}',
+      '.board-settings-row:not(.board-settings-row-stack) .board-settings-row-control>select.board-settings-input{width:auto;min-width:180px;max-width:280px}',
+      '.board-settings-row .board-settings-error{flex-basis:100%;text-align:right}',
+      '.board-settings-row-stack .board-settings-error{text-align:left}',
+      '.board-settings-rail-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px;padding:6px;box-sizing:border-box}',
+      '.board-settings-rail-item{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 8px;border-radius:var(--dsw-radius-sm,6px)}',
+      '.board-settings-rail-item:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.board-settings-rail-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:400;color:var(--dsw-alias-label-primary)}',
+      '.board-settings-number{display:inline-flex;align-items:center;gap:6px;flex:none}',
+      '.board-settings-number-input{width:72px;min-width:0;box-sizing:border-box;text-align:right;font:inherit;font-variant-numeric:tabular-nums}',
+      '.board-settings-number-unit{color:var(--dsw-alias-label-tertiary);font-size:12px;white-space:nowrap}',
+      '.board-switch{position:relative;display:inline-flex;align-items:center;flex:none;width:36px;height:20px;padding:0;border:0;border-radius:999px;corner-shape:round;background:var(--dsw-alias-border-l3);cursor:pointer;box-sizing:border-box;transition:background-color .16s ease;appearance:none;-webkit-appearance:none}',
+      '.board-switch[aria-checked="true"]{background:var(--dsw-alias-brand-primary)}',
+      '.board-switch:disabled{opacity:.45;cursor:not-allowed}',
+      '.board-switch:focus-visible{outline:1px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}',
+      '.board-switch-thumb{position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:999px;corner-shape:round;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.22);transition:transform .16s ease;pointer-events:none}',
+      '.board-switch[aria-checked="true"] .board-switch-thumb{transform:translateX(16px)}',
+      '.board-segmented{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:var(--dsw-radius-md,6px);background:var(--dsw-alias-interactive-bg-hover);flex:none;max-width:100%;box-sizing:border-box}',
+      '.board-segmented-item{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;line-height:1.4;padding:4px 10px;border-radius:var(--dsw-radius-sm,6px);cursor:pointer;white-space:nowrap;transition:background-color .14s ease,color .14s ease}',
+      '.board-segmented-item:hover:not(:disabled){color:var(--dsw-alias-label-primary)}',
+      '.board-segmented-item-active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 1px 2px rgba(0,0,0,.12)}',
+      '.board-segmented-item:disabled{opacity:.45;cursor:not-allowed}',
+      '.board-segmented-item:focus-visible{outline:1px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}',
       '.board-settings-list{display:flex;flex-direction:column;gap:2px;max-height:min(46vh,360px);overflow:auto;scrollbar-width:thin;padding:2px;border:1px solid var(--dsw-alias-hairline,var(--dsw-alias-border-l1));border-radius:var(--dsw-radius-sm,6px)}',
-      '.board-settings-row{display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:calc(var(--dsw-radius-sm,6px) - 2px);cursor:pointer;min-width:0}',
-      '.board-settings-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.board-settings-check{flex:none;accent-color:var(--dsw-alias-brand-primary)}',
-      '.board-settings-glyph{display:inline-flex;flex:none;color:var(--dsw-alias-label-secondary)}',
-      '.board-settings-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}',
-      '.board-root-narrow .board-settings-label{white-space:normal}',
+      '.board-root-narrow .board-settings-row{flex-wrap:wrap;gap:8px}',
+      '.board-root-narrow .board-settings-row-control{margin-left:auto}',
+      '.board-root-narrow .board-settings-rail-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}',
+
       /* Collapsible setting sections (hand-drawn, same pattern as dsh-gitbash-shell v0.38.4). */
       '.board-fold{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,6px);padding:4px 12px 12px;background:var(--dsw-alias-bg-layer-1,transparent)}',
       '.board-fold .board-stack{padding-top:10px}',
@@ -13765,16 +13647,15 @@ window.__ModuleLoader__.load({
       '.board-mini:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
       '.board-mini-discard{margin-left:4px}',
       '.board-mini.board-mini-discard:hover{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);color:var(--dsw-alias-state-error-primary)}',
-      '.board-commit-box{flex:none;padding:10px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 40%,transparent)}',
-      '.board-commit-box-compact{position:relative;flex-direction:row;align-items:center;gap:6px;padding:4px 6px;flex-wrap:wrap}',
-      '.board-commit-compact-extra{flex:1 0 100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
-      '.board-commit-more-toggle{width:24px;padding:0;justify-content:center}',
-      '.board-commit-more-toggle[aria-expanded="true"]{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.board-commit-box{flex:none;min-width:0;box-sizing:border-box;padding:10px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 40%,transparent)}',
       '.board-textarea{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;padding:8px 10px;border-radius:var(--dsw-radius-sm,6px);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;outline:none;font-size:12.5px;line-height:1.5;transition:border-color .12s ease,box-shadow .12s ease}',
       '.board-textarea::placeholder{color:var(--dsw-alias-label-tertiary)}',
       '.board-textarea:focus{border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 13%,transparent)}',
-      '.board-commit-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px}',
+      '.board-commit-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;row-gap:6px;width:100%;min-width:0}',
       '.board-commit-actions .board-btn-primary{margin-left:0}',
+      '.board-root-narrow .board-commit-box{min-width:0;padding:8px;gap:6px}',
+      '.board-root-narrow .board-commit-actions{gap:5px}',
+      '.board-root-narrow .board-commit-actions .board-btn{padding:0 9px}',
       '.board-check{display:inline-flex;align-items:center;gap:4px;color:var(--dsw-alias-label-secondary);cursor:pointer;font-size:12px;line-height:1.4}',
       '.board-btn{padding:0 12px;border-radius:var(--dsw-radius-sm,6px);border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;cursor:pointer;flex:none;height:28px;font-size:12.5px;transition:background .12s ease,border-color .12s ease,opacity .12s ease}',
       '.board-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',

@@ -88,8 +88,13 @@ test('the history list wires the format through to the date cell', () => {
   assert.match(source, /'\.board-commit-date\[data-format="absolute"\]\{width:116px\}'/)
 })
 
-test('the settings card puts the format row in its own history section', () => {
-  assert.match(source, /fold\('settings\.history\.title',[\s\S]{0,900}selectRow\(field, 'settings\.date\.label'/)
+test('the settings card puts the format row in the display group as a segmented control', () => {
+  assert.match(source, /selectRow\(field, 'settings\.date\.label'/)
+  const card = source.slice(source.indexOf('function RailSettingsCard('), source.indexOf('function RailSettings('))
+  assert.match(card, /'data-setting-row': field/, 'choice rows are addressable')
+  assert.match(card, /className: 'board-segmented'/, 'flat option lists render as a segmented control')
+  assert.match(card, /role: 'tablist'/, 'the segmented control exposes a tablist')
+  assert.match(card, /t\('settings\.date\.example'\) \+ sample/, 'the date row shows a live example')
   assert.match(source, /'settings\.date\.relative'/)
   assert.match(source, /'settings\.date\.absolute'/)
 })

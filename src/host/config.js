@@ -10,13 +10,212 @@
    `@deepseek-ai/schemastery` is resolved LAZILY: a static peer import would make
    the Loader silently skip the whole row when the package is not resolvable, so
    the failure degrades to an unvalidated Config instead. */
-let Schema = null
-try {
-  Schema = (await import('@deepseek-ai/schemastery')).default
-} catch (error) {
-  console.warn('[dsh-git-board] @deepseek-ai/schemastery is not resolvable here; the row Config is passed through unvalidated: '
-    + (error && error.message ? error.message : String(error)))
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const SCHEMA_PACKAGE = '@deepseek-ai/schemastery'
+/** Last import failure seen while walking fallback candidates (for the final warning). */
+let lastImportError = null
+
+/** A usable Schema constructor exposes object(); both ESM and CJS interop shapes are accepted. */
+function schemaFromModule(mod) {
+  const seen = new Set()
+  const queue = [mod, mod && mod.default]
+  while (queue.length > 0) {
+    const candidate = queue.shift()
+    if (candidate === null || candidate === undefined || seen.has(candidate)) continue
+    if (typeof candidate !== 'object' && typeof candidate !== 'function') continue
+    seen.add(candidate)
+    if (typeof candidate.object === 'function') return candidate
+    if (candidate.default !== undefined && candidate.default !== candidate) queue.push(candidate.default)
+  }
+  return null
 }
+
+/** Pick a concrete entry from a package.json `exports` value (string, array fallback, or conditions). */
+function stringEntryFromExports(exportsField) {
+  if (typeof exportsField === 'string') return exportsField
+  if (Array.isArray(exportsField)) {
+    for (const item of exportsField) {
+      const hit = stringEntryFromExports(item)
+      if (hit !== null) return hit
+    }
+    return null
+  }
+  if (exportsField === null || typeof exportsField !== 'object') return null
+  const keys = Object.keys(exportsField)
+  if (keys.some((key) => key.startsWith('.'))) {
+    return Object.prototype.hasOwnProperty.call(exportsField, '.') ? stringEntryFromExports(exportsField['.']) : null
+  }
+  for (const condition of ['import', 'module', 'node', 'default', 'require']) {
+    if (Object.prototype.hasOwnProperty.call(exportsField, condition)) {
+      const hit = stringEntryFromExports(exportsField[condition])
+      if (hit !== null) return hit
+    }
+  }
+  return null
+}
+
+/** Candidate entry files for a package directory, preferring exports → module → main, then conventional files. */
+function packageEntryCandidates(pkgDir) {
+  const candidates = []
+  const push = (value) => {
+    if (typeof value !== 'string' || value.trim() === '') return
+    const resolved = path.resolve(pkgDir, value)
+    if (!candidates.includes(resolved)) candidates.push(resolved)
+  }
+  let pkg = null
+  try { pkg = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8')) } catch { pkg = null }
+  if (pkg !== null && typeof pkg === 'object') {
+    if (pkg.exports !== undefined) push(stringEntryFromExports(pkg.exports))
+    push(pkg.module)
+    push(pkg.main)
+  }
+  push('index.js')
+  push('index.mjs')
+  push('index.cjs')
+  return candidates
+}
+
+/** Import the first existing entry of a package directory that yields a valid Schema. */
+async function importSchemaFromPackageDir(pkgDir) {
+  for (const entry of packageEntryCandidates(pkgDir)) {
+    let stat = null
+    try { stat = fs.statSync(entry) } catch { stat = null }
+    if (stat === null || !stat.isFile()) continue
+    try {
+      const mod = await import(pathToFileURL(entry).href)
+      const schema = schemaFromModule(mod)
+      if (schema !== null) return schema
+    } catch (error) {
+      lastImportError = error
+    }
+  }
+  return null
+}
+
+/** Import one resolved entry; a package.json hit is expanded to its real entry file first. */
+async function importSchemaEntry(entry) {
+  if (typeof entry !== 'string' || entry === '') return null
+  let target = entry
+  if (target.startsWith('file:')) {
+    try { target = fileURLToPath(target) } catch { return null }
+  }
+  let stat = null
+  try { stat = fs.statSync(target) } catch { stat = null }
+  if (stat !== null && stat.isDirectory()) return importSchemaFromPackageDir(target)
+  if (path.basename(target) === 'package.json') return importSchemaFromPackageDir(path.dirname(target))
+  if (stat === null || !stat.isFile()) return null
+  try {
+    const mod = await import(pathToFileURL(path.resolve(target)).href)
+    return schemaFromModule(mod)
+  } catch (error) {
+    lastImportError = error
+    return null
+  }
+}
+
+/** Resolve the real package entry from one base directory (createRequire first, direct node_modules probe second). */
+function packageEntriesFromDir(dir) {
+  const entries = []
+  const push = (value) => {
+    if (typeof value !== 'string' || value === '') return
+    if (!entries.includes(value)) entries.push(value)
+  }
+  try {
+    push(createRequire(path.join(dir, 'package.json')).resolve(SCHEMA_PACKAGE))
+  } catch (error) {
+    lastImportError = error
+  }
+  const pkgDir = path.join(dir, 'node_modules', '@deepseek-ai', 'schemastery')
+  try {
+    if (fs.statSync(path.join(pkgDir, 'package.json')).isFile()) {
+      for (const entry of packageEntryCandidates(pkgDir)) push(entry)
+    }
+  } catch { /* no direct install under this base dir */ }
+  return entries
+}
+
+/** Base directories worth probing: cwd, the entry script and 4 parents, DSH profiles. */
+function collectCandidateDirs() {
+  const dirs = []
+  const seen = new Set()
+  const add = (dir) => {
+    if (typeof dir !== 'string' || dir.trim() === '') return
+    let resolved
+    try { resolved = path.resolve(dir) } catch { return }
+    const key = process.platform === 'win32' ? resolved.toLowerCase() : resolved
+    if (seen.has(key)) return
+    seen.add(key)
+    dirs.push(resolved)
+  }
+  try { add(process.cwd()) } catch { /* cwd unavailable */ }
+  try {
+    if (typeof process.argv[1] === 'string' && process.argv[1] !== '') {
+      let current = path.dirname(path.resolve(process.argv[1]))
+      for (let level = 0; level <= 4; level += 1) {
+        add(current)
+        const parent = path.dirname(current)
+        if (parent === current) break
+        current = parent
+      }
+    }
+  } catch { /* argv[1] is not a usable path */ }
+  const envHome = typeof process.env.DSH_HOME === 'string' ? process.env.DSH_HOME.trim() : ''
+  const dshHome = envHome !== '' ? envHome : path.join(os.homedir(), '.dsh')
+  const profilesDir = path.join(dshHome, 'profiles')
+  add(path.join(profilesDir, 'desktop'))
+  try {
+    for (const name of fs.readdirSync(profilesDir)) {
+      const full = path.join(profilesDir, name)
+      try {
+        if (fs.statSync(full).isDirectory()) add(full)
+      } catch { /* vanished or unreadable profile entry: skip */ }
+    }
+  } catch { /* profiles dir missing or unreadable: skip */ }
+  return dirs
+}
+
+/**
+ * Resolve @deepseek-ai/schemastery without a static import: try the normal
+ * module resolution first, then probe install bases (a `link:` mounted plugin
+ * lives outside the host's node_modules tree) and import the real entry file.
+ */
+async function loadSchemastery() {
+  let directError = null
+  try {
+    const schema = schemaFromModule(await import('@deepseek-ai/schemastery'))
+    if (schema !== null) return schema
+    directError = new Error('module did not export a Schema exposing object()')
+  } catch (error) {
+    directError = error
+  }
+
+  const tried = new Set()
+  for (const dir of collectCandidateDirs()) {
+    for (const entry of packageEntriesFromDir(dir)) {
+      let key = entry
+      if (!key.startsWith('file:')) {
+        try { key = path.resolve(key) } catch { /* keep raw */ }
+      }
+      if (process.platform === 'win32') key = key.toLowerCase()
+      if (tried.has(key)) continue
+      tried.add(key)
+      const schema = await importSchemaEntry(entry)
+      if (schema !== null) return schema
+    }
+  }
+
+  const reason = directError && directError.message ? directError.message : String(directError)
+  console.warn('[dsh-git-board] @deepseek-ai/schemastery is not resolvable here; the row Config is passed through unvalidated: '
+    + reason + (lastImportError && lastImportError.message ? ' | fallback: ' + lastImportError.message : ''))
+  return null
+}
+
+const Schema = await loadSchemastery()
 
 /** Rail action ids, in rail order. MUST mirror RAIL_SPECS in src/client.js. */
 const RAIL_CONFIG_IDS = [
