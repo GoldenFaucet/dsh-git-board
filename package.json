@@ -1,6 +1,6 @@
 {
   "name": "dsh-git-board",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "dsh-git-board: a visual Git workspace for DeepSeek Harness with repository overview, commit graph, staging, three-way conflict resolution and undo-to-point conversation rollback.",
   "type": "module",
   "publishConfig": {

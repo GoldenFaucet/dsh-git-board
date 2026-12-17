@@ -3519,6 +3519,19 @@ test('checkpoint inventory items keep their height inside the capped scroll list
   assert.match(item, /flex:0 0 auto/, 'inventory items must not shrink inside the scroll list')
 })
 
+test('clear-all confirmation stacks the storage row instead of crushing its label', () => {
+  // The confirm bar is wider than the row's control column; keeping the row
+  // horizontal squeezes the title and stats into a one-character-wide column.
+  assert.match(client, /const clearAllConfirming = cpConfirm !== null && cpConfirm\.kind === 'all'/,
+    'storage row computes clear-all confirm state once')
+  assert.match(client, /'board-settings-row' \+ \(clearAllConfirming === true \? ' board-settings-row-stack' : ''\)/,
+    'storage row stacks while the clear-all confirmation is open')
+  assert.match(client, /\? E\('div', \{ className: 'board-cp-setting-confirm', role: 'alert' \}/,
+    'clear-all confirmation still renders inside the storage row')
+  assert.ok(client.includes('.board-cp-setting-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;max-width:100%;box-sizing:border-box;'),
+    'confirm bar has a shrinkable box inside its container')
+})
+
 test('settings checkpoint cleanup exposes per-workspace and per-session inventory UI hooks and ZH/EN i18n keys', () => {
   for (const needle of [
     "request('rollbackInventory', {})",

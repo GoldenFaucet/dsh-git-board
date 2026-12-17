@@ -5153,12 +5153,13 @@ window.__ModuleLoader__.load({
           : '—'
         const statsText = t('settings.checkpoints.engine') + ' ' + engineLabel + ' · '
           + fill(t('settings.checkpoints.countN'), { n: totalCount }) + ' · ' + formatCheckpointBytes(totalBytes)
-        const storageRow = E('div', { key: 'storage', className: 'board-settings-row', 'data-cp-row': 'storage' },
+        const clearAllConfirming = cpConfirm !== null && cpConfirm.kind === 'all'
+        const storageRow = E('div', { key: 'storage', className: 'board-settings-row' + (clearAllConfirming === true ? ' board-settings-row-stack' : ''), 'data-cp-row': 'storage' },
           E('div', { className: 'board-settings-row-text' },
             E('div', { className: 'board-settings-row-title' }, t('settings.checkpoints.storageSpace')),
             E('div', { className: 'board-settings-row-desc', 'data-cp-storage': '' }, cpLoading === true && cfg === null ? t('settings.checkpoints.loading') : statsText)),
           E('div', { className: 'board-settings-row-control' },
-            cpConfirm !== null && cpConfirm.kind === 'all'
+            clearAllConfirming === true
               ? E('div', { className: 'board-cp-setting-confirm', role: 'alert' },
                   E('span', { className: 'board-cp-confirm-text' }, t('settings.checkpoints.clearAllConfirm')),
                   E('button', {
@@ -14589,7 +14590,7 @@ window.__ModuleLoader__.load({
       '.board-cp-field-label{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary)}',
       '.board-cp-field input{box-sizing:border-box;width:100%;font:inherit;font-size:12.5px}',
       '.board-cp-setting-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
-      '.board-cp-setting-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1)}',
+      '.board-cp-setting-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;max-width:100%;box-sizing:border-box;padding:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1)}',
       '.board-cp-setting-note{font-size:12px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}',
       '.board-cp-setting-note-ok{color:var(--dsw-alias-state-success-primary)}',
       '.board-cp-setting-note-error{color:var(--dsw-alias-state-error-primary)}',
