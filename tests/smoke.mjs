@@ -3501,6 +3501,17 @@ test('non-Git workspace offers Git init button and AllRepos offers safe .git-onl
     'removing Git repository sends confirm: true to repoRemoveGit')
 })
 
+test('checkpoint inventory items keep their height inside the capped scroll list', () => {
+  // The list is a capped flex column scroller, so its children would otherwise
+  // shrink to fit the 240px max-height and clip their name/path/meta lines.
+  const list = cssRule('.board-cp-inventory-list')
+  assert.match(list, /flex-direction:column/, 'inventory list stacks items vertically')
+  assert.match(list, /max-height:\d+px/, 'inventory list caps its height')
+  assert.match(list, /overflow-y:auto/, 'inventory list scrolls instead of clipping')
+  const item = cssRule('.board-cp-inventory-item')
+  assert.match(item, /flex:0 0 auto/, 'inventory items must not shrink inside the scroll list')
+})
+
 test('settings checkpoint cleanup exposes per-workspace and per-session inventory UI hooks and ZH/EN i18n keys', () => {
   for (const needle of [
     "request('rollbackInventory', {})",
