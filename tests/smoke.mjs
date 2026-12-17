@@ -839,7 +839,7 @@ test('host half keeps the destructive-confirm guards', () => {
 })
 
 test('host half exposes the method table the client calls', () => {
-  const methods = ['summary', 'changes', 'stats', 'branches', 'log', 'me', 'merge-point', 'commitDetail', 'diff', 'compare', 'repos', 'openRepo', 'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream', 'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull', 'push', 'stashList', 'stashPush', 'stashApply', 'stashDrop', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'gitLogs', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'rebaseAbort', 'stashClear', 'undoList', 'undoApply', 'version', 'diagnostics', 'conflictGet', 'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort', 'conflictResolveAi', 'rollbackStatus', 'rollbackToPoint', 'rollbackRestore', 'rollbackTurnFiles', 'rollbackTurnDiff']
+  const methods = ['summary', 'changes', 'stats', 'branches', 'log', 'me', 'merge-point', 'commitDetail', 'diff', 'compare', 'repos', 'openRepo', 'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream', 'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull', 'push', 'stashList', 'stashPush', 'stashApply', 'stashDrop', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'gitLogs', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'rebaseAbort', 'stashClear', 'undoList', 'undoApply', 'version', 'diagnostics', 'conflictGet', 'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort', 'conflictResolveAi', 'rollbackStatus', 'rollbackToPoint', 'rollbackRestore', 'rollbackTurnFiles', 'rollbackTurnDiff', 'rollbackDelete', 'rollbackClear', 'rollbackRestoreFiles', 'rollbackConfigGet', 'rollbackConfigSet']
   for (const method of methods) {
     if (method === 'merge-point') { assert.match(host, /^  'merge-point': mergePoint,$/m, 'host method missing: merge-point'); continue }
     if (method === 'branch-upstream') { assert.match(host, /^  'branch-upstream': branchUpstream,$/m, 'host method missing: branch-upstream'); continue }
@@ -973,6 +973,14 @@ test('host half serialises writes and refuses the dangerous cases', () => {
   // '.' would wipe every untracked file at once; the panel only ever discards
   // explicit paths, so the root is filtered out before git sees it.
   assert.ok(host.includes("entry !== '.' && entry !== './'"), 'discard must not accept the repository root')
+  // Checkpoint management writes join the queue; reading the policy stays read-only.
+  const writeMethods = /const WRITE_METHODS = new Set\(\[([\s\S]*?)\]\)/.exec(host)
+  assert.ok(writeMethods !== null, 'the host write-method table exists')
+  for (const method of ['rollbackDelete', 'rollbackClear', 'rollbackRestoreFiles', 'rollbackConfigSet']) {
+    assert.match(writeMethods[1], new RegExp("'" + method + "'"), 'checkpoint management write missing: ' + method)
+  }
+  assert.doesNotMatch(writeMethods[1], /'rollbackConfigGet'/, 'rollbackConfigGet is read-only and stays out of WRITE_METHODS')
+  assert.doesNotMatch(writeMethods[1], /'rollbackStatus'/, 'rollbackStatus is read-only and stays out of WRITE_METHODS')
 })
 
 test('client half offers an undo toast and a safe confirm', () => {
@@ -1481,10 +1489,16 @@ test('the changes header keeps its count right after the title (v0.26.2)', () =>
     'the shared badge still right-aligns in the group rows')
   assert.match(cssRule('.board-changes-head .board-count'), /margin-left:0/,
     'the changes header pulls its own count back beside the title')
-  const head = client.slice(client.indexOf("const head = props.hideHeader === true ? null : E('div', { className: 'board-section-head board-changes-head' }"),
-    client.indexOf("const head = props.hideHeader === true ? null : E('div', { className: 'board-section-head board-changes-head' }") + 700)
-  assert.match(head, /E\('span', \{ className: 'board-count' \}, String\(total\)\)/,
-    'and the header badge is the changes total it sits beside')
+  const tabsIdx = client.indexOf("const modeTabs = props.onChangesMode === undefined ? null : E('div', { className: 'board-seg board-cp-seg board-changes-tabs'")
+  const headIdx = client.indexOf("const head = props.hideHeader === true ? null : E('div', { className: 'board-section-head board-changes-head' }")
+  assert.ok(tabsIdx !== -1 && headIdx !== -1 && tabsIdx < headIdx, 'modeTabs is defined right above head')
+  const slice = client.slice(tabsIdx, headIdx + 400)
+  assert.match(slice, /fill\(t\('seg\.changes'\), \{ n: total \}\)/,
+    'changes tab shows the changes total right beside the title')
+  assert.match(slice, /fill\(t\('checkpoints\.tabCount'\), \{ n: checkpointsCount \}\)/,
+    'checkpoints tab shows the checkpoints count right beside the title')
+  assert.match(slice, /foldToggle,\s*\n\s*modeTabs,/,
+    'header renders the fold toggle followed directly by the flat mode tabs without duplicating the title')
 })
 
 test('a rail switch writes exactly its own field, and a refused write rolls back', () => {

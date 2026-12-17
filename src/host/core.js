@@ -79,6 +79,7 @@ const WRITE_METHODS = new Set([
   'push', 'stashPush', 'stashApply', 'stashDrop', 'stashClear', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'undoApply',
   'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort',
   'rollbackToPoint', 'rollbackRestore',
+  'rollbackDelete', 'rollbackClear', 'rollbackRestoreFiles', 'rollbackConfigSet',
 ])
 
 function normalizeLockPath(value) {

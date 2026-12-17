@@ -25,7 +25,10 @@ import { diagnostics } from './git.js'
 
 import { commitMessage, commitModels, commitEfforts } from './commit-message.js'
 import { conflictGet, conflictSave, conflictTake, conflictContinue, conflictAbort, conflictResolveAi } from './conflict.js'
-import { rollbackStatus, rollbackToPoint, rollbackRestore, rollbackTurnFiles, rollbackTurnDiff } from './rollback.js'
+import {
+  rollbackStatus, rollbackToPoint, rollbackRestore, rollbackTurnFiles, rollbackTurnDiff,
+  rollbackDelete, rollbackClear, rollbackRestoreFiles, rollbackConfigGet, rollbackConfigSet,
+} from './rollback.js'
 
 
 
@@ -101,6 +104,11 @@ const METHODS = {
   rollbackRestore,
   rollbackTurnFiles,
   rollbackTurnDiff,
+  rollbackDelete,
+  rollbackClear,
+  rollbackRestoreFiles,
+  rollbackConfigGet,
+  rollbackConfigSet,
 }
 
 /* ============================== http plumbing ============================== */

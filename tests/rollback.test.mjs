@@ -4,6 +4,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -11,7 +12,21 @@ import {
   installRollback, rollbackStatus, rollbackToPoint, rollbackRestore, resetRollbackMemory,
   collectRollbackGarbage,
   rollbackTurnFiles, rollbackTurnDiff,
+  rollbackDelete, rollbackClear, rollbackRestoreFiles, rollbackConfigGet, rollbackConfigSet,
 } from '../src/host/rollback.js'
+
+const hasGit = spawnSync('git', ['--version'], { windowsHide: true, stdio: 'ignore' }).status === 0
+
+/** Content of rewinds.json (or null when absent), so a file restore can prove it never wrote one. */
+function rewindsSnapshot(h) {
+  for (const candidate of [
+    path.join(h.home, 'plugin-data', 'dsh-git-board', 'rollback', 'rewinds.json'),
+    path.join(h.home, 'plugin-data', 'dsh-git-board', 'rewinds.json'),
+  ]) {
+    if (existsSync(candidate)) return readFileSync(candidate, 'utf8')
+  }
+  return null
+}
 
 function makeFakeSession(id, cwd) {
   const events = []
@@ -72,9 +87,10 @@ function makeHarness() {
   resetRollbackMemory()
   const sessionId = 'session-rollback-test'
   const session = makeFakeSession(sessionId, workspace)
+  const sessionsById = new Map([[sessionId, session]])
   const sessions = {
-    get(id) { return id === session.id ? session : undefined },
-    list() { return [session] },
+    get(id) { return sessionsById.get(id) },
+    list() { return [...sessionsById.values()] },
     async flush() { return true },
   }
   let handlers = new Map()
@@ -120,13 +136,25 @@ function makeHarness() {
       return handler({ agent: { id: session.id } }, async () => ({ kind: 'allow' }))
     },
     emitChild(event) { emitTo(child, event) },
-    async runTurn(turn, { messageId, text, mutate }) {
-      h.turnStart(turn)
-      await h.beforeTool()
-      h.userMessage(messageId, text)
+    addSession(id, cwd = workspace) {
+      const extra = makeFakeSession(id, cwd)
+      sessionsById.set(id, extra)
+      return extra
+    },
+    async runTurnFor(target, turn, { messageId, text, mutate }) {
+      append(target, 'turn/start', { turn })
+      const handler = handlers.get('tools/pre-execute')
+      assert.ok(handler !== undefined, 'tools/pre-execute handler must be installed')
+      await handler({ agent: { id: target.id } }, async () => ({ kind: 'allow' }))
+      append(target, 'user/message', {
+        id: messageId, role: 'user', content: [{ type: 'text', text }], source: { kind: 'user' },
+      }, { surfaceOp: 'append' })
       if (mutate !== undefined) mutate()
-      h.turnEnd(turn)
-      await rollbackStatus({ sessionId: session.id })
+      append(target, 'turn/end', { turn, reason: { kind: 'completed' } })
+      await rollbackStatus({ sessionId: target.id })
+    },
+    async runTurn(turn, options) {
+      return h.runTurnFor(session, turn, options)
     },
     reinstall() {
       dispose()
@@ -467,6 +495,232 @@ test('resumed sessions that never fired session/created still wrap deriveMessage
     const derived = late.deriveMessages()
     assert.equal(derived.some((m) => m.id === 'board-rewind-old-1'), false)
     assert.equal(derived.some((m) => m.id === 'real-1'), true)
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('a plain non-Git workspace uses Shadow Git without creating a .git directory', async () => {
+  const h = makeHarness()
+  try {
+    const w = h.workspace
+    writeFileSync(path.join(w, 'a.txt'), 'before\n')
+    await h.runTurn(1, {
+      messageId: 'shadow-msg-1', text: 'shadow snapshot',
+      mutate() {
+        writeFileSync(path.join(w, 'a.txt'), 'after\n')
+        writeFileSync(path.join(w, 'added.txt'), 'created\n')
+      },
+    })
+
+    assert.equal(existsSync(path.join(w, '.git')), false, 'plain workspace must not gain a .git directory')
+    const status = await rollbackStatus({ sessionId: h.session.id })
+    const checkpoint = status.checkpoints.find((item) => item.turn === 1)
+    assert.ok(checkpoint !== undefined, 'turn 1 checkpoint exists')
+    assert.equal(checkpoint.sessionId, h.session.id)
+    assert.equal(checkpoint.workspaceRoot, w)
+    assert.equal(typeof checkpoint.changedCount, 'number')
+    assert.equal(typeof checkpoint.sizeBytes, 'number')
+    assert.equal(checkpoint.engine, hasGit ? 'shadow-git' : 'file-blobs')
+    assert.equal(status.storage.engine, hasGit ? 'shadow-git' : 'file-blobs')
+    assert.equal(typeof status.storage.root, 'string')
+    assert.ok(status.storage.totalCount >= 1)
+    assert.ok(status.storage.totalBytes > 0)
+
+    const listed = await rollbackTurnFiles({ sessionId: h.session.id, turn: 1 })
+    assert.deepEqual(
+      listed.files.map((item) => ({ path: item.path, change: item.change })),
+      [
+        { path: 'a.txt', change: 'modified' },
+        { path: 'added.txt', change: 'added' },
+      ],
+    )
+    const diff = await rollbackTurnDiff({ sessionId: h.session.id, turn: 1, path: 'a.txt' })
+    assert.equal(diff.change, 'modified')
+    assert.equal(diff.binary, false)
+    assert.match(diff.patch, /-before/)
+    assert.match(diff.patch, /\+after/)
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('rollbackStatus with cwd and repo scope aggregates checkpoints across sessions', async () => {
+  const h = makeHarness()
+  try {
+    const w = h.workspace
+    writeFileSync(path.join(w, 'a.txt'), 'a0\n')
+    writeFileSync(path.join(w, 'b.txt'), 'b0\n')
+    await h.runTurn(1, {
+      messageId: 'repo-msg-1', text: 'first session',
+      mutate() { writeFileSync(path.join(w, 'a.txt'), 'a1\n') },
+    })
+    const second = h.addSession('session-rollback-repo-two', w)
+    await h.runTurnFor(second, 1, {
+      messageId: 'repo-msg-2', text: 'second session',
+      mutate() { writeFileSync(path.join(w, 'b.txt'), 'b1\n') },
+    })
+
+    const sessionScoped = await rollbackStatus({ sessionId: h.session.id })
+    assert.equal(sessionScoped.checkpoints.length, 1, 'session scope keeps one session isolated')
+
+    const repo = await rollbackStatus({ cwd: w, scope: 'repo' })
+    assert.equal(repo.scope, 'repo')
+    assert.ok(repo.checkpoints.length >= 2)
+    assert.deepEqual(
+      new Set(repo.checkpoints.map((item) => item.sessionId)),
+      new Set([h.session.id, second.id]),
+    )
+    for (const item of repo.checkpoints) {
+      assert.equal(item.workspaceRoot, w)
+      assert.equal(typeof item.engine, 'string')
+      assert.equal(typeof item.changedCount, 'number')
+      assert.equal(typeof item.sizeBytes, 'number')
+    }
+    assert.equal(typeof repo.storage.engine, 'string')
+    assert.equal(typeof repo.storage.root, 'string')
+    assert.ok(repo.storage.totalCount >= 2)
+    assert.equal(typeof repo.storage.totalBytes, 'number')
+    assert.ok(repo.storage.totalBytes > 0)
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('rollbackRestoreFiles restores one file and a whole turn without truncating the conversation or consuming the checkpoint', async () => {
+  const h = makeHarness()
+  try {
+    const w = h.workspace
+    writeFileSync(path.join(w, 'a.txt'), 'before A\n')
+    writeFileSync(path.join(w, 'b.txt'), 'before B\n')
+    await h.runTurn(1, {
+      messageId: 'files-msg-1', text: 'edit two files',
+      mutate() {
+        writeFileSync(path.join(w, 'a.txt'), 'after A\n')
+        writeFileSync(path.join(w, 'b.txt'), 'after B\n')
+        writeFileSync(path.join(w, 'created.txt'), 'created in turn\n')
+      },
+    })
+
+    const status = await rollbackStatus({ sessionId: h.session.id })
+    const checkpoint = status.checkpoints.find((item) => item.turn === 1)
+    assert.ok(checkpoint !== undefined)
+    const eventsBefore = h.session.snapshotEvents().length
+    const surfaceBefore = h.session.surface.nodes.slice()
+    const rewindsBefore = rewindsSnapshot(h)
+
+    const single = await rollbackRestoreFiles({ sessionId: h.session.id, checkpointId: checkpoint.id, paths: ['a.txt'] })
+    assert.equal(single.checkpointId, checkpoint.id)
+    assert.deepEqual(single.restoredPaths.map((item) => item.replace(/\\/g, '/')), ['a.txt'])
+    assert.equal(readFileSync(path.join(w, 'a.txt'), 'utf8'), 'before A\n')
+    assert.equal(readFileSync(path.join(w, 'b.txt'), 'utf8'), 'after B\n')
+    assert.equal(readFileSync(path.join(w, 'created.txt'), 'utf8'), 'created in turn\n')
+    const afterSingle = await rollbackStatus({ sessionId: h.session.id })
+    assert.deepEqual(afterSingle.hiddenTurns, [])
+    assert.deepEqual(afterSingle.hiddenRanges ?? [], [])
+    assert.equal(h.session.snapshotEvents().length, eventsBefore, 'file restore appends no truncation marker')
+    assert.deepEqual(h.session.surface.nodes, surfaceBefore)
+    assert.equal(rewindsSnapshot(h), rewindsBefore, 'single-file restore writes no rewinds.json')
+
+    const whole = await rollbackRestoreFiles({ sessionId: h.session.id, checkpointId: checkpoint.id })
+    assert.equal(whole.checkpointId, checkpoint.id)
+    const wholePaths = whole.restoredPaths.map((item) => item.replace(/\\/g, '/'))
+    assert.ok(wholePaths.includes('a.txt'))
+    assert.ok(wholePaths.includes('b.txt'))
+    assert.equal(readFileSync(path.join(w, 'a.txt'), 'utf8'), 'before A\n')
+    assert.equal(readFileSync(path.join(w, 'b.txt'), 'utf8'), 'before B\n')
+    assert.equal(existsSync(path.join(w, 'created.txt')), false, 'whole-turn restore removes files created in the turn')
+    const afterWhole = await rollbackStatus({ sessionId: h.session.id })
+    assert.deepEqual(afterWhole.hiddenTurns, [])
+    assert.deepEqual(afterWhole.hiddenRanges ?? [], [])
+    assert.equal(h.session.snapshotEvents().length, eventsBefore)
+    assert.deepEqual(h.session.surface.nodes, surfaceBefore)
+    assert.ok(afterWhole.checkpoints.some((item) => item.id === checkpoint.id), 'checkpoint stays available after file restore')
+    assert.equal(rewindsSnapshot(h), rewindsBefore, 'whole-turn restore writes no rewinds.json')
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('rollbackDelete removes one checkpoint and rollbackClear empties a repository', async () => {
+  const h = makeHarness()
+  try {
+    const w = h.workspace
+    await h.runTurn(1, {
+      messageId: 'manage-msg-1', text: 'first',
+      mutate() { writeFileSync(path.join(w, 'one.txt'), '1\n') },
+    })
+    await h.runTurn(2, {
+      messageId: 'manage-msg-2', text: 'second',
+      mutate() { writeFileSync(path.join(w, 'two.txt'), '2\n') },
+    })
+
+    const before = await rollbackStatus({ sessionId: h.session.id })
+    assert.equal(before.checkpoints.length, 2)
+    const target = before.checkpoints.find((item) => item.turn === 1)
+    assert.ok(target !== undefined)
+    const deleted = await rollbackDelete({ sessionId: h.session.id, checkpointId: target.id })
+    assert.equal(deleted.deleted, true)
+    assert.equal(deleted.checkpointId, target.id)
+    assert.equal(typeof deleted.storage.totalCount, 'number')
+    const afterDelete = await rollbackStatus({ sessionId: h.session.id })
+    assert.deepEqual(afterDelete.checkpoints.map((item) => item.turn), [2])
+    assert.equal(afterDelete.checkpoints.some((item) => item.id === target.id), false)
+
+    const second = h.addSession('session-rollback-clear-two', w)
+    await h.runTurnFor(second, 1, {
+      messageId: 'manage-msg-3', text: 'other session',
+      mutate() { writeFileSync(path.join(w, 'three.txt'), '3\n') },
+    })
+    const repoBefore = await rollbackStatus({ cwd: w, scope: 'repo' })
+    assert.ok(repoBefore.checkpoints.length >= 2)
+
+    const cleared = await rollbackClear({ scope: 'repo', cwd: w })
+    assert.ok(cleared.removedCount >= 2)
+    assert.equal(cleared.storage.totalCount, 0)
+    const repoAfter = await rollbackStatus({ cwd: w, scope: 'repo' })
+    assert.equal(repoAfter.checkpoints.length, 0)
+    assert.equal(repoAfter.storage.totalCount, 0)
+
+    const expired = await rollbackClear({ expiredOnly: true })
+    assert.equal(typeof expired.removedCount, 'number')
+    assert.equal(typeof expired.storage.totalCount, 'number')
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('rollbackConfigGet/Set expose retention defaults, persist updates and reject invalid values with 400', async () => {
+  const h = makeHarness()
+  try {
+    const defaults = await rollbackConfigGet({})
+    assert.equal(defaults.maxCheckpoints, 24)
+    assert.equal(defaults.retentionDays, 30)
+    assert.equal(typeof defaults.storage.totalCount, 'number')
+
+    const updated = await rollbackConfigSet({ maxCheckpoints: 10, retentionDays: 7 })
+    assert.equal(updated.maxCheckpoints, 10)
+    assert.equal(updated.retentionDays, 7)
+    assert.equal(typeof updated.storage.totalCount, 'number')
+    const reread = await rollbackConfigGet({})
+    assert.equal(reread.maxCheckpoints, 10)
+    assert.equal(reread.retentionDays, 7)
+
+    for (const payload of [
+      { maxCheckpoints: 0 },
+      { maxCheckpoints: 999 },
+      { retentionDays: 0 },
+      { retentionDays: -1 },
+    ]) {
+      await assert.rejects(
+        rollbackConfigSet(payload),
+        (error) => error.status === 400,
+        'invalid config must be rejected with 400: ' + JSON.stringify(payload),
+      )
+    }
+    const unchanged = await rollbackConfigGet({})
+    assert.equal(unchanged.maxCheckpoints, 10)
+    assert.equal(unchanged.retentionDays, 7)
   } finally {
     h.cleanup()
   }

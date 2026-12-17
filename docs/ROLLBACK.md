@@ -5,9 +5,18 @@ Every user message has an **Undo to this point** action in its action row. Rewin
 ## What is recorded
 
 - `turn/start` stores the workspace baseline before the turn runs. `tools/pre-execute` waits for the baseline so tools cannot write before the snapshot exists. The turn-opening `user/message` is linked to the turn by message id, text and event seq. `turn/end` stores the final workspace state.
-- Checkpoints live under `DSH_HOME/plugin-data/dsh-git-board/rollback`, never inside the managed repository. Rewind ranges are stored beside them in `rewinds.json`.
-- The latest 24 active checkpoints per session are kept; rewound manifests are removed immediately once `rewinds.json` is written. Automatic garbage collection (on startup and throttled after pruning) removes checkpoints older than 30 days (preserving `rewinds.json`) and reclaims unreferenced blobs past their grace window. Content-addressed blobs avoid duplicating identical files.
+- Checkpoints, manifests and `rewinds.json` live under `DSH_HOME/plugin-data/dsh-git-board/rollback`, never inside the managed repository.
+- When `git` is available, turns are captured by the Shadow Git engine: one bare repository per workspace under `DSH_HOME/plugin-data/dsh-git-board/rollback/shadow-git/<workspace-hash>.git`, driven with explicit `--git-dir` and `--work-tree`. Plain non-Git directories get Git-native snapshots, per-turn diffs and file restore without ever creating a `.git` directory inside the workspace. Existing Git repositories use the same shadow store with zero intrusion: their own `.git`, index, refs and hooks are not written.
+- When `git` is unavailable the engine degrades to content-addressed `file-blobs`; checkpoints written by the old `file-blobs` engine remain readable and restorable. Each checkpoint records its `engine`, `workspaceRoot`, `changedCount` and `sizeBytes`, and status responses expose `storage: { engine, root, totalCount, totalBytes }`.
+- The latest 24 active checkpoints per session are kept and checkpoints older than 30 days expire. Both defaults are configurable through `rollbackConfigSet` and persisted in `config.json` under the rollback data directory (`DSH_HOME/plugin-data/dsh-git-board/rollback/config.json`); `rollbackConfigGet` reads the effective values. Rewound manifests are removed immediately once `rewinds.json` is written. Automatic garbage collection (on startup and throttled after pruning) removes expired checkpoints (preserving `rewinds.json`) and reclaims unreferenced objects/blobs past their grace window. Content addressing avoids duplicating identical files.
 - Scope: regular files and symlinks under the session working directory. Omitted: `.git`, `.hg`, `.svn`, `node_modules`, `.tmp`, `.venv`, caches, `dist` / `build` / `target`, `backup-*` directories, and files larger than 8 MiB.
+
+## Managing checkpoints
+
+- `rollbackStatus({ sessionId })` lists checkpoints for one session. `rollbackStatus({ cwd, scope: 'repo' })` aggregates every session that ran under the same workspace, and reports `scope` plus `storage.totalCount` / `storage.totalBytes`.
+- `rollbackRestoreFiles` restores one file (`paths: ['a.txt']`) or the whole turn (omit `paths`) from a checkpoint's baseline, without truncating the conversation or writing `rewinds.json`; the checkpoint itself stays available.
+- `rollbackDelete` removes a single checkpoint. `rollbackClear` removes checkpoints for a session, a repository (`cwd` + `scope: 'repo'`) or everything (`scope: 'all'`); passing `expiredOnly: true` only removes checkpoints past the retention window.
+- `rollbackConfigSet` updates `maxCheckpoints` or `retentionDays` (defaults 24 / 30). Out-of-range or non-positive values are rejected with HTTP 400.
 
 ## Rewind rules
 
@@ -19,10 +28,17 @@ Every user message has an **Undo to this point** action in its action row. Rewin
 
 ## Host APIs
 
-| Method | Purpose |
-| --- | --- |
-| `rollbackStatus` | Report available checkpoints, message ids/texts, and persisted hidden turn ranges. |
-| `rollbackToPoint` | Restore files through the target message/turn, truncate the conversation at that message, and return the message text and hidden turns. |
-| `rollbackRestore` | Compatibility alias for `rollbackToPoint` (defaults to the latest completed turn). |
+| Method | Kind | Purpose |
+| --- | --- | --- |
+| `rollbackStatus` | read | Report available checkpoints (including `sessionId`, `workspaceRoot`, `engine`, `changedCount`, `sizeBytes`), message ids/texts, persisted hidden turn ranges, `scope`, and `storage`. Accepts `sessionId`, or `cwd` + `scope: 'repo'` to aggregate across sessions. |
+| `rollbackTurnFiles` | read | List files added, modified or deleted by one turn. |
+| `rollbackTurnDiff` | read | Return the per-turn diff patch for one path. |
+| `rollbackToPoint` | write | Restore files through the target message/turn, truncate the conversation at that message, and return the message text and hidden turns. |
+| `rollbackRestore` | write | Compatibility alias for `rollbackToPoint` (defaults to the latest completed turn). |
+| `rollbackRestoreFiles` | write | Restore only files (single path in `paths` or the whole turn) from a checkpoint; never truncates the conversation or writes `rewinds.json`. |
+| `rollbackDelete` | write | Delete one checkpoint and return `{ deleted, checkpointId, storage }`. |
+| `rollbackClear` | write | Remove checkpoints by `sessionId` or by `cwd` with `scope: 'session' \| 'repo' \| 'all'`; `expiredOnly: true` limits removal to expired checkpoints. Returns `{ removedCount, storage }`. |
+| `rollbackConfigGet` | read | Read the retention policy `{ maxCheckpoints, retentionDays, storage }`. |
+| `rollbackConfigSet` | write | Update `maxCheckpoints` and/or `retentionDays`; invalid values are rejected with HTTP 400. Returns `{ maxCheckpoints, retentionDays, storage }`. |
 
-All methods use the routed POST transport and trust fence. `rollbackToPoint` and `rollbackRestore` are writes and enter the per-repository write queue.
+All methods use the routed POST transport and trust fence. `rollbackToPoint`, `rollbackRestore`, `rollbackRestoreFiles`, `rollbackDelete`, `rollbackClear` and `rollbackConfigSet` are writes: they are listed in `WRITE_METHODS` and enter the write queue. `rollbackStatus`, `rollbackTurnFiles`, `rollbackTurnDiff` and `rollbackConfigGet` are read-only and stay outside `WRITE_METHODS`.

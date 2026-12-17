@@ -647,6 +647,60 @@ window.__ModuleLoader__.load({
       'checkpoints.modified': '修改',
       'checkpoints.deleted': '删除',
       'checkpoints.changed': '变更',
+      'checkpoints.tabCount': '检查点 {n}',
+      'checkpoints.scope.session': '当前会话',
+      'checkpoints.scope.repo': '本仓库全部',
+      'checkpoints.emptyRepo': '本仓库还没有对话检查点',
+      'checkpoints.storageHint': '快照存储占用',
+      'checkpoints.engineShadowGit': 'Shadow Git',
+      'checkpoints.engineFiles': '文件快照',
+      'checkpoints.clear': '清空',
+      'checkpoints.clearing': '清理中…',
+      'checkpoints.clearConfirmSession': '清空当前会话的全部检查点？此操作不可撤销。',
+      'checkpoints.clearConfirmRepo': '清空本仓库的全部检查点？此操作不可撤销。',
+      'checkpoints.clearConfirm': '确认清空',
+      'checkpoints.cleared': '已清理 {n} 个检查点',
+      'checkpoints.restoreFiles': '仅恢复文件',
+      'checkpoints.restoreBusy': '恢复中…',
+      'checkpoints.restoreFile': '恢复',
+      'checkpoints.restored': '已恢复 {n} 个文件',
+      'checkpoints.copyPatch': '复制 Patch',
+      'checkpoints.copyBusy': '复制中…',
+      'checkpoints.patchCopied': '已复制 {n} 个文件的 Patch',
+      'checkpoints.delete': '删除',
+      'checkpoints.deleteBusy': '删除中…',
+      'checkpoints.deletedNote': '已删除检查点',
+      'checkpoints.rewindOtherSession': '需在对应会话内执行',
+      'checkpoints.staged': '已暂存本轮 {n} 个文件',
+      'checkpoints.stagedFilled': '已暂存本轮 {n} 个文件，并填入提交信息',
+      'checkpoints.stageFailed': '暂存本轮失败：',
+      'checkpoints.rewindFailed': '回退失败：',
+      'checkpoints.restoreFailed': '恢复检查点失败：',
+      'checkpoints.patchFailed': '复制 Patch 失败：',
+      'checkpoints.deleteFailed': '删除检查点失败：',
+      'checkpoints.clearFailed': '清空检查点失败：',
+      'settings.checkpoints.title': '对话检查点管理',
+      'settings.checkpoints.loading': '正在读取检查点配置…',
+      'settings.checkpoints.storage': '存储目录',
+      'settings.checkpoints.copyPath': '复制路径',
+      'settings.checkpoints.pathCopied': '已复制存储路径',
+      'settings.checkpoints.stats': '快照统计',
+      'settings.checkpoints.countN': '{n} 条快照',
+      'settings.checkpoints.engine': '存储引擎',
+      'settings.checkpoints.engineShadowGit': 'Shadow Git',
+      'settings.checkpoints.engineFiles': '文件快照',
+      'settings.checkpoints.maxLabel': '每会话最大保留条数',
+      'settings.checkpoints.maxHint': '5–100，默认 24',
+      'settings.checkpoints.retentionLabel': '自动清理过期天数',
+      'settings.checkpoints.retentionHint': '1–365，默认 30',
+      'settings.checkpoints.saved': '检查点设置已保存',
+      'settings.checkpoints.saveFailed': '保存检查点设置失败：',
+      'settings.checkpoints.loadFailed': '读取检查点设置失败：',
+      'settings.checkpoints.cleanupExpired': '清理过期快照',
+      'settings.checkpoints.clearAll': '清空全部快照',
+      'settings.checkpoints.clearAllConfirm': '确认清空全部快照？所有会话的检查点都会被删除，且不可恢复。',
+      'settings.checkpoints.confirm': '确认清空',
+      'settings.checkpoints.cleared': '已清理 {n} 个检查点',
     }
 
     const EN = {
@@ -1187,6 +1241,60 @@ window.__ModuleLoader__.load({
       'checkpoints.modified': 'Modified',
       'checkpoints.deleted': 'Deleted',
       'checkpoints.changed': 'Changed',
+      'checkpoints.tabCount': 'Checkpoints {n}',
+      'checkpoints.scope.session': 'Current session',
+      'checkpoints.scope.repo': 'All in this repo',
+      'checkpoints.emptyRepo': 'No turn checkpoints in this repository yet',
+      'checkpoints.storageHint': 'Snapshot storage usage',
+      'checkpoints.engineShadowGit': 'Shadow Git',
+      'checkpoints.engineFiles': 'File snapshots',
+      'checkpoints.clear': 'Clear',
+      'checkpoints.clearing': 'Clearing…',
+      'checkpoints.clearConfirmSession': 'Clear all checkpoints for this session? This cannot be undone.',
+      'checkpoints.clearConfirmRepo': 'Clear all checkpoints in this repository? This cannot be undone.',
+      'checkpoints.clearConfirm': 'Clear now',
+      'checkpoints.cleared': 'Removed {n} checkpoints',
+      'checkpoints.restoreFiles': 'Restore files only',
+      'checkpoints.restoreBusy': 'Restoring…',
+      'checkpoints.restoreFile': 'Restore',
+      'checkpoints.restored': 'Restored {n} files',
+      'checkpoints.copyPatch': 'Copy patch',
+      'checkpoints.copyBusy': 'Copying…',
+      'checkpoints.patchCopied': 'Copied patch for {n} files',
+      'checkpoints.delete': 'Delete',
+      'checkpoints.deleteBusy': 'Deleting…',
+      'checkpoints.deletedNote': 'Checkpoint deleted',
+      'checkpoints.rewindOtherSession': 'Run this from its own session',
+      'checkpoints.staged': 'Staged {n} files from this turn',
+      'checkpoints.stagedFilled': 'Staged {n} files from this turn and filled the commit message',
+      'checkpoints.stageFailed': 'Failed to stage this turn: ',
+      'checkpoints.rewindFailed': 'Failed to rewind: ',
+      'checkpoints.restoreFailed': 'Failed to restore checkpoint: ',
+      'checkpoints.patchFailed': 'Failed to copy patch: ',
+      'checkpoints.deleteFailed': 'Failed to delete checkpoint: ',
+      'checkpoints.clearFailed': 'Failed to clear checkpoints: ',
+      'settings.checkpoints.title': 'Conversation checkpoint management',
+      'settings.checkpoints.loading': 'Loading checkpoint settings…',
+      'settings.checkpoints.storage': 'Storage directory',
+      'settings.checkpoints.copyPath': 'Copy path',
+      'settings.checkpoints.pathCopied': 'Storage path copied',
+      'settings.checkpoints.stats': 'Snapshot usage',
+      'settings.checkpoints.countN': '{n} snapshots',
+      'settings.checkpoints.engine': 'Storage engine',
+      'settings.checkpoints.engineShadowGit': 'Shadow Git',
+      'settings.checkpoints.engineFiles': 'File snapshots',
+      'settings.checkpoints.maxLabel': 'Max checkpoints kept per session',
+      'settings.checkpoints.maxHint': '5–100, default 24',
+      'settings.checkpoints.retentionLabel': 'Auto-cleanup expired after (days)',
+      'settings.checkpoints.retentionHint': '1–365, default 30',
+      'settings.checkpoints.saved': 'Checkpoint settings saved',
+      'settings.checkpoints.saveFailed': 'Failed to save checkpoint settings: ',
+      'settings.checkpoints.loadFailed': 'Failed to load checkpoint settings: ',
+      'settings.checkpoints.cleanupExpired': 'Clean up expired snapshots',
+      'settings.checkpoints.clearAll': 'Clear all snapshots',
+      'settings.checkpoints.clearAllConfirm': 'Clear all snapshots? Checkpoints from every session will be deleted permanently.',
+      'settings.checkpoints.confirm': 'Clear all',
+      'settings.checkpoints.cleared': 'Removed {n} checkpoints',
     }
 
     /* Additional locale dictionaries (optional). This plugin ships complete
@@ -1258,6 +1366,21 @@ window.__ModuleLoader__.load({
         const value = values[key]
         return value === undefined ? match : String(value)
       })
+    }
+
+    /* Checkpoint storage is reported in bytes; show a short human size in the
+       toolbar and the settings block (1.8 MB, 320 KB, …). */
+    function formatCheckpointBytes(bytes) {
+      const raw = typeof bytes === 'number' && isFinite(bytes) && bytes > 0 ? bytes : 0
+      if (raw < 1024) return String(Math.round(raw)) + ' B'
+      const units = ['KB', 'MB', 'GB', 'TB']
+      let value = raw / 1024
+      let unit = 0
+      while (value >= 1024 && unit < units.length - 1) {
+        value /= 1024
+        unit += 1
+      }
+      return (value >= 10 ? value.toFixed(0) : value.toFixed(1)) + ' ' + units[unit]
     }
 
     /* ---- multi-select shared helpers (selection episode, issue #13) ---- */
@@ -4378,6 +4501,81 @@ window.__ModuleLoader__.load({
             E('span', { className: 'board-foldTitle' }, t(titleKey))),
           open ? E('div', { className: 'board-stack' }, body) : null)
       }
+      /* ---- conversation checkpoint management (settings card) ---- */
+      const [cpConfig, setCpConfig] = useState(null)
+      const [cpDraft, setCpDraft] = useState({ maxCheckpoints: '', retentionDays: '' })
+      const [cpLoading, setCpLoading] = useState(true)
+      const [cpBusy, setCpBusy] = useState(false)
+      const [cpNote, setCpNote] = useState(null)
+      const [cpConfirmAll, setCpConfirmAll] = useState(false)
+      const loadCheckpointConfig = async () => {
+        setCpLoading(true)
+        try {
+          const data = await request('rollbackConfigGet', {})
+          const max = data !== null && typeof data === 'object' && typeof data.maxCheckpoints === 'number' ? data.maxCheckpoints : 24
+          const days = data !== null && typeof data === 'object' && typeof data.retentionDays === 'number' ? data.retentionDays : 30
+          const storage = data !== null && typeof data === 'object' && data.storage !== null && typeof data.storage === 'object' ? data.storage : null
+          setCpConfig({ maxCheckpoints: max, retentionDays: days, storage: storage })
+          setCpDraft({ maxCheckpoints: String(max), retentionDays: String(days) })
+        } catch (caught) {
+          setCpNote({ tone: 'error', text: t('settings.checkpoints.loadFailed') + (caught instanceof Error ? caught.message : String(caught)) })
+          /* Keep the controls usable with the documented defaults. */
+          setCpConfig((prev) => prev !== null ? prev : { maxCheckpoints: 24, retentionDays: 30, storage: null })
+          setCpDraft((prev) => prev.maxCheckpoints === '' ? { maxCheckpoints: '24', retentionDays: '30' } : prev)
+        } finally {
+          setCpLoading(false)
+        }
+      }
+      useEffect(() => {
+        void loadCheckpointConfig()
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [])
+      const saveCheckpointConfig = async (field, raw) => {
+        if (cpBusy === true) return
+        const spec = field === 'maxCheckpoints' ? { min: 5, max: 100, fallback: 24 } : { min: 1, max: 365, fallback: 30 }
+        const baseConfig = cpConfig === null ? { maxCheckpoints: 24, retentionDays: 30, storage: null } : cpConfig
+        const current = typeof baseConfig[field] === 'number' ? baseConfig[field] : spec.fallback
+        const parsed = Number.parseInt(String(raw).trim(), 10)
+        const value = Number.isFinite(parsed) ? Math.min(spec.max, Math.max(spec.min, parsed)) : current
+        setCpDraft((prev) => Object.assign({}, prev, { [field]: String(value) }))
+        if (value === baseConfig[field]) return
+        setCpBusy(true)
+        try {
+          const payload = {}
+          payload[field] = value
+          const data = await request('rollbackConfigSet', payload)
+          const next = {
+            maxCheckpoints: data !== null && typeof data === 'object' && typeof data.maxCheckpoints === 'number' ? data.maxCheckpoints : (field === 'maxCheckpoints' ? value : baseConfig.maxCheckpoints),
+            retentionDays: data !== null && typeof data === 'object' && typeof data.retentionDays === 'number' ? data.retentionDays : (field === 'retentionDays' ? value : baseConfig.retentionDays),
+            storage: data !== null && typeof data === 'object' && data.storage !== null && typeof data.storage === 'object' ? data.storage : baseConfig.storage,
+          }
+          setCpConfig(next)
+          setCpDraft({ maxCheckpoints: String(next.maxCheckpoints), retentionDays: String(next.retentionDays) })
+          setCpNote({ tone: 'ok', text: t('settings.checkpoints.saved') })
+        } catch (caught) {
+          setCpNote({ tone: 'error', text: t('settings.checkpoints.saveFailed') + (caught instanceof Error ? caught.message : String(caught)) })
+          setCpDraft({ maxCheckpoints: String(baseConfig.maxCheckpoints), retentionDays: String(baseConfig.retentionDays) })
+        } finally {
+          setCpBusy(false)
+        }
+      }
+      const clearCheckpointSnapshots = async (all) => {
+        if (cpBusy === true) return
+        setCpBusy(true)
+        try {
+          const data = await request('rollbackClear', all === true ? { scope: 'all' } : { expiredOnly: true })
+          const removed = data !== null && typeof data === 'object' && typeof data.removedCount === 'number' ? data.removedCount : 0
+          const baseConfig = cpConfig === null ? { maxCheckpoints: 24, retentionDays: 30, storage: null } : cpConfig
+          const storage = data !== null && typeof data === 'object' && data.storage !== null && typeof data.storage === 'object' ? data.storage : baseConfig.storage
+          setCpConfig(Object.assign({}, baseConfig, { storage: storage }))
+          setCpConfirmAll(false)
+          setCpNote({ tone: 'ok', text: fill(t('settings.checkpoints.cleared'), { n: removed }) })
+        } catch (caught) {
+          setCpNote({ tone: 'error', text: t('checkpoints.clearFailed') + (caught instanceof Error ? caught.message : String(caught)) })
+        } finally {
+          setCpBusy(false)
+        }
+      }
       const flush = () => {
         pendingFlush.current = null
         /* The pending TARGET per field, not "whatever the render-time intent
@@ -4790,7 +4988,86 @@ window.__ModuleLoader__.load({
           }
           return textRow('commitReasoning', 'settings.commit.reasoning', 'settings.commit.reasoningHint', 60, false)
         })(),
-        textRow('commitPrompt', 'settings.commit.prompt', 'settings.commit.promptHint', 2000, true))))
+        textRow('commitPrompt', 'settings.commit.prompt', 'settings.commit.promptHint', 2000, true)),
+        /* Section 5 — conversation checkpoint management (storage, retention,
+           bulk cleanup). Reads rollbackConfigGet on mount. */
+        (() => {
+          const cfg = cpConfig
+          const storage = cfg === null ? null : cfg.storage
+          const storagePath = storage !== null && typeof storage.root === 'string' ? storage.root : ''
+          const totalCount = storage !== null && typeof storage.totalCount === 'number' ? storage.totalCount : 0
+          const totalBytes = storage !== null && typeof storage.totalBytes === 'number' ? storage.totalBytes : 0
+          const engineKnown = storage !== null && typeof storage.engine === 'string' && storage.engine !== ''
+          const engineLabel = engineKnown === true
+            ? t(storage.engine.toLowerCase().indexOf('git') >= 0 ? 'settings.checkpoints.engineShadowGit' : 'settings.checkpoints.engineFiles')
+            : '—'
+          return fold('settings.checkpoints.title',
+            E('div', { className: 'board-cp-settings', 'data-cp-settings': '' },
+              cpLoading === true && cfg === null ? E('div', { className: 'board-settings-note' }, t('settings.checkpoints.loading')) : null,
+              E('div', { className: 'board-cp-setting-line' },
+                E('span', { className: 'board-cp-setting-key' }, t('settings.checkpoints.storage')),
+                E('span', { className: 'board-cp-setting-path', title: storagePath }, storagePath === '' ? '—' : storagePath),
+                E('button', {
+                  type: 'button', className: 'board-btn board-btn-small',
+                  disabled: storagePath === '',
+                  onClick: () => { copyText(storagePath); setCpNote({ tone: 'ok', text: t('settings.checkpoints.pathCopied') }) },
+                }, t('settings.checkpoints.copyPath'))),
+              E('div', { className: 'board-cp-setting-line' },
+                E('span', { className: 'board-cp-setting-key' }, t('settings.checkpoints.stats')),
+                E('span', { className: 'board-cp-setting-value' }, fill(t('settings.checkpoints.countN'), { n: totalCount }) + ' · ' + formatCheckpointBytes(totalBytes))),
+              E('div', { className: 'board-cp-setting-line' },
+                E('span', { className: 'board-cp-setting-key' }, t('settings.checkpoints.engine')),
+                E('span', { className: 'board-cp-setting-value' }, engineLabel)),
+              E('div', { className: 'board-cp-setting-fields' },
+                E('label', { className: 'board-cp-field' },
+                  E('span', { className: 'board-cp-field-label' }, t('settings.checkpoints.maxLabel')),
+                  E('input', {
+                    type: 'number', className: 'board-input board-settings-input', min: 5, max: 100, step: 1,
+                    value: cpDraft.maxCheckpoints, disabled: cpBusy === true,
+                    'aria-label': t('settings.checkpoints.maxLabel'),
+                    onChange: (event) => setCpDraft((prev) => Object.assign({}, prev, { maxCheckpoints: event.target.value })),
+                    onBlur: () => { void saveCheckpointConfig('maxCheckpoints', cpDraft.maxCheckpoints) },
+                    onKeyDown: (event) => { if (event.key === 'Enter') event.currentTarget.blur() },
+                  }),
+                  E('span', { className: 'board-settings-subnote' }, t('settings.checkpoints.maxHint'))),
+                E('label', { className: 'board-cp-field' },
+                  E('span', { className: 'board-cp-field-label' }, t('settings.checkpoints.retentionLabel')),
+                  E('input', {
+                    type: 'number', className: 'board-input board-settings-input', min: 1, max: 365, step: 1,
+                    value: cpDraft.retentionDays, disabled: cpBusy === true,
+                    'aria-label': t('settings.checkpoints.retentionLabel'),
+                    onChange: (event) => setCpDraft((prev) => Object.assign({}, prev, { retentionDays: event.target.value })),
+                    onBlur: () => { void saveCheckpointConfig('retentionDays', cpDraft.retentionDays) },
+                    onKeyDown: (event) => { if (event.key === 'Enter') event.currentTarget.blur() },
+                  }),
+                  E('span', { className: 'board-settings-subnote' }, t('settings.checkpoints.retentionHint')))),
+              E('div', { className: 'board-cp-setting-actions' },
+                E('button', {
+                  type: 'button', className: 'board-btn board-btn-small',
+                  disabled: cpBusy === true,
+                  onClick: () => { void clearCheckpointSnapshots(false) },
+                }, t('settings.checkpoints.cleanupExpired')),
+                E('button', {
+                  type: 'button', className: 'board-btn board-btn-small board-btn-danger',
+                  disabled: cpBusy === true,
+                  onClick: () => setCpConfirmAll(true),
+                }, t('settings.checkpoints.clearAll'))),
+              cpConfirmAll === true ? E('div', { className: 'board-cp-setting-confirm', role: 'alert' },
+                E('span', { className: 'board-cp-confirm-text' }, t('settings.checkpoints.clearAllConfirm')),
+                E('button', {
+                  type: 'button', className: 'board-btn board-btn-small board-btn-danger',
+                  disabled: cpBusy === true,
+                  onClick: () => { void clearCheckpointSnapshots(true) },
+                }, t('settings.checkpoints.confirm')),
+                E('button', {
+                  type: 'button', className: 'board-btn board-btn-small',
+                  disabled: cpBusy === true,
+                  onClick: () => setCpConfirmAll(false),
+                }, t('confirm.cancel'))) : null,
+              cpNote === null ? null : E('div', {
+                className: 'board-cp-setting-note' + (cpNote.tone === 'ok' ? ' board-cp-setting-note-ok' : cpNote.tone === 'error' ? ' board-cp-setting-note-error' : ''),
+              }, cpNote.text)))
+        })()))
     }
 
     function RailSettings(props) {
@@ -6140,6 +6417,20 @@ window.__ModuleLoader__.load({
       /* The fixed route a failed call actually used, when the settings card
          pinned one (issue #36). Non-null only after a failure. */
       const [aiFixed, setAiFixed] = useState(null)
+      /* Staging a checkpoint turn may prefill an EMPTY commit box. Panel owns
+         the checkpoint list, so it reaches the message state through this
+         ref; a non-empty draft is never overwritten (returns false). */
+      useEffect(() => {
+        const target = props.prefillRef
+        if (target === undefined || target === null) return undefined
+        target.current = (text) => {
+          if (message !== '') return false
+          setMessage(text)
+          setAiNote(null)
+          return true
+        }
+        return () => { if (target.current !== null) target.current = null }
+      }, [message, props.prefillRef])
       // 'flat' keeps git's own grouping (staged / changes / untracked); 'dir'
       // clusters each group's files under their folder, the way "Group by:
       // Directory" does in an IDE. Folders are addressed by <group>|<dir>, so a
@@ -6522,37 +6813,43 @@ window.__ModuleLoader__.load({
       // Folding hides the FILE LIST only. The commit box is the panel's primary
       // action and used to vanish together with the list, leaving an empty pane
       // with no way to commit anything (reported on v0.3.5).
+      /* One folding arrow + two sibling tabs. The old header repeated "变更"
+         (toggle label + segmented control) and kept the changes title above
+         the checkpoint list; now the active tab IS the pane title, and the ⋯
+         menu only exists while the changes tab is active. */
       const isCheckpointsMode = props.changesMode === 'checkpoints'
-      const modeToggle = props.onChangesMode === undefined ? null : E('div', { className: 'board-seg board-cp-seg' },
+      const checkpointsCount = typeof props.checkpointsCount === 'number' ? props.checkpointsCount : 0
+      const foldToggle = E('button', {
+        type: 'button', className: 'board-section-toggle board-changes-fold',
+        'aria-expanded': collapsed ? 'false' : 'true',
+        title: t('changes.title'), 'aria-label': t('changes.title'),
+        onClick: () => setCollapsed((value) => !value),
+      }, E('span', { className: 'board-chevron' + (collapsed ? '' : ' board-chevron-open') }, E(Icon, { name: 'chevron', size: 12 })))
+      const modeTabs = props.onChangesMode === undefined ? null : E('div', { className: 'board-seg board-cp-seg board-changes-tabs', role: 'tablist' },
         E('button', {
-          type: 'button',
+          type: 'button', role: 'tab',
           className: 'board-seg-item',
           'data-active': isCheckpointsMode ? 'false' : 'true',
+          'aria-selected': isCheckpointsMode ? 'false' : 'true',
           onClick: () => props.onChangesMode('changes'),
-        }, t('changes.title')),
+        }, fill(t('seg.changes'), { n: total })),
         E('button', {
-          type: 'button',
+          type: 'button', role: 'tab',
           className: 'board-seg-item',
           'data-active': isCheckpointsMode ? 'true' : 'false',
+          'aria-selected': isCheckpointsMode ? 'true' : 'false',
           onClick: () => props.onChangesMode('checkpoints'),
-        }, t('checkpoints.tab') + (typeof props.checkpointsCount === 'number' && props.checkpointsCount > 0 ? ' ' + String(props.checkpointsCount) : '')))
+        }, fill(t('checkpoints.tabCount'), { n: checkpointsCount })))
+      const compactBar = props.hideHeader === true && modeTabs !== null ? E('div', { className: 'board-cp-compact-bar' }, foldToggle, modeTabs) : null
       const head = props.hideHeader === true ? null : E('div', { className: 'board-section-head board-changes-head' },
-        E('button', {
-          type: 'button', className: 'board-section-toggle',
-          onClick: () => setCollapsed((value) => !value),
-        },
-          E('span', { className: 'board-chevron' + (collapsed ? '' : ' board-chevron-open') }, E(Icon, { name: 'chevron', size: 12 })),
-          E('span', null, t('changes.title')),
-          E('span', { className: 'board-count' }, String(total))),
-        modeToggle,
+        foldToggle,
+        modeTabs,
         E('span', { className: 'board-topbar-spacer' }),
         /* The four header toggles (group-by / expand / fold / ignored) moved
            INTO the ⋯ menu (v0.16.1, user request): one consistent entry point
            instead of five small buttons, same actions, same state. */
         isCheckpointsMode || props.onMoreMenu === undefined ? null : E('button', {
           type: 'button',
-          /* Same 24px footprint and 15px glyph as the rail buttons above — the
-             user asked for one consistent size across both rows. */
           className: 'board-icon-btn',
           title: t('toolbar.more'),
           'data-action': 'more',
@@ -6570,14 +6867,14 @@ window.__ModuleLoader__.load({
       if (isCheckpointsMode) {
         return E('div', { className: 'board-changes', ref: changesHostRef },
           head,
-          props.hideHeader === true && modeToggle !== null ? E('div', { className: 'board-cp-compact-bar' }, modeToggle) : null,
+          compactBar,
           E('div', { className: 'board-changes-body' },
             collapsed ? null : props.checkpointsBody))
       }
       return E('div', { className: 'board-changes', ref: changesHostRef },
         aiConfirmDialog,
         head,
-        props.hideHeader === true && modeToggle !== null ? E('div', { className: 'board-cp-compact-bar' }, modeToggle) : null,
+        compactBar,
         E('div', { className: 'board-changes-body' },
           E('div', {
             className: 'board-changes-list', ref: changesScrollRef,
@@ -8553,42 +8850,84 @@ window.__ModuleLoader__.load({
         setDiffPath(null)
       }, [])
       /* ---- conversation checkpoints (rollback integration) ---- */
+      const hasActiveSession = typeof scope.sessionId === 'string' && scope.sessionId !== '' && scope.sessionId !== 'default'
+      const checkpointsSessionId = typeof scope.sessionId === 'string' ? scope.sessionId : 'default'
+      /* Repository-scope checkpoint calls need an actual checkout: the picked
+         repo root when there is one, otherwise the workspace cwd. */
+      const rollbackCwd = repoRoot !== null ? repoRoot : (typeof scope.cwd === 'string' && scope.cwd !== '' ? scope.cwd : undefined)
       const [changesMode, setChangesMode] = useState('changes')
+      const [checkpointsScope, setCheckpointsScope] = useState(() => (hasActiveSession ? 'session' : 'repo'))
       const [checkpoints, setCheckpoints] = useState([])
+      const [checkpointsStorage, setCheckpointsStorage] = useState(null)
       const [checkpointsLoading, setCheckpointsLoading] = useState(false)
       const [expandedCheckpointId, setExpandedCheckpointId] = useState(null)
       const [checkpointFiles, setCheckpointFiles] = useState(() => ({}))
       const [checkpointFilesLoading, setCheckpointFilesLoading] = useState(() => ({}))
-      const [checkpointBusyId, setCheckpointBusyId] = useState(null)
+      /* { id, kind } while one checkpoint action is in flight, so the pressed
+         button (and only it) can show its busy label. */
+      const [checkpointBusy, setCheckpointBusy] = useState(null)
+      const [checkpointConfirmClear, setCheckpointConfirmClear] = useState(false)
+      const [checkpointClearing, setCheckpointClearing] = useState(false)
+      /* Filled by ChangesPanel: sets the commit message only while it is empty. */
+      const commitPrefillRef = useRef(null)
+
+      /* A standalone panel has no session context: use the repository scope
+         instead of showing the old "session only" empty page. */
+      useEffect(() => {
+        if (hasActiveSession !== true && checkpointsScope !== 'repo') setCheckpointsScope('repo')
+      }, [hasActiveSession, checkpointsScope])
+
+      useEffect(() => {
+        setExpandedCheckpointId(null)
+        setCheckpointConfirmClear(false)
+      }, [checkpointsScope])
+
+      const checkpointOwnerSession = useCallback((checkpoint) => {
+        if (checkpoint !== null && checkpoint !== undefined && typeof checkpoint.sessionId === 'string' && checkpoint.sessionId !== '') return checkpoint.sessionId
+        return checkpointsSessionId
+      }, [checkpointsSessionId])
+
+      const failCheckpoint = useCallback((prefixKey, caught) => {
+        setErrorCode(null)
+        setError(t(prefixKey) + (caught instanceof Error ? caught.message : String(caught)))
+      }, [t])
 
       const loadCheckpoints = useCallback(async () => {
-        if (typeof sessionId !== 'string' || sessionId === '') {
+        const useSession = checkpointsScope === 'session' && hasActiveSession === true
+        if (useSession !== true && (rollbackCwd === undefined || rollbackCwd === '')) {
           setCheckpoints([])
           return
         }
         setCheckpointsLoading(true)
         try {
-          const data = await request('rollbackStatus', { sessionId: sessionId })
+          const query = useSession === true
+            ? { sessionId: checkpointsSessionId, scope: 'session' }
+            : { cwd: rollbackCwd, scope: 'repo' }
+          const data = await request('rollbackStatus', query)
           const raw = data !== null && typeof data === 'object' && Array.isArray(data.checkpoints) ? data.checkpoints : []
-          const active = raw.filter((item) => item && item.closedAt !== null && item.closedAt !== undefined && !item.rewoundAt && !item.restoredAt)
+          /* closedAt is absent from the repo listing contract, so only an
+             explicit null (turn still open) is skipped. */
+          const active = raw.filter((item) => item && (item.closedAt === undefined || item.closedAt !== null) && !item.rewoundAt && !item.restoredAt)
           setCheckpoints(active)
+          setCheckpointsStorage(data !== null && typeof data === 'object' && data.storage !== null && typeof data.storage === 'object' ? data.storage : null)
         } catch (caught) {
           setErrorCode(null)
           setError(caught instanceof Error ? caught.message : String(caught))
         } finally {
           setCheckpointsLoading(false)
         }
-      }, [sessionId])
+      }, [checkpointsScope, hasActiveSession, checkpointsSessionId, rollbackCwd])
 
       useEffect(() => {
         if (changesMode === 'checkpoints') void loadCheckpoints()
       }, [changesMode, loadCheckpoints])
 
-      const loadCheckpointFiles = useCallback(async (checkpointId) => {
-        if (typeof sessionId !== 'string' || sessionId === '' || !checkpointId) return []
+      const loadCheckpointFiles = useCallback(async (checkpointId, ownerSessionId) => {
+        const sid = typeof ownerSessionId === 'string' && ownerSessionId !== '' ? ownerSessionId : checkpointsSessionId
+        if (typeof sid !== 'string' || sid === '' || sid === 'default' || !checkpointId) return []
         setCheckpointFilesLoading((prev) => Object.assign({}, prev, { [checkpointId]: true }))
         try {
-          const data = await request('rollbackTurnFiles', { sessionId: sessionId, checkpointId: checkpointId })
+          const data = await request('rollbackTurnFiles', { sessionId: sid, checkpointId: checkpointId })
           const files = data !== null && typeof data === 'object' && Array.isArray(data.files) ? data.files : []
           setCheckpointFiles((prev) => Object.assign({}, prev, { [checkpointId]: files }))
           return files
@@ -8603,18 +8942,22 @@ window.__ModuleLoader__.load({
             return next
           })
         }
-      }, [sessionId])
+      }, [checkpointsSessionId])
 
-      const toggleCheckpoint = useCallback((checkpointId) => {
+      const toggleCheckpoint = useCallback((checkpoint) => {
+        if (!checkpoint || typeof checkpoint.id !== 'string') return
+        const checkpointId = checkpoint.id
         setExpandedCheckpointId((prev) => {
           const next = prev === checkpointId ? null : checkpointId
-          if (next !== null && checkpointFiles[next] === undefined) void loadCheckpointFiles(next)
+          if (next !== null && checkpointFiles[next] === undefined) void loadCheckpointFiles(next, checkpointOwnerSession(checkpoint))
           return next
         })
-      }, [checkpointFiles, loadCheckpointFiles])
+      }, [checkpointFiles, loadCheckpointFiles, checkpointOwnerSession])
 
       const openCheckpointDiff = useCallback(async (checkpoint, file) => {
-        if (typeof sessionId !== 'string' || sessionId === '' || !checkpoint || !file) return
+        if (!checkpoint || !file) return
+        const sid = checkpointOwnerSession(checkpoint)
+        if (typeof sid !== 'string' || sid === '' || sid === 'default') return
         const cpRun = diffSeq.current + 1
         diffSeq.current = cpRun
         setSelectedPath(file.path)
@@ -8625,7 +8968,7 @@ window.__ModuleLoader__.load({
         setPatchLoading(true)
         setPatch('')
         try {
-          const data = await request('rollbackTurnDiff', { sessionId: sessionId, checkpointId: checkpoint.id, path: file.path })
+          const data = await request('rollbackTurnDiff', { sessionId: sid, checkpointId: checkpoint.id, path: file.path })
           if (diffSeq.current === cpRun) setPatch(data && typeof data.patch === 'string' ? data.patch : '')
         } catch (caught) {
           if (diffSeq.current === cpRun) {
@@ -8635,49 +8978,171 @@ window.__ModuleLoader__.load({
         } finally {
           if (diffSeq.current === cpRun) setPatchLoading(false)
         }
-      }, [sessionId])
+      }, [checkpointOwnerSession])
 
       const stageCheckpointTurn = useCallback(async (checkpoint) => {
-        if (!checkpoint || checkpointBusyId !== null) return
-        setCheckpointBusyId(checkpoint.id)
+        if (!checkpoint || checkpointBusy !== null) return
+        setCheckpointBusy({ id: checkpoint.id, kind: 'stage' })
         try {
           let files = checkpointFiles[checkpoint.id]
-          if (files === undefined) files = await loadCheckpointFiles(checkpoint.id)
-          const stageable = files.filter((f) => f && (f.exists === true || f.change === 'deleted')).map((f) => f.path)
+          if (files === undefined) files = await loadCheckpointFiles(checkpoint.id, checkpointOwnerSession(checkpoint))
+          const stageable = (Array.isArray(files) ? files : []).filter((f) => f && (f.exists === true || f.change === 'deleted')).map((f) => f.path)
           if (stageable.length === 0) {
             setNote(t('checkpoints.noChanges'))
             return
           }
-          await run('stage', { paths: stageable })
+          /* `run` and `refresh` are declared later in Panel (runtime closure,
+             not render-time deps): listing them here would hit the TDZ. */
+          const result = await run('stage', { paths: stageable })
+          if (result !== undefined) {
+            const prefill = commitPrefillRef.current
+            const draft = typeof checkpoint.messageText === 'string' ? checkpoint.messageText.trim().replace(/\s+/g, ' ').slice(0, 72) : ''
+            const filled = draft !== '' && typeof prefill === 'function' && prefill(draft) === true
+            setNote(fill(t(filled === true ? 'checkpoints.stagedFilled' : 'checkpoints.staged'), { n: stageable.length }))
+          }
+        } catch (caught) {
+          failCheckpoint('checkpoints.stageFailed', caught)
         } finally {
-          setCheckpointBusyId(null)
+          setCheckpointBusy(null)
         }
-      }, [checkpointBusyId, checkpointFiles, loadCheckpointFiles, run, t])
+      }, [checkpointBusy, checkpointFiles, loadCheckpointFiles, checkpointOwnerSession, failCheckpoint, t])
+
+      /* Restores worktree files only (conversation is not rewound). `paths`
+         omitted = the whole turn; one path = that file's restore button. */
+      const restoreCheckpointFiles = useCallback(async (checkpoint, paths) => {
+        if (!checkpoint || checkpointBusy !== null) return
+        const sid = checkpointOwnerSession(checkpoint)
+        if (typeof sid !== 'string' || sid === '' || sid === 'default') return
+        setCheckpointBusy({ id: checkpoint.id, kind: 'restore' })
+        try {
+          const payload = { sessionId: sid, checkpointId: checkpoint.id, cwd: rollbackCwd }
+          if (Array.isArray(paths)) payload.paths = paths
+          const data = await request('rollbackRestoreFiles', payload)
+          const restored = data !== null && typeof data === 'object' && Array.isArray(data.restoredPaths) ? data.restoredPaths : (Array.isArray(paths) ? paths : [])
+          setNote(fill(t('checkpoints.restored'), { n: restored.length }))
+          await loadCheckpointFiles(checkpoint.id, sid)
+          await refresh()
+        } catch (caught) {
+          failCheckpoint('checkpoints.restoreFailed', caught)
+        } finally {
+          setCheckpointBusy(null)
+        }
+      }, [checkpointBusy, checkpointOwnerSession, rollbackCwd, loadCheckpointFiles, failCheckpoint, t])
+
+      const copyCheckpointPatch = useCallback(async (checkpoint) => {
+        if (!checkpoint || checkpointBusy !== null) return
+        const sid = checkpointOwnerSession(checkpoint)
+        if (typeof sid !== 'string' || sid === '' || sid === 'default') return
+        setCheckpointBusy({ id: checkpoint.id, kind: 'copy' })
+        try {
+          let files = checkpointFiles[checkpoint.id]
+          if (files === undefined) files = await loadCheckpointFiles(checkpoint.id, sid)
+          const parts = []
+          for (const file of (Array.isArray(files) ? files : [])) {
+            if (!file || typeof file.path !== 'string') continue
+            const data = await request('rollbackTurnDiff', { sessionId: sid, checkpointId: checkpoint.id, path: file.path })
+            const patchText = data !== null && typeof data === 'object' && typeof data.patch === 'string' ? data.patch : ''
+            if (patchText !== '') parts.push(patchText.charAt(patchText.length - 1) === '\n' ? patchText : patchText + '\n')
+          }
+          if (parts.length === 0) {
+            setNote(t('checkpoints.noChanges'))
+            return
+          }
+          if (typeof navigator === 'undefined' || navigator.clipboard === undefined || navigator.clipboard === null || typeof navigator.clipboard.writeText !== 'function') {
+            throw new Error('clipboard unavailable')
+          }
+          await navigator.clipboard.writeText(parts.join('\n'))
+          setNote(fill(t('checkpoints.patchCopied'), { n: parts.length }))
+        } catch (caught) {
+          failCheckpoint('checkpoints.patchFailed', caught)
+        } finally {
+          setCheckpointBusy(null)
+        }
+      }, [checkpointBusy, checkpointFiles, loadCheckpointFiles, checkpointOwnerSession, failCheckpoint, t])
+
+      const deleteCheckpoint = useCallback(async (checkpoint) => {
+        if (!checkpoint || checkpointBusy !== null) return
+        const sid = checkpointOwnerSession(checkpoint)
+        if (typeof sid !== 'string' || sid === '' || sid === 'default') return
+        setCheckpointBusy({ id: checkpoint.id, kind: 'delete' })
+        try {
+          const payload = { sessionId: sid, checkpointId: checkpoint.id }
+          if (rollbackCwd !== undefined && rollbackCwd !== '') payload.cwd = rollbackCwd
+          const data = await request('rollbackDelete', payload)
+          setCheckpoints((prev) => prev.filter((item) => item.id !== checkpoint.id))
+          if (data !== null && typeof data === 'object' && data.storage !== null && typeof data.storage === 'object') {
+            setCheckpointsStorage(data.storage)
+          } else {
+            /* No fresh storage block: keep the toolbar honest locally. */
+            setCheckpointsStorage((prev) => prev === null ? prev : Object.assign({}, prev, {
+              totalCount: Math.max(0, (typeof prev.totalCount === 'number' ? prev.totalCount : 1) - 1),
+              totalBytes: Math.max(0, (typeof prev.totalBytes === 'number' ? prev.totalBytes : 0) - (typeof checkpoint.sizeBytes === 'number' ? checkpoint.sizeBytes : 0)),
+            }))
+          }
+          setExpandedCheckpointId((prev) => (prev === checkpoint.id ? null : prev))
+          setCheckpointFiles((prev) => {
+            const next = Object.assign({}, prev)
+            delete next[checkpoint.id]
+            return next
+          })
+          setNote(t('checkpoints.deletedNote'))
+        } catch (caught) {
+          failCheckpoint('checkpoints.deleteFailed', caught)
+        } finally {
+          setCheckpointBusy(null)
+        }
+      }, [checkpointBusy, checkpointOwnerSession, rollbackCwd, failCheckpoint, t])
+
+      const clearCheckpoints = useCallback(async (expiredOnly) => {
+        if (checkpointClearing === true) return
+        setCheckpointClearing(true)
+        try {
+          const useSession = checkpointsScope === 'session' && hasActiveSession === true
+          const payload = expiredOnly === true
+            ? { scope: 'all', expiredOnly: true }
+            : (useSession === true ? { sessionId: checkpointsSessionId, scope: 'session' } : { cwd: rollbackCwd, scope: 'repo' })
+          const data = await request('rollbackClear', payload)
+          const removed = data !== null && typeof data === 'object' && typeof data.removedCount === 'number' ? data.removedCount : 0
+          if (data !== null && typeof data === 'object' && data.storage !== null && typeof data.storage === 'object') setCheckpointsStorage(data.storage)
+          setCheckpointConfirmClear(false)
+          setExpandedCheckpointId(null)
+          setCheckpointFiles({})
+          setNote(fill(t('checkpoints.cleared'), { n: removed }))
+          await loadCheckpoints()
+        } catch (caught) {
+          failCheckpoint('checkpoints.clearFailed', caught)
+        } finally {
+          setCheckpointClearing(false)
+        }
+      }, [checkpointClearing, checkpointsScope, hasActiveSession, checkpointsSessionId, rollbackCwd, loadCheckpoints, failCheckpoint, t])
 
       const rewindCheckpointTurn = useCallback(async (checkpoint) => {
-        if (typeof sessionId !== 'string' || sessionId === '' || !checkpoint || checkpointBusyId !== null) return
-        setCheckpointBusyId(checkpoint.id)
+        if (!checkpoint || checkpointBusy !== null) return
+        /* Rewinding also truncates conversation state: only the session that
+           owns the checkpoint may do it. Repo-view rows from other sessions
+           stay visible but disabled. */
+        if (hasActiveSession !== true || checkpoint.sessionId !== checkpointsSessionId) return
+        setCheckpointBusy({ id: checkpoint.id, kind: 'rewind' })
         try {
           const payload = checkpoint.messageId
-            ? { sessionId: sessionId, messageId: checkpoint.messageId }
-            : { sessionId: sessionId, turn: checkpoint.turn }
+            ? { sessionId: checkpointsSessionId, messageId: checkpoint.messageId }
+            : { sessionId: checkpointsSessionId, turn: checkpoint.turn }
           const result = await request('rollbackToPoint', payload)
           if (result !== null && typeof result === 'object') {
             const hidden = Array.isArray(result.hiddenTurns) ? result.hiddenTurns : []
             const hiddenRanges = Array.isArray(result.hiddenRanges) ? result.hiddenRanges : []
-            setRollbackHiddenTurns(sessionId, hidden)
-            setRollbackHiddenRanges(sessionId, hiddenRanges)
+            setRollbackHiddenTurns(checkpointsSessionId, hidden)
+            setRollbackHiddenRanges(checkpointsSessionId, hiddenRanges)
           }
           setExpandedCheckpointId(null)
           await loadCheckpoints()
           await refresh()
         } catch (caught) {
-          setErrorCode(null)
-          setError(caught instanceof Error ? caught.message : String(caught))
+          failCheckpoint('checkpoints.rewindFailed', caught)
         } finally {
-          setCheckpointBusyId(null)
+          setCheckpointBusy(null)
         }
-      }, [sessionId, checkpointBusyId, loadCheckpoints, refresh])
+      }, [checkpointsSessionId, checkpointBusy, hasActiveSession, loadCheckpoints, failCheckpoint, t])
       /* ---- multi-select (issue #13): the change list's selection lives here
          so the right-click menu, the keyboard and the selection bar act on one
          set; the branch tree and the history keep theirs closer to their rows
@@ -11265,58 +11730,133 @@ window.__ModuleLoader__.load({
         ])
       }
       const commitSettings = readCommitSettings()
+      /* ---- checkpoint list toolbar: scope switch + usage + clear ---- */
+      const checkpointStorage = checkpointsStorage
+      const checkpointEngineKnown = checkpointStorage !== null && typeof checkpointStorage.engine === 'string' && checkpointStorage.engine !== ''
+      const checkpointEngineLabel = checkpointEngineKnown === true
+        ? t(checkpointStorage.engine.toLowerCase().indexOf('git') >= 0 ? 'checkpoints.engineShadowGit' : 'checkpoints.engineFiles')
+        : null
+      const checkpointStatText = checkpointStorage === null
+        ? '—'
+        : [checkpointEngineLabel, formatCheckpointBytes(typeof checkpointStorage.totalBytes === 'number' ? checkpointStorage.totalBytes : 0)].filter((part) => typeof part === 'string' && part !== '').join(' · ')
+      const checkpointsToolbar = E('div', { className: 'board-cp-toolbar' },
+        E('div', { className: 'board-seg board-cp-scope', role: 'tablist' },
+          E('button', {
+            type: 'button', role: 'tab', className: 'board-seg-item',
+            'data-active': checkpointsScope === 'session' ? 'true' : 'false',
+            'aria-selected': checkpointsScope === 'session' ? 'true' : 'false',
+            disabled: hasActiveSession !== true,
+            title: hasActiveSession === true ? undefined : t('checkpoints.noSession'),
+            onClick: () => { if (hasActiveSession === true) setCheckpointsScope('session') },
+          }, t('checkpoints.scope.session')),
+          E('button', {
+            type: 'button', role: 'tab', className: 'board-seg-item',
+            'data-active': checkpointsScope === 'repo' ? 'true' : 'false',
+            'aria-selected': checkpointsScope === 'repo' ? 'true' : 'false',
+            onClick: () => setCheckpointsScope('repo'),
+          }, t('checkpoints.scope.repo'))),
+        E('span', { className: 'board-topbar-spacer' }),
+        E('span', { className: 'board-cp-stat', title: t('checkpoints.storageHint') }, checkpointStatText),
+        E('button', {
+          type: 'button', className: 'board-link board-link-danger board-cp-clear',
+          disabled: checkpointClearing === true || checkpoints.length === 0,
+          onClick: () => setCheckpointConfirmClear(true),
+        }, checkpointClearing === true ? t('checkpoints.clearing') : t('checkpoints.clear')))
+      const checkpointsClearBar = checkpointConfirmClear !== true ? null : E('div', { className: 'board-cp-confirm', role: 'alert' },
+        E('span', { className: 'board-cp-confirm-text' }, t(checkpointsScope === 'session' && hasActiveSession === true ? 'checkpoints.clearConfirmSession' : 'checkpoints.clearConfirmRepo')),
+        E('span', { className: 'board-topbar-spacer' }),
+        E('button', {
+          type: 'button', className: 'board-btn board-btn-small board-btn-danger',
+          disabled: checkpointClearing === true,
+          onClick: () => { void clearCheckpoints(false) },
+        }, checkpointClearing === true ? t('checkpoints.clearing') : t('checkpoints.clearConfirm')),
+        E('button', {
+          type: 'button', className: 'board-btn board-btn-small',
+          disabled: checkpointClearing === true,
+          onClick: () => setCheckpointConfirmClear(false),
+        }, t('confirm.cancel')))
       const checkpointsBody = E('div', { className: 'board-cp-list' },
-        typeof sessionId !== 'string' || sessionId === ''
-          ? E('div', { className: 'board-empty' }, t('checkpoints.noSession'))
-          : checkpointsLoading === true && checkpoints.length === 0
-            ? E('div', { className: 'board-empty' }, t('checkpoints.loading'))
-            : checkpoints.length === 0
-              ? E('div', { className: 'board-empty' }, t('checkpoints.empty'))
-              : checkpoints.map((cp) => {
-                  const expanded = expandedCheckpointId === cp.id
-                  const files = checkpointFiles[cp.id]
-                  const filesLoading = checkpointFilesLoading[cp.id] === true
-                  const isBusy = checkpointBusyId === cp.id
-                  const summaryText = (cp.messageText || '').trim().replace(/\s+/g, ' ')
-                  const changedCount = typeof cp.changedCount === 'number' ? cp.changedCount : 0
-                  return E('div', { className: 'board-cp-item', key: cp.id, 'data-expanded': expanded ? 'true' : 'false' },
-                    E('div', { className: 'board-cp-head', onClick: () => toggleCheckpoint(cp.id) },
-                      E('span', { className: 'board-chevron' + (expanded ? ' board-chevron-open' : '') }, E(Icon, { name: 'chevron', size: 12 })),
-                      E('span', { className: 'board-cp-turn' }, fill(t('checkpoints.turn'), { n: cp.turn })),
-                      E('span', { className: 'board-cp-msg', title: summaryText }, summaryText || '—'),
-                      E('span', { className: 'board-cp-badge' }, fill(t('checkpoints.filesN'), { n: changedCount }))),
-                    expanded ? E('div', { className: 'board-cp-body' },
-                      E('div', { className: 'board-cp-actions' },
-                        E('button', {
-                          type: 'button',
-                          className: 'board-btn board-btn-small',
-                          disabled: isBusy || changedCount === 0,
-                          onClick: () => { void stageCheckpointTurn(cp) },
-                        }, isBusy ? t('checkpoints.stageBusy') : t('checkpoints.stageTurn')),
-                        E('button', {
-                          type: 'button',
-                          className: 'board-btn board-btn-small board-btn-danger',
-                          disabled: isBusy,
-                          onClick: () => { void rewindCheckpointTurn(cp) },
-                        }, isBusy ? t('checkpoints.rewindBusy') : t('checkpoints.rewind'))),
-                      filesLoading === true
-                        ? E('div', { className: 'board-cp-note' }, t('checkpoints.loading'))
-                        : !Array.isArray(files) || files.length === 0
-                          ? E('div', { className: 'board-cp-note' }, t('checkpoints.noChanges'))
-                          : E('div', { className: 'board-cp-files' },
-                              files.map((file) => E('button', {
+        checkpointsToolbar,
+        checkpointsClearBar,
+        checkpointsLoading === true && checkpoints.length === 0
+          ? E('div', { className: 'board-empty' }, t('checkpoints.loading'))
+          : checkpoints.length === 0
+            ? E('div', { className: 'board-empty' }, t(checkpointsScope === 'session' && hasActiveSession === true ? 'checkpoints.empty' : 'checkpoints.emptyRepo'))
+            : checkpoints.map((cp) => {
+                const expanded = expandedCheckpointId === cp.id
+                const files = checkpointFiles[cp.id]
+                const filesLoading = checkpointFilesLoading[cp.id] === true
+                const busyKind = checkpointBusy !== null && checkpointBusy.id === cp.id ? checkpointBusy.kind : null
+                const isBusy = busyKind !== null
+                const inCurrentSession = hasActiveSession === true && cp.sessionId === sessionId
+                const summaryText = (cp.messageText || '').trim().replace(/\s+/g, ' ')
+                const changedCount = typeof cp.changedCount === 'number' ? cp.changedCount : 0
+                return E('div', { className: 'board-cp-item', key: cp.id, 'data-expanded': expanded ? 'true' : 'false' },
+                  E('div', { className: 'board-cp-head', onClick: () => toggleCheckpoint(cp) },
+                    E('span', { className: 'board-chevron' + (expanded ? ' board-chevron-open' : '') }, E(Icon, { name: 'chevron', size: 12 })),
+                    E('span', { className: 'board-cp-turn' }, fill(t('checkpoints.turn'), { n: cp.turn })),
+                    E('span', { className: 'board-cp-msg', title: summaryText }, summaryText || '—'),
+                    typeof cp.sizeBytes === 'number' && cp.sizeBytes > 0 ? E('span', { className: 'board-cp-badge' }, formatCheckpointBytes(cp.sizeBytes)) : null,
+                    E('span', { className: 'board-cp-badge' }, fill(t('checkpoints.filesN'), { n: changedCount }))),
+                  expanded ? E('div', { className: 'board-cp-body' },
+                    E('div', { className: 'board-cp-actions' },
+                      summary === null ? null : E('button', {
+                        type: 'button',
+                        className: 'board-btn board-btn-small',
+                        disabled: isBusy || changedCount === 0,
+                        onClick: () => { void stageCheckpointTurn(cp) },
+                      }, busyKind === 'stage' ? t('checkpoints.stageBusy') : t('checkpoints.stageTurn')),
+                      E('button', {
+                        type: 'button',
+                        className: 'board-btn board-btn-small',
+                        disabled: isBusy || changedCount === 0,
+                        onClick: () => { void restoreCheckpointFiles(cp) },
+                      }, busyKind === 'restore' ? t('checkpoints.restoreBusy') : t('checkpoints.restoreFiles')),
+                      E('button', {
+                        type: 'button',
+                        className: 'board-btn board-btn-small',
+                        disabled: isBusy || changedCount === 0,
+                        onClick: () => { void copyCheckpointPatch(cp) },
+                      }, busyKind === 'copy' ? t('checkpoints.copyBusy') : t('checkpoints.copyPatch')),
+                      E('button', {
+                        type: 'button',
+                        className: 'board-btn board-btn-small board-btn-danger',
+                        disabled: isBusy || inCurrentSession !== true,
+                        title: inCurrentSession === true ? undefined : t('checkpoints.rewindOtherSession'),
+                        onClick: () => { void rewindCheckpointTurn(cp) },
+                      }, busyKind === 'rewind' ? t('checkpoints.rewindBusy') : t('checkpoints.rewind')),
+                      E('button', {
+                        type: 'button',
+                        className: 'board-btn board-btn-small board-btn-danger',
+                        disabled: isBusy,
+                        onClick: () => { void deleteCheckpoint(cp) },
+                      }, busyKind === 'delete' ? t('checkpoints.deleteBusy') : t('checkpoints.delete'))),
+                    filesLoading === true
+                      ? E('div', { className: 'board-cp-note' }, t('checkpoints.loading'))
+                      : !Array.isArray(files) || files.length === 0
+                        ? E('div', { className: 'board-cp-note' }, t('checkpoints.noChanges'))
+                        : E('div', { className: 'board-cp-files' },
+                            files.map((file) => E('div', { key: file.path, className: 'board-cp-file-row' },
+                              E('button', {
                                 type: 'button',
-                                key: file.path,
                                 className: 'board-cp-file' + (selectedPath === file.path && diffContext && diffContext.checkpointId === cp.id ? ' board-cp-file-active' : ''),
                                 onClick: () => { void openCheckpointDiff(cp, file) },
                               },
                                 E('span', { className: 'board-cp-kind', 'data-kind': file.change }, t('checkpoints.' + (file.change === 'added' || file.change === 'modified' || file.change === 'deleted' ? file.change : 'changed'))),
                                 E('span', { className: 'board-cp-path', title: file.path }, file.path),
-                                file.exists === false ? E('span', { className: 'board-cp-missing' }, t('checkpoints.missing')) : null)))) : null)
-                }))
+                                file.exists === false ? E('span', { className: 'board-cp-missing' }, t('checkpoints.missing')) : null),
+                              E('button', {
+                                type: 'button',
+                                className: 'board-link board-cp-restore',
+                                disabled: isBusy,
+                                title: t('checkpoints.restoreFile'),
+                                onClick: (event) => { event.stopPropagation(); void restoreCheckpointFiles(cp, [file.path]) },
+                              }, busyKind === 'restore' ? t('checkpoints.restoreBusy') : t('checkpoints.restoreFile')))))) : null)
+              }))
       const changesPane = E(ChangesPanel, {
         t: t, ctx: props.ctx, summary: summary, busy: busy, compact: compact, hideHeader: compact,
         changesMode: changesMode, onChangesMode: setChangesMode, checkpointsCount: checkpoints.length, checkpointsBody: checkpointsBody,
+        prefillRef: commitPrefillRef,
         groupBy: groupBy, sortKey: sortKey, onGroupBy: setGroupBy,
         foldedDirs: foldedDirs, onFoldedDirs: setFoldedDirs,
         onMoreMenu: moreMenu,
@@ -13246,6 +13786,38 @@ window.__ModuleLoader__.load({
       '.board-cp-kind{flex:none;font-size:10.5px;font-weight:600;padding:1px 5px;border-radius:var(--dsw-radius-xs,4px);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary)}',
       '.board-cp-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--dsw-font-mono,monospace);font-size:11.5px}',
       '.board-cp-missing{flex:none;font-size:10.5px;color:var(--dsw-alias-label-tertiary)}',
+      /* Changes header: one fold arrow + sibling tabs (no repeated title). */
+      '.board-changes-fold{flex:none;width:18px;justify-content:center;padding:0}',
+      '.board-changes-tabs .board-seg-item{font-size:11.5px;padding:2px 8px}',
+      '.board-cp-scope .board-seg-item{padding:1px 8px;font-size:11px}',
+      '.board-cp-scope .board-seg-item:disabled{opacity:.45;cursor:default}',
+      '.board-cp-scope .board-seg-item:disabled:hover{color:var(--dsw-alias-label-secondary)}',
+      '.board-cp-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:2px 2px 4px}',
+      '.board-cp-stat{font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;font-variant-numeric:tabular-nums}',
+      '.board-cp-clear{font-size:11.5px;flex:none}',
+      '.board-cp-clear:disabled{opacity:.45;cursor:default}',
+      '.board-cp-clear.board-link-danger{color:var(--dsw-alias-state-error-primary)}',
+      '.board-cp-confirm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-sm,8px);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);font-size:11.5px;color:var(--dsw-alias-label-primary)}',
+      '.board-cp-confirm-text{flex:1;min-width:150px;line-height:1.45}',
+      '.board-cp-file-row{display:flex;align-items:center;gap:2px;min-width:0}',
+      '.board-cp-file-row .board-cp-file{flex:1 1 0;width:auto;min-width:0}',
+      '.board-cp-restore{flex:none;font-size:11px;padding:2px 4px}',
+      '.board-cp-restore:disabled{opacity:.45;cursor:default}',
+      /* Conversation checkpoint management block in the settings card. */
+      '.board-cp-settings{display:flex;flex-direction:column;gap:10px;padding:2px 0;min-width:0}',
+      '.board-cp-setting-line{display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px;flex-wrap:wrap}',
+      '.board-cp-setting-key{flex:none;color:var(--dsw-alias-label-secondary)}',
+      '.board-cp-setting-path{flex:1 1 180px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--dsw-font-mono,monospace);font-size:11.5px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);border-radius:var(--dsw-radius-xs,4px);padding:2px 6px}',
+      '.board-cp-setting-value{color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}',
+      '.board-cp-setting-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}',
+      '.board-cp-field{display:flex;flex-direction:column;gap:3px;min-width:0}',
+      '.board-cp-field-label{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary)}',
+      '.board-cp-field input{box-sizing:border-box;width:100%;font:inherit;font-size:12.5px}',
+      '.board-cp-setting-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.board-cp-setting-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-1)}',
+      '.board-cp-setting-note{font-size:12px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}',
+      '.board-cp-setting-note-ok{color:var(--dsw-alias-state-success-primary)}',
+      '.board-cp-setting-note-error{color:var(--dsw-alias-state-error-primary)}',
     ].concat(LANE_TRACE_RULES).join('\n')
 
     /* ============================== plugin ============================== */

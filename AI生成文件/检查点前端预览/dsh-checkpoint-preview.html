@@ -1,0 +1,1401 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DSH Git 面板 · 检查点交互原型</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    html[data-theme="light"] { color-scheme: light; }
+    html[data-theme="dark"] { color-scheme: dark; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+    }
+
+    #dsh-cp-preview {
+      --p-bg: light-dark(#f6f7f9, #14161a);
+      --p-surface: light-dark(#ffffff, #1b1e24);
+      --p-surface-2: light-dark(#f2f4f7, #22262e);
+      --p-surface-hover: light-dark(#edf0f5, #2a2f3a);
+      --p-border: light-dark(#e2e6ed, #2f3542);
+      --p-border-strong: light-dark(#cfd6e2, #3e4656);
+      --p-text: light-dark(#181c24, #e8ecf4);
+      --p-muted: light-dark(#5c6577, #9aa4b8);
+      --p-accent: light-dark(#2563eb, #60a5fa);
+      --p-accent-bg: light-dark(#eff6ff, #1d2d4a);
+      --p-green: light-dark(#15803d, #4ade80);
+      --p-green-bg: light-dark(#ecfdf3, #132c1e);
+      --p-amber: light-dark(#b45309, #fbbf24);
+      --p-amber-bg: light-dark(#fffbeb, #2e2412);
+      --p-red: light-dark(#dc2626, #f87171);
+      --p-red-bg: light-dark(#fef2f2, #32181a);
+      --p-purple: light-dark(#6d28d9, #c084fc);
+      --p-purple-bg: light-dark(#f5f3ff, #271b3b);
+      font-family: var(--font-sans);
+      color: var(--p-text);
+      background: var(--p-bg);
+      min-height: 100vh;
+    }
+
+    #dsh-cp-preview * {
+      box-sizing: border-box;
+    }
+
+    #dsh-cp-preview .viz-page-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--p-surface);
+      border-bottom: 1px solid var(--p-border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    #dsh-cp-preview .hdr-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #dsh-cp-preview .hdr-title h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    #dsh-cp-preview .hdr-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--p-accent-bg);
+      color: var(--p-accent);
+      font-weight: 500;
+    }
+
+    #dsh-cp-preview .sim-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #dsh-cp-preview .seg {
+      display: inline-flex;
+      background: var(--p-surface-2);
+      border: 1px solid var(--p-border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    #dsh-cp-preview .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--p-muted);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 150ms ease, color 150ms ease;
+    }
+
+    #dsh-cp-preview .seg button[data-active="true"] {
+      background: var(--p-surface);
+      color: var(--p-text);
+      font-weight: 600;
+      box-shadow: 0 1px 2px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.35));
+    }
+
+    #dsh-cp-preview .reset-btn {
+      border: 1px solid var(--p-border);
+      background: var(--p-surface);
+      color: var(--p-text);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    #dsh-cp-preview .reset-btn:hover {
+      background: var(--p-surface-hover);
+    }
+
+    #dsh-cp-preview .viz-page {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 16px 20px 32px;
+    }
+
+    #dsh-cp-preview .dsh-shell {
+      display: grid;
+      grid-template-columns: 1fr 440px;
+      gap: 0;
+      background: var(--p-surface);
+      border: 1px solid var(--p-border);
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 720px;
+      box-shadow: 0 8px 28px light-dark(rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0.35));
+    }
+
+    #dsh-cp-preview .dsh-shell[data-layout="standalone"] {
+      grid-template-columns: 52px 1fr;
+    }
+
+    #dsh-cp-preview .dsh-shell[data-layout="settings"] {
+      grid-template-columns: 220px 1fr;
+    }
+
+    @media (max-width: 960px) {
+      #dsh-cp-preview .dsh-shell,
+      #dsh-cp-preview .dsh-shell[data-layout="standalone"],
+      #dsh-cp-preview .dsh-shell[data-layout="settings"] {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    #dsh-cp-preview .dsh-rail {
+      background: var(--p-surface-2);
+      border-right: 1px solid var(--p-border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 0;
+      gap: 10px;
+    }
+
+    #dsh-cp-preview .rail-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      color: var(--p-muted);
+      border: 1px solid transparent;
+    }
+
+    #dsh-cp-preview .rail-dot[data-active="true"] {
+      background: var(--p-surface);
+      color: var(--p-accent);
+      border-color: var(--p-border);
+      font-weight: 600;
+    }
+
+    #dsh-cp-preview .chat-pane {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--p-border);
+      background: var(--p-surface);
+      min-width: 0;
+    }
+
+    #dsh-cp-preview .pane-topbar {
+      height: 40px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--p-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      background: var(--p-surface);
+    }
+
+    #dsh-cp-preview .chat-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--p-muted);
+    }
+
+    #dsh-cp-preview .chat-meta strong {
+      color: var(--p-text);
+      font-weight: 600;
+    }
+
+    #dsh-cp-preview .chat-body {
+      flex: 1;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      background: var(--p-bg);
+    }
+
+    #dsh-cp-preview .msg-turn {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #dsh-cp-preview .msg-user {
+      align-self: flex-end;
+      max-width: 82%;
+      background: var(--p-accent-bg);
+      border: 1px solid light-dark(#bfdbfe, #29446e);
+      border-radius: 12px 12px 4px 12px;
+      padding: 10px 13px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    #dsh-cp-preview .msg-user-actions {
+      align-self: flex-end;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--p-muted);
+    }
+
+    #dsh-cp-preview .msg-ai {
+      align-self: flex-start;
+      max-width: 90%;
+      background: var(--p-surface);
+      border: 1px solid var(--p-border);
+      border-radius: 12px 12px 12px 4px;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    #dsh-cp-preview .msg-ai-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--p-surface-2);
+      color: var(--p-muted);
+      margin-top: 6px;
+    }
+
+    #dsh-cp-preview .chat-composer {
+      border-top: 1px solid var(--p-border);
+      padding: 12px 16px;
+      background: var(--p-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #dsh-cp-preview .chat-composer textarea {
+      width: 100%;
+      min-height: 54px;
+      resize: none;
+      border: 1px solid var(--p-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      background: var(--p-bg);
+      color: var(--p-text);
+    }
+
+    #dsh-cp-preview .composer-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--p-muted);
+    }
+
+    #dsh-cp-preview .git-pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--p-surface);
+      min-width: 0;
+    }
+
+    #dsh-cp-preview .git-tabbar {
+      height: 40px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--p-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #dsh-cp-preview .git-tab-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--p-surface-2);
+      border: 1px solid var(--p-border);
+      padding: 4px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    #dsh-cp-preview .git-repo-bar {
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--p-border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+
+    #dsh-cp-preview .repo-pill {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--p-surface-2);
+      border: 1px solid var(--p-border);
+      font-weight: 500;
+      font-size: 12px;
+    }
+
+    #dsh-cp-preview .non-git-banner {
+      margin: 10px 12px 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--p-amber-bg);
+      border: 1px solid light-dark(#fde68a, #5c4514);
+      color: var(--p-amber);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    #dsh-cp-preview .history-box {
+      border-bottom: 1px solid var(--p-border);
+      padding: 6px 0;
+    }
+
+    #dsh-cp-preview .commit-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 12px;
+      font-size: 12px;
+      height: 28px;
+    }
+
+    #dsh-cp-preview .commit-row:hover {
+      background: var(--p-surface-hover);
+    }
+
+    #dsh-cp-preview .commit-time {
+      color: var(--p-muted);
+      width: 28px;
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+    }
+
+    #dsh-cp-preview .commit-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--p-accent);
+      flex-shrink: 0;
+    }
+
+    #dsh-cp-preview .commit-ref {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    #dsh-cp-preview .ref-head {
+      background: var(--p-green-bg);
+      color: var(--p-green);
+    }
+
+    #dsh-cp-preview .ref-main {
+      background: var(--p-purple-bg);
+      color: var(--p-purple);
+    }
+
+    #dsh-cp-preview .commit-msg {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--p-text);
+    }
+
+    #dsh-cp-preview .board-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--p-border);
+      background: var(--p-surface);
+      gap: 8px;
+    }
+
+    #dsh-cp-preview .head-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    #dsh-cp-preview .head-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--p-muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    #dsh-cp-preview .head-tab:hover {
+      background: var(--p-surface-hover);
+      color: var(--p-text);
+    }
+
+    #dsh-cp-preview .head-tab[data-active="true"] {
+      background: var(--p-surface-2);
+      border-color: var(--p-border);
+      color: var(--p-text);
+      font-weight: 600;
+    }
+
+    #dsh-cp-preview .tab-count {
+      font-size: 11px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--p-surface);
+      border: 1px solid var(--p-border);
+      color: var(--p-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    #dsh-cp-preview .head-tab[data-active="true"] .tab-count {
+      color: var(--p-accent);
+      border-color: light-dark(#bfdbfe, #29446e);
+      background: var(--p-accent-bg);
+    }
+
+    #dsh-cp-preview .panel-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 280px;
+    }
+
+    #dsh-cp-preview .cp-manage-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--p-surface-2);
+      border-bottom: 1px solid var(--p-border);
+      font-size: 12px;
+    }
+
+    #dsh-cp-preview .cp-scope-seg {
+      display: inline-flex;
+      background: var(--p-surface);
+      border: 1px solid var(--p-border);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    #dsh-cp-preview .cp-scope-seg button {
+      border: 0;
+      background: transparent;
+      color: var(--p-muted);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    #dsh-cp-preview .cp-scope-seg button[data-active="true"] {
+      background: var(--p-accent-bg);
+      color: var(--p-accent);
+      font-weight: 600;
+    }
+
+    #dsh-cp-preview .cp-scope-seg button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #dsh-cp-preview .cp-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--p-muted);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #dsh-cp-preview .mini-btn {
+      border: 1px solid var(--p-border);
+      background: var(--p-surface);
+      color: var(--p-text);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    #dsh-cp-preview .mini-btn:hover:not(:disabled) {
+      background: var(--p-surface-hover);
+    }
+
+    #dsh-cp-preview .mini-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #dsh-cp-preview .mini-btn-primary {
+      background: var(--p-accent-bg);
+      border-color: light-dark(#bfdbfe, #29446e);
+      color: var(--p-accent);
+      font-weight: 500;
+    }
+
+    #dsh-cp-preview .mini-btn-danger {
+      color: var(--p-red);
+      border-color: light-dark(#fecaca, #5c2428);
+      background: var(--p-red-bg);
+    }
+
+    #dsh-cp-preview .cp-list {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #dsh-cp-preview .cp-card {
+      border: 1px solid var(--p-border);
+      border-radius: 8px;
+      background: var(--p-surface);
+      overflow: hidden;
+    }
+
+    #dsh-cp-preview .cp-card[data-expanded="true"] {
+      border-color: var(--p-border-strong);
+    }
+
+    #dsh-cp-preview .cp-card-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    #dsh-cp-preview .cp-card-head:hover {
+      background: var(--p-surface-hover);
+    }
+
+    #dsh-cp-preview .cp-turn-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--p-surface-2);
+      color: var(--p-text);
+      white-space: nowrap;
+    }
+
+    #dsh-cp-preview .cp-session-tag {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--p-purple-bg);
+      color: var(--p-purple);
+      white-space: nowrap;
+    }
+
+    #dsh-cp-preview .cp-msg {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--p-text);
+    }
+
+    #dsh-cp-preview .cp-meta {
+      font-size: 11px;
+      color: var(--p-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #dsh-cp-preview .cp-card-body {
+      border-top: 1px solid var(--p-border);
+      padding: 8px 10px;
+      background: var(--p-bg);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #dsh-cp-preview .cp-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #dsh-cp-preview .cp-file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    #dsh-cp-preview .cp-file-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: var(--p-surface);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    #dsh-cp-preview .cp-file-row:hover {
+      border-color: var(--p-border);
+    }
+
+    #dsh-cp-preview .cp-file-row[data-selected="true"] {
+      border-color: var(--p-accent);
+      background: var(--p-accent-bg);
+    }
+
+    #dsh-cp-preview .kind-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    #dsh-cp-preview .kind-M { background: var(--p-amber-bg); color: var(--p-amber); }
+    #dsh-cp-preview .kind-A { background: var(--p-green-bg); color: var(--p-green); }
+    #dsh-cp-preview .kind-D { background: var(--p-red-bg); color: var(--p-red); }
+
+    #dsh-cp-preview .file-path {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #dsh-cp-preview .diff-box {
+      border-top: 1px solid var(--p-border);
+      background: var(--p-surface);
+      padding: 10px 12px;
+    }
+
+    #dsh-cp-preview .diff-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+
+    #dsh-cp-preview .diff-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.5;
+      background: var(--p-bg);
+      border: 1px solid var(--p-border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      overflow-x: auto;
+      margin: 0;
+    }
+
+    #dsh-cp-preview .diff-add { color: var(--p-green); background: var(--p-green-bg); display: block; }
+    #dsh-cp-preview .diff-del { color: var(--p-red); background: var(--p-red-bg); display: block; }
+    #dsh-cp-preview .diff-ctx { color: var(--p-muted); display: block; }
+
+    #dsh-cp-preview .changes-group {
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    #dsh-cp-preview .group-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--p-muted);
+    }
+
+    #dsh-cp-preview .commit-box {
+      border-top: 1px solid var(--p-border);
+      padding: 10px 12px;
+      background: var(--p-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: auto;
+    }
+
+    #dsh-cp-preview .commit-box textarea {
+      width: 100%;
+      min-height: 58px;
+      resize: none;
+      border: 1px solid var(--p-border);
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 12px;
+      font-family: var(--font-sans);
+      background: var(--p-bg);
+      color: var(--p-text);
+    }
+
+    #dsh-cp-preview .commit-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #dsh-cp-preview .settings-nav {
+      border-right: 1px solid var(--p-border);
+      background: var(--p-surface-2);
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    #dsh-cp-preview .s-nav-item {
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      color: var(--p-muted);
+    }
+
+    #dsh-cp-preview .s-nav-item[data-active="true"] {
+      background: var(--p-surface);
+      color: var(--p-text);
+      font-weight: 600;
+      border: 1px solid var(--p-border);
+    }
+
+    #dsh-cp-preview .settings-main {
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    #dsh-cp-preview .s-card {
+      border: 1px solid var(--p-border);
+      border-radius: 10px;
+      padding: 16px;
+      background: var(--p-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #dsh-cp-preview .s-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    #dsh-cp-preview .s-desc {
+      font-size: 12px;
+      color: var(--p-muted);
+      margin-top: 2px;
+    }
+
+    #dsh-cp-preview .path-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: var(--p-bg);
+      border: 1px solid var(--p-border);
+      color: var(--p-text);
+    }
+
+    #dsh-cp-preview .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: light-dark(#181c24, #e8ecf4);
+      color: light-dark(#ffffff, #14161a);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: 0 6px 20px light-dark(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.5));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease;
+      z-index: 50;
+    }
+
+    #dsh-cp-preview .toast[data-show="true"] {
+      opacity: 1;
+    }
+
+    #dsh-cp-preview .empty-state {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--p-muted);
+      font-size: 12px;
+    }
+
+    #dsh-cp-preview .confirm-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: var(--p-red-bg);
+      border: 1px solid light-dark(#fecaca, #5c2428);
+      font-size: 12px;
+      color: var(--p-red);
+    }
+  </style>
+</head>
+<body>
+<div id="dsh-cp-preview">
+  <header class="viz-page-header">
+    <div class="hdr-title">
+      <h1>DSH Git 面板 · 检查点交互原型</h1>
+      <span class="hdr-pill">统一插件存储 + Git 联动层</span>
+    </div>
+    <div class="sim-bar">
+      <div class="seg" id="sim-layout-seg">
+        <button type="button" data-layout="session" data-active="true">会话 + 右侧面板</button>
+        <button type="button" data-layout="standalone" data-active="false">侧边栏独立面板（无会话）</button>
+        <button type="button" data-layout="settings" data-active="false">设置 → Git 面板</button>
+      </div>
+      <div class="seg" id="sim-repo-seg">
+        <button type="button" data-repo="git" data-active="true">Git 仓库</button>
+        <button type="button" data-repo="nogit" data-active="false">非 Git 目录</button>
+      </div>
+      <button type="button" class="reset-btn" id="sim-theme-btn">切换浅/深色</button>
+      <button type="button" class="reset-btn" id="sim-reset-btn">重置演示数据</button>
+    </div>
+  </header>
+
+  <main class="viz-page">
+    <div id="dsh-shell" class="dsh-shell" data-layout="session"></div>
+  </main>
+
+  <div id="dsh-toast" class="toast" data-show="false"></div>
+</div>
+
+<script>
+  (function () {
+    var root = document.getElementById('dsh-cp-preview');
+    var shell = document.getElementById('dsh-shell');
+    var toastEl = document.getElementById('dsh-toast');
+    var toastTimer = null;
+
+    function createInitialData() {
+      return {
+        layout: 'session',
+        repoType: 'git',
+        activeTab: 'checkpoints',
+        cpScope: 'session',
+        expandedId: 'cp-3',
+        selectedFile: { cpId: 'cp-3', path: 'src/client.js' },
+        confirmClear: false,
+        commitMsg: '',
+        composerText: '',
+        settings: { maxPerSession: 24, retainDays: 30 },
+        stagedFiles: [],
+        unstagedFiles: [
+          { path: 'src/client.js', kind: 'M', add: 17, del: 16 }
+        ],
+        turns: [
+          { id: 'cp-1', turn: 1, session: 'current', sessionLabel: '当前会话', user: '给 rollback.js 加上按轮次读取改动文件和 diff 的只读接口', ai: '已新增 rollbackTurnFiles 与 rollbackTurnDiff，并注册到 http.js 方法表。', sizeKB: 420, time: '16:42', files: [
+            { path: 'src/host/rollback.js', kind: 'M', diff: ['@@ -1120,4 +1120,18 @@', ' export async function rollbackStatus(req) {', '+export async function rollbackTurnFiles(req) {', '+  return listChangedPathsForTurn(req.sessionId, req.checkpointId);', '+}', '+export async function rollbackTurnDiff(req) {', '+  return buildUnifiedPatch(req.sessionId, req.checkpointId, req.path);', '+}'] },
+            { path: 'src/host/http.js', kind: 'M', diff: ['@@ -64,2 +64,4 @@', '   rollbackStatus,', '+  rollbackTurnFiles,', '+  rollbackTurnDiff,'] }
+          ] },
+          { id: 'cp-2', turn: 2, session: 'current', sessionLabel: '当前会话', user: '补充 rollbackTurnFiles 的单测，并更新 smoke 测试的方法表断言', ai: '已在 tests/rollback.test.mjs 新增 4 条断言，npm test 全部通过。', sizeKB: 310, time: '16:48', files: [
+            { path: 'tests/rollback.test.mjs', kind: 'M', diff: ['@@ -210,3 +210,12 @@', '+test("rollbackTurnFiles lists added/modified/deleted files", async () => {', '+  const res = await rollbackTurnFiles({ sessionId, checkpointId });', '+  assert.equal(res.files.length, 2);', '+});'] },
+            { path: 'tests/smoke.mjs', kind: 'M', diff: ['@@ -41,2 +41,3 @@', '-const EXPECTED_METHODS = 34;', '+const EXPECTED_METHODS = 36;'] }
+          ] },
+          { id: 'cp-3', turn: 3, session: 'current', sessionLabel: '当前会话', user: '在 Git 面板里加上检查点标签页，并支持暂存本轮和回退', ai: '已在 src/client.js 中接入检查点列表、单文件 Diff 预览与暂存本轮动作。', sizeKB: 510, time: '16:54', files: [
+            { path: 'src/client.js', kind: 'M', diff: ['@@ -6525,6 +6525,11 @@', '-      const head = E("div", { className: "board-section-head" }, ...)', '+      // 合并为平级页签：变更 N | 检查点 M', '+      const head = E("div", { className: "board-head-tabs" },', '+        renderTab("changes", total),', '+        renderTab("checkpoints", checkpoints.length))'] },
+            { path: 'docs/ROLLBACK.md', kind: 'A', diff: ['@@ -0,0 +1,4 @@', '+## Checkpoints management', '+Checkpoints are stored uniformly under DSH_HOME/plugin-data/dsh-git-board/rollback.', '+Users can inspect, restore files only, delete, or clear checkpoints per repo.'] }
+          ] }
+        ],
+        otherSessionCheckpoints: [
+          { id: 'cp-o1', turn: 1, session: 'sess-yesterday', sessionLabel: '昨日会话 · 设置页入口', user: '在设置页面侧边栏注册 Git 面板设置入口', ai: '已完成设置页入口注册。', sizeKB: 290, time: '昨天 21:15', files: [
+            { path: 'src/client.js', kind: 'M', diff: ['@@ -15400,2 +15400,6 @@', '+  settingsSlots.register({ id: "dsh-git-board", title: "Git 面板" });'] }
+          ] },
+          { id: 'cp-o2', turn: 2, session: 'sess-yesterday', sessionLabel: '昨日会话 · 市场信息', user: '完善插件市场展示信息与图标路径', ai: '已更新 dsh.plugin.json 与 package.json。', sizeKB: 260, time: '昨天 22:04', files: [
+            { path: 'dsh.plugin.json', kind: 'M', diff: ['@@ -8,2 +8,3 @@', '-  "description": "Git board"', '+  "description": "DeepSeek Harness 可视化 Git 面板与对话检查点"'] }
+          ] }
+        ]
+      };
+    }
+
+    var state = createInitialData();
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.setAttribute('data-show', 'true');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        toastEl.setAttribute('data-show', 'false');
+      }, 2400);
+    }
+
+    function allCheckpoints() {
+      return state.turns.concat(state.otherSessionCheckpoints);
+    }
+
+    function visibleCheckpoints() {
+      if (state.layout === 'standalone' || state.cpScope === 'repo') {
+        return allCheckpoints().slice().reverse();
+      }
+      return state.turns.slice().reverse();
+    }
+
+    function formatSize(kb) {
+      if (kb >= 1024) return (kb / 1024).toFixed(2) + ' MB';
+      return kb + ' KB';
+    }
+
+    function totalSizeKB(list) {
+      return list.reduce(function (sum, item) { return sum + item.sizeKB; }, 0);
+    }
+
+    function esc(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderChatPane() {
+      var html = '<section class="chat-pane">';
+      html += '<div class="pane-topbar"><div class="chat-meta"><strong>当前会话</strong><span>·</span><span>' + (state.repoType === 'git' ? 'dsh-git-board (Git 仓库)' : 'notes-workspace (普通目录)') + '</span></div><span style="color:var(--p-muted);font-size:11px;">已记录 ' + state.turns.length + ' 个检查点</span></div>';
+      html += '<div class="chat-body">';
+      if (state.turns.length === 0) {
+        html += '<div class="empty-state">对话已回退清空，原消息已回填到下方输入框。</div>';
+      } else {
+        state.turns.forEach(function (t) {
+          html += '<div class="msg-turn">';
+          html += '<div class="msg-user">' + esc(t.user) + '</div>';
+          html += '<div class="msg-user-actions"><span>第 ' + t.turn + ' 轮 · ' + t.time + '</span><button type="button" class="mini-btn" data-action="rewind-turn" data-id="' + t.id + '">回退到此处</button></div>';
+          html += '<div class="msg-ai">' + esc(t.ai) + '<div><span class="msg-ai-tag">检查点 #' + t.turn + ' · ' + t.files.length + ' 个文件</span></div></div>';
+          html += '</div>';
+        });
+      }
+      html += '</div>';
+      html += '<div class="chat-composer"><textarea id="sim-composer" placeholder="输入消息…（回退到某轮时，该轮原消息会自动回填到这里）">' + esc(state.composerText) + '</textarea><div class="composer-foot"><span>' + (state.repoType === 'git' ? 'Git 状态：feat/rollback-git-integration · ' + (state.stagedFiles.length + state.unstagedFiles.length) + ' 处改动' : '普通目录 · 检查点已就绪') + '</span><span>DSH 模拟会话</span></div></div>';
+      html += '</section>';
+      return html;
+    }
+
+    function renderGitPane() {
+      var isGit = state.repoType === 'git';
+      var isStandalone = state.layout === 'standalone';
+      var cps = visibleCheckpoints();
+      var activeTab = isGit ? state.activeTab : 'checkpoints';
+      var changeTotal = state.stagedFiles.length + state.unstagedFiles.length;
+      var cpTotal = isStandalone ? allCheckpoints().length : (state.cpScope === 'repo' ? allCheckpoints().length : state.turns.length);
+
+      var html = '<section class="git-pane">';
+      html += '<div class="git-tabbar"><span class="git-tab-chip">Git 面板</span><span style="font-size:11px;color:var(--p-muted);">' + (isStandalone ? '侧边栏独立入口（无活动会话）' : '会话右侧栏') + '</span></div>';
+      html += '<div class="git-repo-bar"><span class="repo-pill">' + (isGit ? 'dsh-git-board' : 'notes-workspace') + '</span>' + (isGit ? '<span class="repo-pill">feat/rollback-git-integration</span>' : '<span class="repo-pill" style="color:var(--p-amber);">非 Git 目录</span>') + '</div>';
+
+      if (isGit) {
+        html += '<div class="history-box">';
+        html += '<div class="commit-row"><span class="commit-time">23m</span><span class="commit-dot"></span><span class="commit-ref ref-head">HEAD → feat/rollback…</span><span class="commit-msg">新增按轮次检查检查点文件与差异</span></div>';
+        html += '<div class="commit-row"><span class="commit-time">23h</span><span class="commit-dot"></span><span class="commit-ref ref-main">main</span><span class="commit-msg">完善插件市场展示信息</span></div>';
+        html += '</div>';
+      } else {
+        html += '<div class="non-git-banner">当前目录未初始化 Git。提交历史与暂存区已自动隐藏，对话检查点与文件恢复仍可正常使用。</div>';
+      }
+
+      html += '<div class="board-head"><div class="head-tabs">';
+      if (isGit) {
+        html += '<button type="button" class="head-tab" data-action="switch-tab" data-tab="changes" data-active="' + (activeTab === 'changes') + '">变更 <span class="tab-count">' + changeTotal + '</span></button>';
+      }
+      html += '<button type="button" class="head-tab" data-action="switch-tab" data-tab="checkpoints" data-active="' + (activeTab === 'checkpoints') + '">检查点 <span class="tab-count">' + cpTotal + '</span></button>';
+      html += '</div><button type="button" class="mini-btn" data-action="goto-settings">存储设置</button></div>';
+
+      html += '<div class="panel-body">';
+      if (activeTab === 'changes' && isGit) {
+        html += '<div class="changes-group">';
+        if (state.stagedFiles.length > 0) {
+          html += '<div class="group-title"><span>已暂存 ' + state.stagedFiles.length + '</span><button type="button" class="mini-btn" data-action="unstage-all">全部取消暂存</button></div>';
+          state.stagedFiles.forEach(function (f) {
+            html += '<div class="cp-file-row"><span class="kind-badge kind-' + f.kind + '">' + f.kind + '</span><span class="file-path">' + esc(f.path) + '</span><span style="font-size:11px;color:var(--p-green);">已暂存</span></div>';
+          });
+        }
+        html += '<div class="group-title"><span>更改 ' + state.unstagedFiles.length + '</span></div>';
+        if (state.unstagedFiles.length === 0) {
+          html += '<div class="empty-state" style="padding:12px;">工作区暂无未暂存更改</div>';
+        } else {
+          state.unstagedFiles.forEach(function (f) {
+            html += '<div class="cp-file-row"><span class="kind-badge kind-' + f.kind + '">' + f.kind + '</span><span class="file-path">' + esc(f.path) + '</span><span style="font-size:11px;color:var(--p-green);">+' + f.add + '</span><span style="font-size:11px;color:var(--p-red);">-' + f.del + '</span></div>';
+          });
+        }
+        html += '</div>';
+        html += '<div class="commit-box"><textarea id="sim-commit-msg" placeholder="提交信息（点击检查点的“暂存本轮”时会自动带入本轮摘要）">' + esc(state.commitMsg) + '</textarea><div class="commit-foot"><span style="font-size:11px;color:var(--p-muted);">' + (state.stagedFiles.length > 0 ? '已就绪：' + state.stagedFiles.length + ' 个暂存文件' : '先暂存文件或从检查点暂存本轮') + '</span><button type="button" class="mini-btn mini-btn-primary" data-action="fake-commit">提交</button></div></div>';
+      } else {
+        html += '<div class="cp-manage-bar">';
+        html += '<div class="cp-scope-seg">';
+        html += '<button type="button" data-action="cp-scope" data-scope="session" data-active="' + (!isStandalone && state.cpScope === 'session') + '" ' + (isStandalone ? 'disabled title="当前无活动会话"' : '') + '>当前会话 (' + state.turns.length + ')</button>';
+        html += '<button type="button" data-action="cp-scope" data-scope="repo" data-active="' + (isStandalone || state.cpScope === 'repo') + '">本仓库全部 (' + allCheckpoints().length + ')</button>';
+        html += '</div>';
+        html += '<div class="cp-stats"><span>占用 ' + formatSize(totalSizeKB(cps)) + '</span><button type="button" class="mini-btn mini-btn-danger" data-action="ask-clear" ' + (cps.length === 0 ? 'disabled' : '') + '>清空</button></div>';
+        html += '</div>';
+
+        html += '<div class="cp-list">';
+        if (state.confirmClear) {
+          html += '<div class="confirm-bar"><span>确定清空当前视图下的 ' + cps.length + ' 条检查点？</span><div style="display:flex;gap:6px;"><button type="button" class="mini-btn" data-action="cancel-clear">取消</button><button type="button" class="mini-btn mini-btn-danger" data-action="do-clear">确认清空</button></div></div>';
+        }
+        if (cps.length === 0) {
+          html += '<div class="empty-state">当前范围没有检查点记录</div>';
+        } else {
+          cps.forEach(function (cp) {
+            var expanded = state.expandedId === cp.id;
+            var canRewindChat = !isStandalone && cp.session === 'current';
+            html += '<div class="cp-card" data-expanded="' + expanded + '">';
+            html += '<div class="cp-card-head" data-action="toggle-cp" data-id="' + cp.id + '">';
+            html += '<span style="color:var(--p-muted);font-size:11px;">' + (expanded ? '▾' : '▸') + '</span>';
+            html += '<span class="cp-turn-tag">第 ' + cp.turn + ' 轮</span>';
+            if (isStandalone || state.cpScope === 'repo') {
+              html += '<span class="cp-session-tag">' + esc(cp.sessionLabel) + '</span>';
+            }
+            html += '<span class="cp-msg" title="' + esc(cp.user) + '">' + esc(cp.user) + '</span>';
+            html += '<span class="cp-meta">' + cp.files.length + ' 文件 · ' + formatSize(cp.sizeKB) + '</span>';
+            html += '</div>';
+
+            if (expanded) {
+              html += '<div class="cp-card-body">';
+              html += '<div class="cp-actions">';
+              if (isGit) {
+                html += '<button type="button" class="mini-btn mini-btn-primary" data-action="stage-turn" data-id="' + cp.id + '">暂存本轮并填摘要</button>';
+                html += '<button type="button" class="mini-btn" data-action="copy-patch" data-id="' + cp.id + '">复制 Patch</button>';
+              }
+              html += '<button type="button" class="mini-btn" data-action="restore-files" data-id="' + cp.id + '">仅恢复文件</button>';
+              html += '<button type="button" class="mini-btn mini-btn-danger" data-action="rewind-turn" data-id="' + cp.id + '" ' + (canRewindChat ? '' : 'disabled title="需在对应会话内执行对话回退"') + '>回退对话</button>';
+              html += '<button type="button" class="mini-btn" style="margin-left:auto;color:var(--p-muted);" data-action="delete-cp" data-id="' + cp.id + '">删除</button>';
+              html += '</div>';
+
+              html += '<div class="cp-file-list">';
+              cp.files.forEach(function (file) {
+                var isSel = state.selectedFile && state.selectedFile.cpId === cp.id && state.selectedFile.path === file.path;
+                html += '<div class="cp-file-row" data-selected="' + Boolean(isSel) + '" data-action="select-file" data-id="' + cp.id + '" data-path="' + esc(file.path) + '">';
+                html += '<span class="kind-badge kind-' + file.kind + '">' + (file.kind === 'A' ? '新增' : file.kind === 'D' ? '删除' : '修改') + '</span>';
+                html += '<span class="file-path">' + esc(file.path) + '</span>';
+                html += '<button type="button" class="mini-btn" data-action="restore-one" data-id="' + cp.id + '" data-path="' + esc(file.path) + '">恢复此文件</button>';
+                html += '</div>';
+              });
+              html += '</div></div>';
+            }
+            html += '</div>';
+          });
+        }
+        html += '</div>';
+
+        if (state.selectedFile) {
+          var foundCp = allCheckpoints().find(function (c) { return c.id === state.selectedFile.cpId; });
+          var foundFile = foundCp ? foundCp.files.find(function (f) { return f.path === state.selectedFile.path; }) : null;
+          if (foundFile) {
+            html += '<div class="diff-box"><div class="diff-head"><strong style="font-family:var(--font-mono);font-size:12px;">' + esc(foundFile.path) + '</strong><span style="color:var(--p-muted);font-size:11px;">第 ' + foundCp.turn + ' 轮改动差异</span></div><pre class="diff-code">';
+            foundFile.diff.forEach(function (line) {
+              var cls = line.startsWith('+') ? 'diff-add' : line.startsWith('-') ? 'diff-del' : 'diff-ctx';
+              html += '<span class="' + cls + '">' + esc(line) + '</span>';
+            });
+            html += '</pre></div>';
+          }
+        }
+      }
+      html += '</div></section>';
+      return html;
+    }
+
+    function renderSettingsView() {
+      var all = allCheckpoints();
+      var html = '<aside class="settings-nav">';
+      html += '<div class="s-nav-item">通用设置</div>';
+      html += '<div class="s-nav-item">模型与供应商</div>';
+      html += '<div class="s-nav-item">插件管理</div>';
+      html += '<div class="s-nav-item" data-active="true">Git 面板</div>';
+      html += '</aside>';
+      html += '<section class="settings-main">';
+      html += '<div style="display:flex;align-items:center;justify-content:space-between;"><h2 style="margin:0;font-size:16px;">Git 面板 · 对话检查点管理</h2><button type="button" class="mini-btn" data-action="back-to-panel">返回 Git 面板</button></div>';
+
+      html += '<div class="s-card">';
+      html += '<div class="s-row"><div><strong>统一存储目录</strong><div class="s-desc">Git 仓库与普通目录共用，不侵入 .git 对象库</div></div><div style="display:flex;align-items:center;gap:8px;"><span class="path-chip">DSH_HOME/plugin-data/dsh-git-board/rollback</span><button type="button" class="mini-btn" data-action="open-dir">打开目录</button></div></div>';
+      html += '<div class="s-row"><div><strong>当前快照占用</strong><div class="s-desc">跨全部仓库累计统计（删除后立即回收未引用 blob）</div></div><div style="display:flex;align-items:center;gap:10px;"><strong style="font-variant-numeric:tabular-nums;">' + all.length + ' 条 · ' + formatSize(totalSizeKB(all)) + '</strong><button type="button" class="mini-btn" data-action="gc-now">清理过期快照</button><button type="button" class="mini-btn mini-btn-danger" data-action="clear-all-global" ' + (all.length === 0 ? 'disabled' : '') + '>清空全部</button></div></div>';
+      html += '</div>';
+
+      html += '<div class="s-card">';
+      html += '<div class="s-row"><div><strong>每会话最大保留轮次</strong><div class="s-desc">超出上限时自动淘汰该会话最早的检查点</div></div><label style="display:flex;align-items:center;gap:8px;"><input type="range" min="5" max="60" value="' + state.settings.maxPerSession + '" id="set-max-turns" /><strong style="width:44px;text-align:right;font-variant-numeric:tabular-nums;">' + state.settings.maxPerSession + ' 条</strong></label></div>';
+      html += '<div class="s-row"><div><strong>自动过期清理天数</strong><div class="s-desc">超过该天数的历史快照会在下次启动或手动清理时回收</div></div><label style="display:flex;align-items:center;gap:8px;"><input type="range" min="3" max="90" value="' + state.settings.retainDays + '" id="set-retain-days" /><strong style="width:44px;text-align:right;font-variant-numeric:tabular-nums;">' + state.settings.retainDays + ' 天</strong></label></div>';
+      html += '</div>';
+      html += '</section>';
+      return html;
+    }
+
+    function render() {
+      shell.setAttribute('data-layout', state.layout);
+      if (state.layout === 'session') {
+        shell.innerHTML = renderChatPane() + renderGitPane();
+      } else if (state.layout === 'standalone') {
+        shell.innerHTML = '<aside class="dsh-rail"><div class="rail-dot">💬</div><div class="rail-dot" data-active="true">Git</div><div class="rail-dot">⚙</div></aside>' + renderGitPane();
+      } else {
+        shell.innerHTML = renderSettingsView();
+      }
+
+      root.querySelectorAll('#sim-layout-seg button').forEach(function (btn) {
+        btn.setAttribute('data-active', String(btn.getAttribute('data-layout') === state.layout));
+      });
+      root.querySelectorAll('#sim-repo-seg button').forEach(function (btn) {
+        btn.setAttribute('data-active', String(btn.getAttribute('data-repo') === state.repoType));
+      });
+    }
+
+    root.querySelectorAll('#sim-layout-seg button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.layout = btn.getAttribute('data-layout');
+        state.confirmClear = false;
+        render();
+      });
+    });
+
+    root.querySelectorAll('#sim-repo-seg button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.repoType = btn.getAttribute('data-repo');
+        state.confirmClear = false;
+        render();
+      });
+    });
+
+    document.getElementById('sim-theme-btn').addEventListener('click', function () {
+      var cur = document.documentElement.getAttribute('data-theme');
+      var next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      showToast('已切换为' + (next === 'dark' ? '深色' : '浅色') + '主题');
+    });
+
+    document.getElementById('sim-reset-btn').addEventListener('click', function () {
+      var keepLayout = state.layout;
+      var keepRepo = state.repoType;
+      state = createInitialData();
+      state.layout = keepLayout;
+      state.repoType = keepRepo;
+      render();
+      showToast('已重置演示数据');
+    });
+
+    shell.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-action]');
+      if (!btn) return;
+      var action = btn.getAttribute('data-action');
+      var id = btn.getAttribute('data-id');
+      var path = btn.getAttribute('data-path');
+
+      if (action === 'switch-tab') {
+        state.activeTab = btn.getAttribute('data-tab');
+        state.confirmClear = false;
+        render();
+        return;
+      }
+      if (action === 'cp-scope') {
+        state.cpScope = btn.getAttribute('data-scope');
+        state.confirmClear = false;
+        render();
+        return;
+      }
+      if (action === 'toggle-cp') {
+        state.expandedId = state.expandedId === id ? null : id;
+        if (state.expandedId) {
+          var cp = allCheckpoints().find(function (c) { return c.id === id; });
+          if (cp && cp.files.length > 0) state.selectedFile = { cpId: cp.id, path: cp.files[0].path };
+        }
+        render();
+        return;
+      }
+      if (action === 'select-file') {
+        state.selectedFile = { cpId: id, path: path };
+        render();
+        return;
+      }
+      if (action === 'stage-turn') {
+        var target = allCheckpoints().find(function (c) { return c.id === id; });
+        if (target) {
+          target.files.forEach(function (f) {
+            if (!state.stagedFiles.some(function (s) { return s.path === f.path; })) {
+              state.stagedFiles.push({ path: f.path, kind: f.kind, add: 12, del: 4 });
+            }
+          });
+          state.commitMsg = target.user;
+          state.activeTab = 'changes';
+          render();
+          showToast('已暂存第 ' + target.turn + ' 轮的 ' + target.files.length + ' 个文件，并填入提交信息');
+        }
+        return;
+      }
+      if (action === 'unstage-all') {
+        state.stagedFiles = [];
+        render();
+        showToast('已取消全部暂存');
+        return;
+      }
+      if (action === 'fake-commit') {
+        if (state.stagedFiles.length === 0) {
+          showToast('暂无已暂存文件');
+          return;
+        }
+        state.stagedFiles = [];
+        state.commitMsg = '';
+        render();
+        showToast('模拟提交成功');
+        return;
+      }
+      if (action === 'copy-patch') {
+        showToast('已复制该轮 Unified Diff Patch 到剪贴板（演示）');
+        return;
+      }
+      if (action === 'restore-files') {
+        showToast('已仅恢复该轮工作区文件，对话记录保持不变');
+        return;
+      }
+      if (action === 'restore-one') {
+        ev.stopPropagation();
+        showToast('已单独恢复文件：' + path);
+        return;
+      }
+      if (action === 'rewind-turn') {
+        var idx = state.turns.findIndex(function (t) { return t.id === id; });
+        if (idx !== -1) {
+          state.composerText = state.turns[idx].user;
+          state.turns = state.turns.slice(0, idx);
+          if (state.turns.length > 0) {
+            state.expandedId = state.turns[state.turns.length - 1].id;
+          } else {
+            state.expandedId = null;
+            state.selectedFile = null;
+          }
+          render();
+          showToast('已回退到第 ' + (idx + 1) + ' 轮之前，原消息已回填到输入框');
+        }
+        return;
+      }
+      if (action === 'delete-cp') {
+        state.turns = state.turns.filter(function (c) { return c.id !== id; });
+        state.otherSessionCheckpoints = state.otherSessionCheckpoints.filter(function (c) { return c.id !== id; });
+        if (state.expandedId === id) state.expandedId = null;
+        if (state.selectedFile && state.selectedFile.cpId === id) state.selectedFile = null;
+        render();
+        showToast('已删除该检查点并回收对应 blob');
+        return;
+      }
+      if (action === 'ask-clear') {
+        state.confirmClear = true;
+        render();
+        return;
+      }
+      if (action === 'cancel-clear') {
+        state.confirmClear = false;
+        render();
+        return;
+      }
+      if (action === 'do-clear') {
+        if (state.layout === 'standalone' || state.cpScope === 'repo') {
+          state.turns = [];
+          state.otherSessionCheckpoints = [];
+        } else {
+          state.turns = [];
+        }
+        state.expandedId = null;
+        state.selectedFile = null;
+        state.confirmClear = false;
+        render();
+        showToast('已清空所选范围的检查点');
+        return;
+      }
+      if (action === 'goto-settings') {
+        state.layout = 'settings';
+        render();
+        return;
+      }
+      if (action === 'back-to-panel') {
+        state.layout = 'session';
+        render();
+        return;
+      }
+      if (action === 'open-dir') {
+        showToast('将打开本地目录：DSH_HOME/plugin-data/dsh-git-board/rollback');
+        return;
+      }
+      if (action === 'gc-now') {
+        showToast('已完成过期快照与孤立 blob 清理（当前无过期项）');
+        return;
+      }
+      if (action === 'clear-all-global') {
+        state.turns = [];
+        state.otherSessionCheckpoints = [];
+        state.expandedId = null;
+        state.selectedFile = null;
+        render();
+        showToast('已清空全部检查点存储');
+        return;
+      }
+    });
+
+    shell.addEventListener('input', function (ev) {
+      if (ev.target.id === 'set-max-turns') {
+        state.settings.maxPerSession = Number(ev.target.value);
+        render();
+      } else if (ev.target.id === 'set-retain-days') {
+        state.settings.retainDays = Number(ev.target.value);
+        render();
+      } else if (ev.target.id === 'sim-commit-msg') {
+        state.commitMsg = ev.target.value;
+      } else if (ev.target.id === 'sim-composer') {
+        state.composerText = ev.target.value;
+      }
+    });
+
+    render();
+  })();
+</script>
+</body>
+</html>
