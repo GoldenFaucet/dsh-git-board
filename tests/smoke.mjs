@@ -839,7 +839,7 @@ test('host half keeps the destructive-confirm guards', () => {
 })
 
 test('host half exposes the method table the client calls', () => {
-  const methods = ['summary', 'changes', 'stats', 'branches', 'log', 'me', 'merge-point', 'commitDetail', 'diff', 'compare', 'repos', 'openRepo', 'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream', 'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull', 'push', 'stashList', 'stashPush', 'stashApply', 'stashDrop', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'repoInit', 'repoRemoveGit', 'gitLogs', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'rebaseAbort', 'stashClear', 'undoList', 'undoApply', 'version', 'diagnostics', 'conflictGet', 'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort', 'conflictResolveAi', 'rollbackStatus', 'rollbackToPoint', 'rollbackRestore', 'rollbackTurnFiles', 'rollbackTurnDiff', 'rollbackDelete', 'rollbackClear', 'rollbackRestoreFiles', 'rollbackConfigGet', 'rollbackConfigSet']
+  const methods = ['summary', 'changes', 'stats', 'branches', 'log', 'me', 'merge-point', 'commitDetail', 'diff', 'compare', 'repos', 'openRepo', 'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream', 'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull', 'push', 'stashList', 'stashPush', 'stashApply', 'stashDrop', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'repoInit', 'repoRemoveGit', 'gitLogs', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'rebaseAbort', 'stashClear', 'undoList', 'undoApply', 'version', 'diagnostics', 'conflictGet', 'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort', 'conflictResolveAi', 'rollbackStatus', 'rollbackToPoint', 'rollbackRestore', 'rollbackTurnFiles', 'rollbackTurnDiff', 'rollbackDelete', 'rollbackClear', 'rollbackInventory', 'rollbackRestoreFiles', 'rollbackConfigGet', 'rollbackConfigSet']
   for (const method of methods) {
     if (method === 'merge-point') { assert.match(host, /^  'merge-point': mergePoint,$/m, 'host method missing: merge-point'); continue }
     if (method === 'branch-upstream') { assert.match(host, /^  'branch-upstream': branchUpstream,$/m, 'host method missing: branch-upstream'); continue }
@@ -981,6 +981,7 @@ test('host half serialises writes and refuses the dangerous cases', () => {
   }
   assert.doesNotMatch(writeMethods[1], /'rollbackConfigGet'/, 'rollbackConfigGet is read-only and stays out of WRITE_METHODS')
   assert.doesNotMatch(writeMethods[1], /'rollbackStatus'/, 'rollbackStatus is read-only and stays out of WRITE_METHODS')
+  assert.doesNotMatch(writeMethods[1], /'rollbackInventory'/, 'rollbackInventory is read-only and stays out of WRITE_METHODS')
 })
 
 test('client half offers an undo toast and a safe confirm', () => {
@@ -3498,4 +3499,43 @@ test('non-Git workspace offers Git init button and AllRepos offers safe .git-onl
   assert.match(client, /dialog\.kind === 'removeGit'/, 'removing Git repository opens a confirmation dialog')
   assert.match(client, /request\('repoRemoveGit', \{ cwd: cwd \|\| repo\.path, repoRoot: repo\.path, confirm: true \}\)/,
     'removing Git repository sends confirm: true to repoRemoveGit')
+})
+
+test('settings checkpoint cleanup exposes per-workspace and per-session inventory UI hooks and ZH/EN i18n keys', () => {
+  for (const needle of [
+    "request('rollbackInventory', {})",
+    "'data-cp-row': 'inventory'",
+    "'data-cp-inventory-kind': 'repo'",
+    "'data-cp-inventory-kind': 'session'",
+    "clearCheckpointSnapshots({ mode: 'repo', cwd: cwd })",
+    "clearCheckpointSnapshots({ mode: 'session', sessionId: sessionId })",
+  ]) {
+    assert.ok(client.includes(needle), 'missing checkpoint inventory UI hook: ' + needle)
+  }
+  const zhStart = client.indexOf('const ZH = {')
+  const enStart = client.indexOf('const EN = {')
+  assert.ok(zhStart >= 0 && enStart > zhStart, 'ZH and EN dictionaries exist in client')
+  const zhBlock = client.slice(zhStart, enStart)
+  const enEnd = client.indexOf('\n    }', enStart)
+  assert.ok(enEnd > enStart, 'EN dictionary closing brace found')
+  const enBlock = client.slice(enStart, enEnd)
+  const keys = [
+    'settings.checkpoints.byTarget',
+    'settings.checkpoints.byTargetDesc',
+    'settings.checkpoints.tabWorkspaces',
+    'settings.checkpoints.tabSessions',
+    'settings.checkpoints.inventoryLoading',
+    'settings.checkpoints.inventoryEmptyWorkspaces',
+    'settings.checkpoints.inventoryEmptySessions',
+    'settings.checkpoints.sessionCountN',
+    'settings.checkpoints.clearItem',
+    'settings.checkpoints.clearRepoConfirm',
+    'settings.checkpoints.clearSessionConfirm',
+    'settings.checkpoints.confirmItem',
+    'settings.checkpoints.unknownWorkspace',
+  ]
+  for (const key of keys) {
+    assert.ok(zhBlock.includes("'" + key + "':"), 'missing ZH i18n key: ' + key)
+    assert.ok(enBlock.includes("'" + key + "':"), 'missing EN i18n key: ' + key)
+  }
 })

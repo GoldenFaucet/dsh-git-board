@@ -12,7 +12,7 @@ import {
   installRollback, rollbackStatus, rollbackToPoint, rollbackRestore, resetRollbackMemory,
   collectRollbackGarbage,
   rollbackTurnFiles, rollbackTurnDiff,
-  rollbackDelete, rollbackClear, rollbackRestoreFiles, rollbackConfigGet, rollbackConfigSet,
+  rollbackDelete, rollbackClear, rollbackInventory, rollbackRestoreFiles, rollbackConfigGet, rollbackConfigSet,
 } from '../src/host/rollback.js'
 
 const hasGit = spawnSync('git', ['--version'], { windowsHide: true, stdio: 'ignore' }).status === 0
@@ -723,5 +723,98 @@ test('rollbackConfigGet/Set expose retention defaults, persist updates and rejec
     assert.equal(unchanged.retentionDays, 7)
   } finally {
     h.cleanup()
+  }
+})
+
+test('rollbackInventory aggregates workspaces and sessions and reflects scoped rollbackClear', async () => {
+  const h = makeHarness()
+  const wsB = mkdtempSync(path.join(os.tmpdir(), 'dsh-rb-inv-b-'))
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 15))
+  try {
+    const wsA = h.workspace
+    const longMessyText = '  fix   the   bug\n\t' + 'x'.repeat(90)
+    await h.runTurn(1, {
+      messageId: 'inv-msg-1', text: longMessyText,
+      mutate() { writeFileSync(path.join(wsA, 'a1.txt'), 'a1\n') },
+    })
+    await tick()
+
+    // On Windows, verify cross-case workspace paths merge into a single workspace entry.
+    const wsAAltCase = process.platform === 'win32'
+      ? (wsA === wsA.toUpperCase() ? wsA.toLowerCase() : wsA.toUpperCase())
+      : wsA
+    const s2 = h.addSession('session-inv-two', wsAAltCase)
+    await h.runTurnFor(s2, 1, {
+      messageId: 'inv-msg-2', text: 'second session in wsA',
+      mutate() { writeFileSync(path.join(wsA, 'a2.txt'), 'a2\n') },
+    })
+    await tick()
+
+    const s3 = h.addSession('session-inv-three', wsB)
+    await h.runTurnFor(s3, 1, {
+      messageId: 'inv-msg-3', text: 'first in workspace B',
+      mutate() { writeFileSync(path.join(wsB, 'b1.txt'), 'b1\n') },
+    })
+    await tick()
+    await h.runTurnFor(s3, 2, {
+      messageId: 'inv-msg-4', text: 'latest in workspace B',
+      mutate() { writeFileSync(path.join(wsB, 'b2.txt'), 'b2\n') },
+    })
+
+    const inv = await rollbackInventory()
+    assert.equal(inv.storage.totalCount, 4)
+    assert.equal(typeof inv.storage.totalBytes, 'number')
+    assert.equal(inv.workspaces.length, 2, 'cross-case wsA paths merge into one workspace')
+    assert.equal(inv.workspaces[0].count, 2)
+    assert.equal(inv.workspaces[0].sessionCount, 1)
+    assert.equal(typeof inv.workspaces[0].sizeBytes, 'number')
+    assert.ok(inv.workspaces[0].latestAt > 0)
+    assert.equal(path.resolve(inv.workspaces[0].cwd).toLowerCase(), path.resolve(wsB).toLowerCase())
+
+    assert.equal(inv.workspaces[1].count, 2)
+    assert.equal(inv.workspaces[1].sessionCount, 2)
+    assert.equal(typeof inv.workspaces[1].sizeBytes, 'number')
+    assert.ok(inv.workspaces[1].latestAt > 0)
+    assert.ok(inv.workspaces[0].latestAt >= inv.workspaces[1].latestAt, 'workspaces sorted by latestAt descending')
+
+    assert.deepEqual(inv.sessions.map((item) => item.sessionId), [s3.id, s2.id, h.session.id], 'sessions sorted by latestAt descending')
+    assert.equal(inv.sessions[0].count, 2)
+    assert.equal(inv.sessions[0].previewText, 'latest in workspace B')
+    assert.equal(path.resolve(inv.sessions[0].cwd).toLowerCase(), path.resolve(wsB).toLowerCase())
+
+    assert.equal(inv.sessions[1].count, 1)
+    assert.equal(inv.sessions[1].previewText, 'second session in wsA')
+
+    assert.equal(inv.sessions[2].count, 1)
+    assert.ok(inv.sessions[2].previewText.length <= 80, 'previewText truncated to at most 80 chars')
+    assert.ok(inv.sessions[2].previewText.endsWith('…'), 'truncated previewText ends with ellipsis')
+    assert.ok(inv.sessions[2].previewText.startsWith('fix the bug '), 'previewText collapses whitespace and trims')
+    assert.doesNotMatch(inv.sessions[2].previewText, /[\r\n\t]|  /, 'previewText has no uncollapsed whitespace')
+
+    // Clear one session inside wsA and verify inventory updates accurately.
+    const clearedSession = await rollbackClear({ scope: 'session', sessionId: s2.id })
+    assert.equal(clearedSession.removedCount, 1)
+    assert.equal(clearedSession.storage.totalCount, 3)
+    const afterSessionClear = await rollbackInventory()
+    assert.equal(afterSessionClear.storage.totalCount, 3)
+    assert.deepEqual(afterSessionClear.sessions.map((item) => item.sessionId), [s3.id, h.session.id])
+    assert.equal(afterSessionClear.workspaces.length, 2)
+    assert.equal(afterSessionClear.workspaces[1].count, 1)
+    assert.equal(afterSessionClear.workspaces[1].sessionCount, 1)
+
+    // Clear wsA by repo scope (using alternate case on Windows) and verify only wsB remains.
+    const clearedRepo = await rollbackClear({ scope: 'repo', cwd: wsAAltCase })
+    assert.equal(clearedRepo.removedCount, 1)
+    assert.equal(clearedRepo.storage.totalCount, 2)
+    const afterRepoClear = await rollbackInventory()
+    assert.equal(afterRepoClear.storage.totalCount, 2)
+    assert.equal(afterRepoClear.workspaces.length, 1)
+    assert.equal(path.resolve(afterRepoClear.workspaces[0].cwd).toLowerCase(), path.resolve(wsB).toLowerCase())
+    assert.equal(afterRepoClear.workspaces[0].count, 2)
+    assert.equal(afterRepoClear.workspaces[0].sessionCount, 1)
+    assert.deepEqual(afterRepoClear.sessions.map((item) => item.sessionId), [s3.id])
+  } finally {
+    h.cleanup()
+    rmSync(wsB, { recursive: true, force: true })
   }
 })

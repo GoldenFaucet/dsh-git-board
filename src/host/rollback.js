@@ -113,11 +113,18 @@ function evictHashesFromCache(deletedHashes) {
   }
 }
 
+function workspaceRootKey(value) {
+  if (typeof value !== 'string') return ''
+  const trimmed = value.trim()
+  if (trimmed === '') return ''
+  const resolved = path.resolve(trimmed)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
 function sameWorkspaceRoot(left, right) {
-  if (typeof left !== 'string' || typeof right !== 'string' || left === '' || right === '') return false
-  const a = path.resolve(left)
-  const b = path.resolve(right)
-  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+  const a = workspaceRootKey(left)
+  const b = workspaceRootKey(right)
+  return a !== '' && a === b
 }
 
 function enqueueSession(sessionId, task) {
@@ -2159,7 +2166,7 @@ async function rollbackClear(payload) {
     )
     const workspaces = new Set([cwd])
     for (const record of removedRecords) {
-      if (typeof record.cwd === 'string' && record.cwd !== '') workspaces.add(path.resolve(record.cwd))
+      if (typeof record.cwd === 'string' && record.cwd.trim() !== '') workspaces.add(path.resolve(record.cwd.trim()))
     }
     for (const workspace of workspaces) {
       try { await shadowGit.deleteWorkspaceShadow(shadowRoot(), workspace) } catch { /* best effort */ }
@@ -2173,6 +2180,158 @@ async function rollbackClear(payload) {
   await collectRollbackGarbage().catch(() => {})
   markStorageDirty()
   return { removedCount, storage: await storageInfo() }
+}
+
+function recordTimestampOf(record) {
+  const raw = (record.closedAt !== undefined && record.closedAt !== null && record.closedAt !== '')
+    ? record.closedAt
+    : ((record.createdAt !== undefined && record.createdAt !== null && record.createdAt !== '') ? record.createdAt : '')
+  if (raw === '') return { value: '', ms: 0 }
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) ? { value: raw, ms: raw } : { value: '', ms: 0 }
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    if (trimmed === '') return { value: '', ms: 0 }
+    const asNum = Number(trimmed)
+    if (Number.isFinite(asNum)) return { value: trimmed, ms: asNum }
+    const parsed = Date.parse(trimmed)
+    return { value: trimmed, ms: Number.isFinite(parsed) ? parsed : 0 }
+  }
+  return { value: '', ms: 0 }
+}
+
+function isNewerTimestamp(ts, turn, prevMs, prevValue, prevTurn) {
+  if (ts.ms !== prevMs) return ts.ms > prevMs
+  if (ts.value !== prevValue) {
+    const cmp = String(ts.value).localeCompare(String(prevValue))
+    if (cmp !== 0) return cmp > 0
+  }
+  return turn > prevTurn
+}
+
+function formatPreviewText(raw) {
+  if (typeof raw !== 'string') return ''
+  const collapsed = raw.replace(/\s+/g, ' ').trim()
+  if (collapsed === '') return ''
+  if (collapsed.length <= 80) return collapsed
+  return collapsed.slice(0, 79).trimEnd() + '…'
+}
+
+function recordSizeBytesOf(entry) {
+  const record = entry.record
+  if (record.sizeBytes !== undefined && record.sizeBytes !== null && record.sizeBytes !== '') {
+    const n = Number(record.sizeBytes)
+    return Number.isFinite(n) && n > 0 ? n : 0
+  }
+  if (entry.summary && Number.isFinite(Number(entry.summary.sizeBytes))) {
+    const n = Number(entry.summary.sizeBytes)
+    return n > 0 ? n : 0
+  }
+  return 0
+}
+
+function entrySessionIdOf(entry) {
+  const record = entry.record
+  if (typeof record.sessionId === 'string' && record.sessionId.trim() !== '') return record.sessionId.trim()
+  if (typeof entry.dir === 'string' && entry.dir !== '') {
+    const base = path.basename(entry.dir)
+    try { return decodeURIComponent(base).trim() } catch { return base.trim() }
+  }
+  return ''
+}
+
+async function rollbackInventory() {
+  const [storage, entries] = await Promise.all([storageInfo(), listAllRecordEntries()])
+  const workspaceMap = new Map()
+  const sessionMap = new Map()
+
+  for (const entry of entries) {
+    if (!entry || !entry.record || typeof entry.record !== 'object') continue
+    const record = entry.record
+    const ts = recordTimestampOf(record)
+    const turn = Number.isFinite(Number(record.turn)) ? Number(record.turn) : 0
+    const sizeBytes = recordSizeBytesOf(entry)
+    const cwd = typeof record.cwd === 'string' ? record.cwd.trim() : ''
+    const sessionId = entrySessionIdOf(entry)
+    const preview = formatPreviewText(record.messageText)
+
+    if (cwd !== '') {
+      const wsKey = workspaceRootKey(cwd)
+      let ws = workspaceMap.get(wsKey)
+      if (ws === undefined) {
+        ws = { cwd, count: 0, sizeBytes: 0, sessionIds: new Set(), latestAt: '', latestMs: -1, latestTurn: -Infinity }
+        workspaceMap.set(wsKey, ws)
+      }
+      ws.count += 1
+      ws.sizeBytes += sizeBytes
+      if (sessionId !== '') ws.sessionIds.add(sessionId)
+      if (isNewerTimestamp(ts, turn, ws.latestMs, ws.latestAt, ws.latestTurn)) {
+        ws.latestMs = ts.ms
+        ws.latestTurn = turn
+        ws.latestAt = ts.value
+        ws.cwd = cwd
+      }
+    }
+
+    if (sessionId !== '') {
+      let sess = sessionMap.get(sessionId)
+      if (sess === undefined) {
+        sess = {
+          sessionId, cwd: '', count: 0, sizeBytes: 0, latestAt: '', latestMs: -1, latestTurn: -Infinity,
+          cwdMs: -1, cwdVal: '', cwdTurn: -Infinity,
+          previewText: '', previewMs: -1, previewVal: '', previewTurn: -Infinity,
+        }
+        sessionMap.set(sessionId, sess)
+      }
+      sess.count += 1
+      sess.sizeBytes += sizeBytes
+      if (isNewerTimestamp(ts, turn, sess.latestMs, sess.latestAt, sess.latestTurn)) {
+        sess.latestMs = ts.ms
+        sess.latestTurn = turn
+        sess.latestAt = ts.value
+      }
+      if (cwd !== '' && isNewerTimestamp(ts, turn, sess.cwdMs, sess.cwdVal, sess.cwdTurn)) {
+        sess.cwdMs = ts.ms
+        sess.cwdVal = ts.value
+        sess.cwdTurn = turn
+        sess.cwd = cwd
+      }
+      if (preview !== '' && isNewerTimestamp(ts, turn, sess.previewMs, sess.previewVal, sess.previewTurn)) {
+        sess.previewMs = ts.ms
+        sess.previewVal = ts.value
+        sess.previewTurn = turn
+        sess.previewText = preview
+      }
+    }
+  }
+
+  const workspaces = Array.from(workspaceMap.values())
+    .sort((left, right) => (right.latestMs - left.latestMs)
+      || String(right.latestAt).localeCompare(String(left.latestAt))
+      || left.cwd.localeCompare(right.cwd))
+    .map((ws) => ({
+      cwd: ws.cwd,
+      count: ws.count,
+      sizeBytes: ws.sizeBytes,
+      sessionCount: ws.sessionIds.size,
+      latestAt: ws.latestAt,
+    }))
+
+  const sessions = Array.from(sessionMap.values())
+    .sort((left, right) => (right.latestMs - left.latestMs)
+      || String(right.latestAt).localeCompare(String(left.latestAt))
+      || left.sessionId.localeCompare(right.sessionId))
+    .map((sess) => ({
+      sessionId: sess.sessionId,
+      cwd: sess.cwd,
+      count: sess.count,
+      sizeBytes: sess.sizeBytes,
+      latestAt: sess.latestAt,
+      previewText: sess.previewText,
+    }))
+
+  return { storage, workspaces, sessions }
 }
 
 async function rollbackConfigGet() {
@@ -2240,6 +2399,6 @@ export {
   MAX_FILE_BYTES, EXCLUDED_DIRS, REWIND_PREFIX, MAX_HASH_CACHE_ENTRIES,
   installRollback, rollbackStatus, rollbackToPoint, rollbackRestore, resetRollbackMemory,
   rollbackTurnFiles, rollbackTurnDiff,
-  rollbackDelete, rollbackClear, rollbackRestoreFiles, rollbackConfigGet, rollbackConfigSet,
+  rollbackDelete, rollbackClear, rollbackInventory, rollbackRestoreFiles, rollbackConfigGet, rollbackConfigSet,
   wrapSessionDeriveMessages, collectRollbackGarbage,
 }

@@ -833,6 +833,22 @@ window.__ModuleLoader__.load({
       'settings.checkpoints.clearAllConfirm': '确认清空全部快照？所有会话的检查点都会被删除，且不可恢复。',
       'settings.checkpoints.confirm': '确认清空',
       'settings.checkpoints.cleared': '已清理 {n} 个检查点',
+      'settings.checkpoints.byTarget': '按工作区 / 对话清理',
+      'settings.checkpoints.byTargetDesc': '查看各工作区或对话占用的检查点并单独清理',
+      'settings.checkpoints.tabWorkspaces': '按工作区 ({n})',
+      'settings.checkpoints.tabSessions': '按对话 ({n})',
+      'settings.checkpoints.inventoryLoading': '正在加载检查点明细…',
+      'settings.checkpoints.inventoryEmptyWorkspaces': '暂无工作区检查点',
+      'settings.checkpoints.inventoryEmptySessions': '暂无对话检查点',
+      'settings.checkpoints.sessionCountN': '{n} 个对话',
+      'settings.checkpoints.clearItem': '清理',
+      'settings.checkpoints.clearRepoConfirm': '确认清理工作区「{label}」的全部检查点？此操作不可撤销。',
+      'settings.checkpoints.clearSessionConfirm': '确认清理对话「{label}」的全部检查点？此操作不可撤销。',
+      'settings.checkpoints.confirmItem': '确认清理',
+      'settings.checkpoints.unknownWorkspace': '未知工作区',
+      'settings.checkpoints.inventoryNeedRestart': '当前宿主尚未加载新接口，请重启 DSH 宿主后重试',
+      'settings.checkpoints.inventoryLoadFailed': '加载检查点明细失败：',
+      'settings.checkpoints.inventoryRetry': '重试',
     }
 
     const EN = {
@@ -1461,6 +1477,22 @@ window.__ModuleLoader__.load({
       'settings.checkpoints.clearAllConfirm': 'Clear all snapshots? Checkpoints from every session will be deleted permanently.',
       'settings.checkpoints.confirm': 'Clear all',
       'settings.checkpoints.cleared': 'Removed {n} checkpoints',
+      'settings.checkpoints.byTarget': 'Clean up by workspace or conversation',
+      'settings.checkpoints.byTargetDesc': 'Inspect checkpoints per workspace or conversation and clear individually',
+      'settings.checkpoints.tabWorkspaces': 'By workspace ({n})',
+      'settings.checkpoints.tabSessions': 'By conversation ({n})',
+      'settings.checkpoints.inventoryLoading': 'Loading checkpoint breakdown…',
+      'settings.checkpoints.inventoryEmptyWorkspaces': 'No workspace checkpoints',
+      'settings.checkpoints.inventoryEmptySessions': 'No conversation checkpoints',
+      'settings.checkpoints.sessionCountN': '{n} conversations',
+      'settings.checkpoints.clearItem': 'Clear',
+      'settings.checkpoints.clearRepoConfirm': 'Clear all checkpoints for workspace "{label}"? This cannot be undone.',
+      'settings.checkpoints.clearSessionConfirm': 'Clear all checkpoints for conversation "{label}"? This cannot be undone.',
+      'settings.checkpoints.confirmItem': 'Confirm',
+      'settings.checkpoints.unknownWorkspace': 'Unknown workspace',
+      'settings.checkpoints.inventoryNeedRestart': 'The host has not loaded the new endpoint yet. Restart DSH and try again.',
+      'settings.checkpoints.inventoryLoadFailed': 'Failed to load checkpoint breakdown: ',
+      'settings.checkpoints.inventoryRetry': 'Retry',
     }
 
     /* Additional locale dictionaries (optional). This plugin ships complete
@@ -4710,9 +4742,34 @@ window.__ModuleLoader__.load({
       const [cpLoading, setCpLoading] = useState(true)
       const [cpBusy, setCpBusy] = useState(false)
       const [cpNote, setCpNote] = useState(null)
-      const [cpConfirmAll, setCpConfirmAll] = useState(false)
+      const [cpConfirm, setCpConfirm] = useState(null)
+      const [cpInventory, setCpInventory] = useState({ workspaces: [], sessions: [] })
+      const [cpInventoryLoading, setCpInventoryLoading] = useState(true)
+      const [cpInventoryError, setCpInventoryError] = useState(null)
+      const [cpInventoryTab, setCpInventoryTab] = useState('workspaces')
+      const loadCheckpointInventory = async () => {
+        setCpInventoryLoading(true)
+        setCpInventoryError(null)
+        try {
+          const data = await request('rollbackInventory', {})
+          const workspaces = data !== null && typeof data === 'object' && Array.isArray(data.workspaces) ? data.workspaces : []
+          const sessions = data !== null && typeof data === 'object' && Array.isArray(data.sessions) ? data.sessions : []
+          setCpInventory({ workspaces: workspaces, sessions: sessions })
+          if (data !== null && typeof data === 'object' && data.storage !== null && typeof data.storage === 'object') {
+            setCpConfig((prev) => prev === null ? prev : Object.assign({}, prev, { storage: data.storage }))
+          }
+        } catch (caught) {
+          const msg = caught instanceof Error ? caught.message : String(caught)
+          const needsRestart = /unknown\s+method|404|not\s+found/i.test(msg)
+          setCpInventoryError({ kind: needsRestart ? 'restart' : 'error', message: msg })
+          setCpInventory((prev) => prev !== null && typeof prev === 'object' ? prev : { workspaces: [], sessions: [] })
+        } finally {
+          setCpInventoryLoading(false)
+        }
+      }
       const loadCheckpointConfig = async () => {
         setCpLoading(true)
+        void loadCheckpointInventory()
         try {
           const data = await request('rollbackConfigGet', {})
           const max = data !== null && typeof data === 'object' && typeof data.maxCheckpoints === 'number' ? data.maxCheckpoints : 24
@@ -4762,17 +4819,25 @@ window.__ModuleLoader__.load({
           setCpBusy(false)
         }
       }
-      const clearCheckpointSnapshots = async (all) => {
+      const clearCheckpointSnapshots = async (options) => {
         if (cpBusy === true) return
         setCpBusy(true)
         try {
-          const data = await request('rollbackClear', all === true ? { scope: 'all' } : { expiredOnly: true })
-          const removed = data !== null && typeof data === 'object' && typeof data.removedCount === 'number' ? data.removedCount : 0
+          const mode = options !== null && typeof options === 'object' ? options.mode : (options === true ? 'all' : 'expired')
+          let payload = { expiredOnly: true }
+          if (mode === 'all') payload = { scope: 'all' }
+          else if (mode === 'repo') payload = { scope: 'repo', cwd: options.cwd }
+          else if (mode === 'session') payload = { scope: 'session', sessionId: options.sessionId }
+          const data = await request('rollbackClear', payload)
+          const removed = data !== null && typeof data === 'object'
+            ? (typeof data.removedCount === 'number' ? data.removedCount : (typeof data.removed === 'number' ? data.removed : 0))
+            : 0
           const baseConfig = cpConfig === null ? { maxCheckpoints: 24, retentionDays: 30, storage: null } : cpConfig
           const storage = data !== null && typeof data === 'object' && data.storage !== null && typeof data.storage === 'object' ? data.storage : baseConfig.storage
           setCpConfig(Object.assign({}, baseConfig, { storage: storage }))
-          setCpConfirmAll(false)
+          setCpConfirm(null)
           setCpNote({ tone: 'ok', text: fill(t('settings.checkpoints.cleared'), { n: removed }) })
+          await loadCheckpointInventory()
         } catch (caught) {
           setCpNote({ tone: 'error', text: t('checkpoints.clearFailed') + (caught instanceof Error ? caught.message : String(caught)) })
         } finally {
@@ -5032,34 +5097,159 @@ window.__ModuleLoader__.load({
             E('div', { className: 'board-settings-row-title' }, t('settings.checkpoints.storageSpace')),
             E('div', { className: 'board-settings-row-desc', 'data-cp-storage': '' }, cpLoading === true && cfg === null ? t('settings.checkpoints.loading') : statsText)),
           E('div', { className: 'board-settings-row-control' },
-            cpConfirmAll === true
+            cpConfirm !== null && cpConfirm.kind === 'all'
               ? E('div', { className: 'board-cp-setting-confirm', role: 'alert' },
                   E('span', { className: 'board-cp-confirm-text' }, t('settings.checkpoints.clearAllConfirm')),
                   E('button', {
                     type: 'button', className: 'board-btn board-btn-small board-btn-danger',
                     disabled: cpBusy === true,
-                    onClick: () => { void clearCheckpointSnapshots(true) },
+                    onClick: () => { void clearCheckpointSnapshots({ mode: 'all' }) },
                   }, t('settings.checkpoints.confirm')),
                   E('button', {
                     type: 'button', className: 'board-btn board-btn-small',
                     disabled: cpBusy === true,
-                    onClick: () => setCpConfirmAll(false),
+                    onClick: () => setCpConfirm(null),
                   }, t('confirm.cancel')))
               : E(Fragment, null,
                   E('button', {
                     type: 'button', className: 'board-btn board-btn-small',
                     disabled: cpBusy === true,
-                    onClick: () => { void clearCheckpointSnapshots(false) },
+                    onClick: () => { setCpConfirm(null); void clearCheckpointSnapshots({ mode: 'expired' }) },
                   }, t('settings.checkpoints.cleanupExpired')),
                   E('button', {
                     type: 'button', className: 'board-btn board-btn-small board-btn-danger',
                     disabled: cpBusy === true,
-                    onClick: () => setCpConfirmAll(true),
+                    onClick: () => setCpConfirm({ kind: 'all', key: 'all', label: '' }),
                   }, t('settings.checkpoints.clearAll')))))
+        const workspaces = Array.isArray(cpInventory.workspaces) ? cpInventory.workspaces : []
+        const sessions = Array.isArray(cpInventory.sessions) ? cpInventory.sessions : []
+        const activeItems = cpInventoryTab === 'sessions' ? sessions : workspaces
+        const inventoryListBody = cpInventoryLoading === true && workspaces.length === 0 && sessions.length === 0 && cpInventoryError === null
+          ? E('div', { className: 'board-cp-inventory-empty' }, t('settings.checkpoints.inventoryLoading'))
+          : cpInventoryError !== null
+            ? E('div', { className: 'board-cp-inventory-empty board-cp-inventory-error', role: 'alert' },
+                E('span', { className: 'board-cp-inventory-error-text' },
+                  cpInventoryError.kind === 'restart'
+                    ? t('settings.checkpoints.inventoryNeedRestart')
+                    : t('settings.checkpoints.inventoryLoadFailed') + cpInventoryError.message),
+                E('button', {
+                  type: 'button',
+                  className: 'board-btn board-btn-small',
+                  disabled: cpInventoryLoading === true,
+                  onClick: () => { void loadCheckpointInventory() },
+                }, t('settings.checkpoints.inventoryRetry')))
+          : activeItems.length === 0
+            ? E('div', { className: 'board-cp-inventory-empty' }, t(cpInventoryTab === 'sessions' ? 'settings.checkpoints.inventoryEmptySessions' : 'settings.checkpoints.inventoryEmptyWorkspaces'))
+            : activeItems.map((item, idx) => {
+                const isSession = cpInventoryTab === 'sessions'
+                const cwd = typeof item.cwd === 'string' ? item.cwd : ''
+                const count = typeof item.count === 'number' ? item.count : 0
+                const sizeBytes = typeof item.sizeBytes === 'number' ? item.sizeBytes : 0
+                const latestAt = typeof item.latestAt === 'string' ? item.latestAt : ''
+                const latestRel = latestAt !== '' ? relativeTime(latestAt) : ''
+                const latestTitle = latestAt !== '' ? shortDate(latestAt) : ''
+                if (isSession === false) {
+                  const wsName = baseNameOf(cwd) || cwd || t('settings.checkpoints.unknownWorkspace')
+                  const sessionCount = typeof item.sessionCount === 'number' ? item.sessionCount : 0
+                  const metaParts = [
+                    fill(t('settings.checkpoints.countN'), { n: count }),
+                    formatCheckpointBytes(sizeBytes),
+                    fill(t('settings.checkpoints.sessionCountN'), { n: sessionCount }),
+                  ]
+                  if (latestRel !== '') metaParts.push(latestRel)
+                  const confirming = cpConfirm !== null && cpConfirm.kind === 'repo' && cpConfirm.key === cwd
+                  return E('div', { key: 'ws:' + (cwd !== '' ? cwd : String(idx)), className: 'board-cp-inventory-item', 'data-cp-inventory-kind': 'repo' },
+                    E('div', { className: 'board-cp-inventory-row' },
+                      E('div', { className: 'board-cp-inventory-info', title: cwd || undefined },
+                        E('div', { className: 'board-cp-inventory-name' }, wsName),
+                        cwd !== '' ? E('div', { className: 'board-cp-inventory-sub', title: cwd }, cwd) : null,
+                        E('div', { className: 'board-cp-inventory-meta', title: latestTitle || undefined }, metaParts.join(' · '))),
+                      E('div', { className: 'board-cp-inventory-act' },
+                        E('button', {
+                          type: 'button',
+                          className: 'board-btn board-btn-small board-btn-danger',
+                          disabled: cpBusy === true || cwd === '',
+                          onClick: () => setCpConfirm({ kind: 'repo', key: cwd, label: wsName }),
+                        }, t('settings.checkpoints.clearItem')))),
+                    confirming === true
+                      ? E('div', { className: 'board-cp-setting-confirm', role: 'alert' },
+                          E('span', { className: 'board-cp-confirm-text' }, fill(t('settings.checkpoints.clearRepoConfirm'), { label: wsName })),
+                          E('button', {
+                            type: 'button', className: 'board-btn board-btn-small board-btn-danger',
+                            disabled: cpBusy === true,
+                            onClick: () => { void clearCheckpointSnapshots({ mode: 'repo', cwd: cwd }) },
+                          }, t('settings.checkpoints.confirmItem')),
+                          E('button', {
+                            type: 'button', className: 'board-btn board-btn-small',
+                            disabled: cpBusy === true,
+                            onClick: () => setCpConfirm(null),
+                          }, t('confirm.cancel')))
+                      : null)
+                }
+                const sessionId = typeof item.sessionId === 'string' ? item.sessionId : ''
+                const shortId = sessionId !== '' ? sessionId.slice(0, 8) : ''
+                const rawTitle = typeof item.previewText === 'string' ? item.previewText.trim() : ''
+                const sessionTitle = rawTitle !== ''
+                  ? rawTitle
+                  : (shortId !== '' ? t('checkpoints.untitledSession') + ' · ' + shortId : t('checkpoints.untitledSession'))
+                const wsName = cwd !== '' ? (baseNameOf(cwd) || cwd) : ''
+                const subTooltip = [cwd, sessionId].filter((part) => part !== '').join(' · ')
+                const metaParts = [
+                  fill(t('settings.checkpoints.countN'), { n: count }),
+                  formatCheckpointBytes(sizeBytes),
+                ]
+                if (latestRel !== '') metaParts.push(latestRel)
+                const confirming = cpConfirm !== null && cpConfirm.kind === 'session' && cpConfirm.key === sessionId
+                return E('div', { key: 'sess:' + (sessionId !== '' ? sessionId : String(idx)), className: 'board-cp-inventory-item', 'data-cp-inventory-kind': 'session' },
+                  E('div', { className: 'board-cp-inventory-row' },
+                    E('div', { className: 'board-cp-inventory-info', title: subTooltip || undefined },
+                      E('div', { className: 'board-cp-inventory-name', title: rawTitle || sessionTitle }, sessionTitle),
+                      wsName !== '' ? E('div', { className: 'board-cp-inventory-sub', title: subTooltip || undefined }, wsName) : null,
+                      E('div', { className: 'board-cp-inventory-meta', title: latestTitle || undefined }, metaParts.join(' · '))),
+                    E('div', { className: 'board-cp-inventory-act' },
+                      E('button', {
+                        type: 'button',
+                        className: 'board-btn board-btn-small board-btn-danger',
+                        disabled: cpBusy === true || sessionId === '',
+                        onClick: () => setCpConfirm({ kind: 'session', key: sessionId, label: sessionTitle }),
+                      }, t('settings.checkpoints.clearItem')))),
+                  confirming === true
+                    ? E('div', { className: 'board-cp-setting-confirm', role: 'alert' },
+                        E('span', { className: 'board-cp-confirm-text' }, fill(t('settings.checkpoints.clearSessionConfirm'), { label: sessionTitle })),
+                        E('button', {
+                          type: 'button', className: 'board-btn board-btn-small board-btn-danger',
+                          disabled: cpBusy === true,
+                          onClick: () => { void clearCheckpointSnapshots({ mode: 'session', sessionId: sessionId }) },
+                        }, t('settings.checkpoints.confirmItem')),
+                        E('button', {
+                          type: 'button', className: 'board-btn board-btn-small',
+                          disabled: cpBusy === true,
+                          onClick: () => setCpConfirm(null),
+                        }, t('confirm.cancel')))
+                    : null)
+              })
+        const inventoryRow = E('div', { key: 'inventory', className: 'board-cp-inventory', 'data-cp-row': 'inventory' },
+          E('div', { className: 'board-cp-inventory-head' },
+            E('div', { className: 'board-cp-inventory-copy' },
+              E('div', { className: 'board-cp-inventory-title' }, t('settings.checkpoints.byTarget')),
+              E('div', { className: 'board-cp-inventory-desc' }, t('settings.checkpoints.byTargetDesc'))),
+            E('div', { className: 'board-settings-tabs board-cp-inventory-tabs', role: 'tablist' },
+              E('button', {
+                type: 'button', role: 'tab', 'aria-selected': cpInventoryTab === 'workspaces' ? 'true' : 'false',
+                className: 'board-settings-tab' + (cpInventoryTab === 'workspaces' ? ' board-settings-tab-active' : ''),
+                onClick: () => { setCpInventoryTab('workspaces'); if (cpConfirm !== null && cpConfirm.kind !== 'all') setCpConfirm(null) },
+              }, fill(t('settings.checkpoints.tabWorkspaces'), { n: workspaces.length })),
+              E('button', {
+                type: 'button', role: 'tab', 'aria-selected': cpInventoryTab === 'sessions' ? 'true' : 'false',
+                className: 'board-settings-tab' + (cpInventoryTab === 'sessions' ? ' board-settings-tab-active' : ''),
+                onClick: () => { setCpInventoryTab('sessions'); if (cpConfirm !== null && cpConfirm.kind !== 'all') setCpConfirm(null) },
+              }, fill(t('settings.checkpoints.tabSessions'), { n: sessions.length })))),
+          E('div', { className: 'board-cp-inventory-list', role: 'tabpanel' }, inventoryListBody))
         return [
           cpRowNumber('maxCheckpoints', 5, 100, 'settings.checkpoints.maxUnit', 'settings.checkpoints.maxLabel', 'settings.checkpoints.maxHint'),
           cpRowNumber('retentionDays', 1, 365, 'settings.checkpoints.retentionUnit', 'settings.checkpoints.retentionLabel', 'settings.checkpoints.retentionHint'),
           storageRow,
+          inventoryRow,
         ]
       })()
       const groups = []
@@ -14210,6 +14400,24 @@ window.__ModuleLoader__.load({
       '.board-cp-setting-note{font-size:12px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}',
       '.board-cp-setting-note-ok{color:var(--dsw-alias-state-success-primary)}',
       '.board-cp-setting-note-error{color:var(--dsw-alias-state-error-primary)}',
+      '.board-cp-inventory{display:flex;flex-direction:column;gap:10px;padding:12px 14px;box-sizing:border-box;min-width:0;width:100%}',
+      '.board-cp-inventory-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;min-width:0}',
+      '.board-cp-inventory-copy{display:flex;flex-direction:column;gap:2px;flex:1 1 180px;min-width:0}',
+      '.board-cp-inventory-title{flex-shrink:0;color:var(--dsw-alias-label-primary);font-size:13px;font-weight:400;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.board-cp-inventory-desc{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.5;font-weight:400;overflow-wrap:anywhere}',
+      '.board-cp-inventory-tabs{flex:none;flex-shrink:0;max-width:100%}',
+      '.board-cp-inventory-tabs .board-settings-tab{white-space:nowrap}',
+      '.board-cp-inventory-list{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;min-width:0;width:100%;box-sizing:border-box}',
+      '.board-cp-inventory-empty{box-sizing:border-box;width:100%;padding:12px 10px;text-align:center;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-tertiary);border:1px dashed var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,6px);overflow-wrap:anywhere}',
+      '.board-cp-inventory-error{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,var(--dsw-alias-border-l2))}',
+      '.board-cp-inventory-error-text{min-width:0;overflow-wrap:anywhere}',
+      '.board-cp-inventory-item{display:flex;flex-direction:column;gap:6px;padding:8px 10px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));min-width:0;max-width:100%;overflow:hidden}',
+      '.board-cp-inventory-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}',
+      '.board-cp-inventory-info{display:flex;flex-direction:column;gap:2px;flex:1 1 0;min-width:0;overflow:hidden}',
+      '.board-cp-inventory-name{min-width:0;font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.board-cp-inventory-sub{min-width:0;font-size:11.5px;color:var(--dsw-alias-label-secondary);font-family:var(--dsw-font-mono,var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.board-cp-inventory-meta{min-width:0;font-size:11.5px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.board-cp-inventory-act{flex:none;flex-shrink:0;display:flex;align-items:center}',
       /* Repo-wide checkpoint timeline: consecutive turns of one session share
          a clickable conversation heading; the heading repeats when the
          timeline returns to a session after another one. */
