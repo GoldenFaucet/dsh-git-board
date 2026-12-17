@@ -58,6 +58,10 @@ function railConfigSchema(schema) {
      back and said "设置没写进去". Any new row-Config field the client writes MUST
      be declared (and volatile) here, or the write is refused before it lands. */
   shape.composerStatus = schema.boolean().default(true).volatile()
+  /* Non-Git composer init button: OFF by default so non-Git conversations stay
+     clean in the input bar; users who want a quick git-init trigger there can
+     enable it in settings. */
+  shape.composerInitGit = schema.boolean().default(false).volatile()
   /* Inline diff preview (issue #22): ON by default so the panel's own diff
      pane — with its split / wrap switches — stays reachable even when
      dsh-better-sidebar or the native preview seat is installed. OFF hands the

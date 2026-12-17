@@ -41,6 +41,8 @@ const MAX_HASH_CACHE_ENTRIES = 20_000
 const HASH_VERIFY_TTL_MS = 5 * 60 * 1000
 const BLOB_GRACE_MS = 10 * 60 * 1000
 const GC_THROTTLE_MS = 5 * 60 * 1000
+const STORAGE_CACHE_TTL_MS = 30000
+const MANIFEST_READ_BATCH_SIZE = 24
 const REWIND_PREFIX = 'board-rewind-'
 const REWINDS_FILE = 'rewinds.json'
 const CONFIG_FILE = 'config.json'
@@ -72,6 +74,19 @@ let gcInFlight = null
 let lastGcAt = 0
 /** Small mtime-validated cache for rollback config.json. */
 let configCache = null
+/** Cached storageInfo() result: { value, at } with a dirty flag and a shared refresh promise. */
+let storageCache = null
+let storageDirty = true
+let storageRefreshPromise = null
+/** Bumped on every mutation so an in-flight refresh never clears a newer dirty flag. */
+let storageEpoch = 0
+/** Parsed manifest summary cache: file -> { mtimeMs, size, record, summary }. */
+const manifestCache = new Map()
+
+function markStorageDirty() {
+  storageDirty = true
+  storageEpoch += 1
+}
 
 function setHashCache(abs, entry) {
   if (hashCache.has(abs)) hashCache.delete(abs)
@@ -541,6 +556,7 @@ async function collectRollbackGarbage(options = {}) {
         if (expired || alreadyRewound || parsed === null) {
           try {
             await rm(file, { force: true })
+            manifestCache.delete(file)
             expiredCheckpoints += 1
             if (parsed !== null && typeof parsed === 'object') releasedRecords.push(parsed)
           } catch { remaining += 1 }
@@ -557,6 +573,7 @@ async function collectRollbackGarbage(options = {}) {
       if (remaining === 0) {
         try {
           await rmdir(dir)
+          evictManifestCacheDir(dir)
           removedSessionDirs += 1
         } catch { /* non-empty or concurrently written */ }
       }
@@ -602,6 +619,7 @@ async function collectRollbackGarbage(options = {}) {
     evictHashesFromCache(deletedHashes)
     await gcShadowForWorkspacesBestEffort(shadowWorkspaces)
     lastGcAt = now
+    markStorageDirty()
     return { skipped: false, expiredCheckpoints, deletedBlobs, removedSessionDirs }
   })()
   gcInFlight = run
@@ -633,6 +651,7 @@ async function pruneRecordsInDir(dir, maxCheckpoints) {
     for (const stale of staleRewound) {
       try {
         await rm(stale.file, { force: true })
+        manifestCache.delete(stale.file)
         removed.push(stale.record)
       } catch { /* best effort */ }
     }
@@ -641,11 +660,13 @@ async function pruneRecordsInDir(dir, maxCheckpoints) {
       for (const stale of active.slice(0, Math.max(0, active.length - maxCheckpoints))) {
         try {
           await rm(stale.file, { force: true })
+          manifestCache.delete(stale.file)
           removed.push(stale.record)
         } catch { /* best effort */ }
       }
     }
   } catch { /* pruning is best effort */ }
+  if (removed.length > 0) markStorageDirty()
   return removed
 }
 
@@ -654,32 +675,85 @@ async function saveRecord(record) {
   await mkdir(dir, { recursive: true })
   const file = path.join(dir, record.id + '.json')
   const tmp = file + '.' + process.pid + '.' + Date.now() + '.tmp'
-  await writeFile(tmp, JSON.stringify(record, null, 2), 'utf8')
-  await rename(tmp, file)
-  // Keep the newest active manifests only; pruned checkpoints release shadow refs and trigger throttled GC.
-  const config = await loadConfig()
-  const removed = await pruneRecordsInDir(dir, config.maxCheckpoints)
-  if (removed.length > 0) {
-    for (const stale of removed) {
-      if (stale) await releaseRecordRefsBestEffort(stale)
+  try {
+    await writeFile(tmp, JSON.stringify(record, null, 2), 'utf8')
+    await rename(tmp, file)
+    manifestCache.delete(file)
+    // Keep the newest active manifests only; pruned checkpoints release shadow refs and trigger throttled GC.
+    const config = await loadConfig()
+    const removed = await pruneRecordsInDir(dir, config.maxCheckpoints)
+    if (removed.length > 0) {
+      for (const stale of removed) {
+        if (stale) await releaseRecordRefsBestEffort(stale)
+      }
+      await gcShadowForRecordsBestEffort(removed)
+      scheduleRollbackGc()
     }
-    await gcShadowForRecordsBestEffort(removed)
-    scheduleRollbackGc()
+  } finally {
+    markStorageDirty()
   }
+}
+
+function evictManifestCacheDir(dir) {
+  for (const file of manifestCache.keys()) {
+    if (sameWorkspaceRoot(path.dirname(file), dir)) manifestCache.delete(file)
+  }
+}
+
+function evictMissingManifestCache(dir, presentNames) {
+  for (const file of manifestCache.keys()) {
+    if (sameWorkspaceRoot(path.dirname(file), dir) && !presentNames.has(path.basename(file))) manifestCache.delete(file)
+  }
+}
+
+async function readCachedEntry(file) {
+  try {
+    const info = await stat(file)
+    const cached = manifestCache.get(file)
+    if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
+      return { file, record: cached.record, summary: cached.summary }
+    }
+    const record = JSON.parse(await readFile(file, 'utf8'))
+    if (record === null || typeof record !== 'object') {
+      manifestCache.delete(file)
+      return null
+    }
+    const summary = summaryOf(record)
+    manifestCache.set(file, { mtimeMs: info.mtimeMs, size: info.size, record, summary })
+    return { file, record, summary }
+  } catch {
+    manifestCache.delete(file)
+    return null
+  }
+}
+
+/** Read manifests in bounded batches of 24 instead of spawning one read per file at once. */
+async function readEntriesBounded(dir, names) {
+  const out = []
+  for (let start = 0; start < names.length; start += MANIFEST_READ_BATCH_SIZE) {
+    const batch = names.slice(start, start + MANIFEST_READ_BATCH_SIZE)
+    const entries = await Promise.all(batch.map((name) => readCachedEntry(path.join(dir, name))))
+    for (let index = 0; index < entries.length; index += 1) {
+      const entry = entries[index]
+      if (entry !== null) {
+        out.push({ dir, name: batch[index], file: entry.file, record: entry.record, summary: entry.summary })
+      }
+    }
+  }
+  return out
 }
 
 async function listRecordEntries(sessionId) {
   const dir = sessionDir(sessionId)
   let names = []
-  try { names = (await readdir(dir)).filter((name) => name.endsWith('.json') && name !== REWINDS_FILE) } catch { return [] }
-  const out = []
-  for (const name of names) {
-    const file = path.join(dir, name)
-    try {
-      const record = JSON.parse(await readFile(file, 'utf8'))
-      if (record !== null && typeof record === 'object') out.push({ dir, name, file, record })
-    } catch { /* skip corrupt */ }
+  try {
+    names = (await readdir(dir)).filter((name) => name.endsWith('.json') && name !== REWINDS_FILE)
+  } catch {
+    evictManifestCacheDir(dir)
+    return []
   }
+  evictMissingManifestCache(dir, new Set(names))
+  const out = await readEntriesBounded(dir, names)
   out.sort((left, right) => ((Number(right.record.createdAt) || 0) - (Number(left.record.createdAt) || 0))
     || ((Number(right.record.turn) || 0) - (Number(left.record.turn) || 0)))
   return out
@@ -1121,7 +1195,7 @@ function requireSessionId(payload) {
   return payload.sessionId.trim()
 }
 
-async function storageInfo() {
+async function computeStorageInfo() {
   const root = rollbackRoot()
   const engine = (await shadowAvailable()) ? 'shadow-git' : 'file-blobs'
   let totalCount = 0
@@ -1141,23 +1215,69 @@ async function storageInfo() {
   return { engine, root, totalCount, totalBytes: Number.isFinite(Number(totalBytes)) ? Number(totalBytes) : 0 }
 }
 
+/** Deduplicated storageInfo refresh; loops when another mutation lands while it reads. */
+function refreshStorageInfo() {
+  if (storageRefreshPromise !== null) return storageRefreshPromise
+  let tracked = null
+  const run = async () => {
+    for (;;) {
+      const epoch = storageEpoch
+      const value = await computeStorageInfo()
+      if (storageRefreshPromise !== tracked) return value
+      if (epoch !== storageEpoch) continue
+      storageCache = { value, at: Date.now() }
+      storageDirty = false
+      return value
+    }
+  }
+  tracked = run()
+  storageRefreshPromise = tracked
+  const settle = () => {
+    if (storageRefreshPromise === tracked) storageRefreshPromise = null
+  }
+  tracked.then(settle, () => {
+    if (storageRefreshPromise === tracked) storageRefreshPromise = null
+    storageDirty = true
+    storageEpoch += 1
+  })
+  return tracked
+}
+
+async function storageInfo() {
+  if (storageCache !== null && !storageDirty) {
+    if ((Date.now() - storageCache.at) < STORAGE_CACHE_TTL_MS) return { ...storageCache.value }
+    // TTL expired but not dirty: return the cached value immediately and refresh in the background.
+    void refreshStorageInfo().catch(() => {})
+    return { ...storageCache.value }
+  }
+  // First call or a mutation happened: wait for the deduplicated refresh so totals are accurate.
+  const value = await refreshStorageInfo()
+  return { ...(storageCache !== null && !storageDirty ? storageCache.value : value) }
+}
+
 async function listAllRecordEntries() {
   const root = sessionsDir()
   let dirs = []
-  try { dirs = await readdir(root, { withFileTypes: true }) } catch { return [] }
+  try {
+    dirs = await readdir(root, { withFileTypes: true })
+  } catch {
+    manifestCache.clear()
+    return []
+  }
   const out = []
   for (const dirent of dirs) {
     if (!dirent.isDirectory()) continue
     const dir = path.join(root, dirent.name)
     let names = []
-    try { names = (await readdir(dir)).filter((name) => name.endsWith('.json') && name !== REWINDS_FILE) } catch { continue }
-    for (const name of names) {
-      const file = path.join(dir, name)
-      try {
-        const record = JSON.parse(await readFile(file, 'utf8'))
-        if (record !== null && typeof record === 'object') out.push({ dir, name, file, record })
-      } catch { /* skip corrupt */ }
+    try {
+      names = (await readdir(dir)).filter((name) => name.endsWith('.json') && name !== REWINDS_FILE)
+    } catch {
+      evictManifestCacheDir(dir)
+      continue
     }
+    evictMissingManifestCache(dir, new Set(names))
+    const entries = await readEntriesBounded(dir, names)
+    for (const entry of entries) out.push(entry)
   }
   return out
 }
@@ -1176,15 +1296,15 @@ async function rollbackStatus(payload) {
   if (scope === 'session') {
     const sessionId = requireSessionId(source)
     await waitSession(sessionId)
-    const records = await listRecords(sessionId)
+    const entries = await listRecordEntries(sessionId)
     const rewinds = await readRewinds(sessionId)
-    const open = records.find(isActiveRecord) || null
+    const open = entries.find((entry) => isActiveRecord(entry.record)) || null
     return {
       scope: 'session',
       sessionId,
       available: open !== null,
-      latest: open === null ? null : summaryOf(open),
-      checkpoints: records.slice(0, 8).map(summaryOf),
+      latest: open === null ? null : { ...open.summary },
+      checkpoints: entries.slice(0, 8).map((entry) => ({ ...entry.summary })),
       hiddenTurns: hiddenTurnsFromRewinds(rewinds),
       hiddenRanges: hiddenRangesFromRewinds(rewinds),
       storage: await storageInfo(),
@@ -1197,7 +1317,7 @@ async function rollbackStatus(payload) {
     .filter(({ record }) => isActiveRecord(record) && typeof record.cwd === 'string' && sameWorkspaceRoot(record.cwd, cwd))
     .sort((left, right) => ((Number(right.record.createdAt) || 0) - (Number(left.record.createdAt) || 0))
       || ((Number(right.record.turn) || 0) - (Number(left.record.turn) || 0)))
-  const checkpoints = items.map(({ record }) => summaryOf(record))
+  const checkpoints = items.map((entry) => ({ ...entry.summary }))
   return {
     scope: 'repo',
     sessionId: null,
@@ -1833,11 +1953,14 @@ async function rollbackToPoint(payload) {
       // Remove rewound manifests so they stop consuming the 24-checkpoint cap and their blobs become GC-eligible.
       const dir = sessionDir(sessionId)
       for (const record of selected) {
-        try { await rm(path.join(dir, path.basename(String(record.id)) + '.json'), { force: true }) } catch { /* best effort */ }
+        const manifestFile = path.join(dir, path.basename(String(record.id)) + '.json')
+        try { await rm(manifestFile, { force: true }) } catch { /* best effort */ }
+        manifestCache.delete(manifestFile)
         await releaseRecordRefsBestEffort(record)
       }
       await gcShadowForRecordsBestEffort(selected)
       await collectRollbackGarbage().catch(() => {})
+      markStorageDirty()
       return {
         ok: true,
         direction: 'rollback',
@@ -1926,6 +2049,7 @@ async function rollbackRestoreFiles(payload) {
       }
       throw error instanceof PanelError ? error : new PanelError('rollback-failed', 'file restore failed: ' + messageOf(error), 500)
     }
+    markStorageDirty()
     return { restoredPaths: plan.map((item) => item.rel), checkpointId: record.id }
   })
 }
@@ -1943,6 +2067,8 @@ async function rollbackDelete(payload) {
     const entry = entries.find((item) => item.record.id === checkpointId) || null
     if (entry === null) throw new PanelError('no-checkpoint', 'this checkpoint does not exist for the session', 409)
     await rm(entry.file, { force: true })
+    manifestCache.delete(entry.file)
+    markStorageDirty()
     await releaseRecordRefsBestEffort(entry.record)
     await gcShadowForRecordsBestEffort([entry.record])
     await collectRollbackGarbage().catch(() => {})
@@ -1971,6 +2097,7 @@ async function clearRecordsAcrossSessions(filter) {
         if (!filter(parsed)) continue
         try {
           await rm(file, { force: true })
+          manifestCache.delete(file)
           removedCount += 1
           removedRecords.push(parsed)
         } catch { /* best effort */ }
@@ -1978,6 +2105,7 @@ async function clearRecordsAcrossSessions(filter) {
     })
   }
   for (const record of removedRecords) await releaseRecordRefsBestEffort(record)
+  if (removedCount > 0) markStorageDirty()
   return { removedCount, removedRecords }
 }
 
@@ -1985,6 +2113,7 @@ async function rollbackClear(payload) {
   const source = payload === undefined || payload === null ? {} : payload
   if (source.expiredOnly === true) {
     const result = await collectRollbackGarbage({ force: true })
+    markStorageDirty()
     return { removedCount: Number(result.expiredCheckpoints) || 0, storage: await storageInfo() }
   }
   const explicit = source.scope
@@ -2010,6 +2139,7 @@ async function rollbackClear(payload) {
         try { parsed = JSON.parse(await readFile(file, 'utf8')) } catch { parsed = null }
         try {
           await rm(file, { force: true })
+          manifestCache.delete(file)
           removedCount += 1
           if (parsed !== null && typeof parsed === 'object') removedRecords.push(parsed)
         } catch { /* best effort */ }
@@ -2017,6 +2147,7 @@ async function rollbackClear(payload) {
       for (const record of removedRecords) await releaseRecordRefsBestEffort(record)
       await gcShadowForRecordsBestEffort(removedRecords)
       await collectRollbackGarbage().catch(() => {})
+      markStorageDirty()
       return { removedCount, storage: await storageInfo() }
     })
   }
@@ -2034,11 +2165,13 @@ async function rollbackClear(payload) {
       try { await shadowGit.deleteWorkspaceShadow(shadowRoot(), workspace) } catch { /* best effort */ }
     }
     await collectRollbackGarbage().catch(() => {})
+    markStorageDirty()
     return { removedCount, storage: await storageInfo() }
   }
   const { removedCount } = await clearRecordsAcrossSessions(() => true)
   try { await rm(shadowRoot(), { recursive: true, force: true }) } catch { /* best effort */ }
   await collectRollbackGarbage().catch(() => {})
+  markStorageDirty()
   return { removedCount, storage: await storageInfo() }
 }
 
@@ -2070,6 +2203,7 @@ async function rollbackConfigSet(payload) {
     next.retentionDays = value
   }
   await saveConfigValue(next)
+  markStorageDirty()
   // Apply a possibly tighter checkpoint cap to existing sessions best-effort.
   try {
     const dirs = await readdir(sessionsDir(), { withFileTypes: true })
@@ -2084,16 +2218,22 @@ async function rollbackConfigSet(payload) {
       })
     }
   } catch { /* best effort */ }
+  markStorageDirty()
   return { maxCheckpoints: next.maxCheckpoints, retentionDays: next.retentionDays, storage: await storageInfo() }
 }
 
 /** Test hook: forget in-memory caches and active slots between temporary stores. */
 function resetRollbackMemory() {
   hashCache.clear()
+  manifestCache.clear()
   activeTurns.clear()
   sessionTails.clear()
   lastGcAt = 0
   configCache = null
+  storageCache = null
+  storageDirty = true
+  storageRefreshPromise = null
+  storageEpoch += 1
 }
 
 export {

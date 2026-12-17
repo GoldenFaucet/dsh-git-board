@@ -1652,6 +1652,9 @@ test('a rail switch writes exactly its own field, and a refused write rolls back
   assert.match(card, /const field = 'composerStatus'/, 'the composer pill switch is backed by its own row-Config field')
   assert.match(host, /shape\.composerStatus = schema\.boolean\(\)\.default\(true\)\.volatile\(\)/,
     'the host schema declares the composerStatus field with default true')
+  assert.match(card, /const field = 'composerInitGit'/, 'the non-Git composer init switch is backed by its own row-Config field')
+  assert.match(host, /shape\.composerInitGit = schema\.boolean\(\)\.default\(false\)\.volatile\(\)/,
+    'the host schema declares the composerInitGit field with default false')
   // Issue #28 turned the boolean inline-diff switch into a three-way placement
   // row: the card now writes a STRING field, so it goes through selectRow and
   // the host declares a string schema — the two shapes differ, which is exactly
@@ -1685,7 +1688,7 @@ test('a rail switch writes exactly its own field, and a refused write rolls back
   const cardCode = card.replace(/\/\*[\s\S]*?\*\//g, '')
   assert.doesNotMatch(cardCode, /values\[field\] !== false\) !== true/,
     'the precedence trap must not come back: parenthesize the whole fallback')
-  for (const field of ['conversationTab', 'immersive', 'composerStatus']) {
+  for (const field of ['conversationTab', 'immersive', 'composerStatus', 'composerInitGit']) {
     assert.match(card, new RegExp("const field = '" + field + "'\\n\\s+const inputId = 'board-placement-' \\+ field\\n\\s+const shown = placementShown\\(field\\)"),
       field + ' must read its switch state through placementShown')
   }
@@ -3486,6 +3489,8 @@ test('non-Git workspace offers Git init button and AllRepos offers safe .git-onl
   assert.match(host, /'repoRemoveGit'/, 'repoRemoveGit is registered in WRITE_METHODS')
   assert.match(client, /'data-action': 'init-git-repo'/, 'standalone header exposes Create Git repository button')
   assert.match(client, /'data-action': 'composer-init-git'/, 'composer status exposes Create Git repository button for non-Git workspaces')
+  assert.match(client, /if \(initGitEnabled !== true \|\| typeof cwd !== 'string' \|\| cwd === ''\) return null/,
+    'composer init button is gated by composerInitGit setting (off by default)')
   assert.match(client, /'data-card-remove-git': repo\.path/, 'AllRepos cards expose Remove Git repository button')
   assert.match(client, /dialog\.kind === 'removeGit'/, 'removing Git repository opens a confirmation dialog')
   assert.match(client, /request\('repoRemoveGit', \{ cwd: cwd \|\| repo\.path, repoRoot: repo\.path, confirm: true \}\)/,
