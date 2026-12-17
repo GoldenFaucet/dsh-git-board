@@ -1,8 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
-  <rect x="3" y="3" width="42" height="42" rx="12" fill="#12233d"/>
-  <rect x="3.75" y="3.75" width="40.5" height="40.5" rx="11.25" stroke="#60a5fa" stroke-opacity=".45" stroke-width="1.5"/>
-  <path d="M14 14.5c0 9.2 7.6 9.5 12.2 9.5M14 33.5c0-9.2 7.6-9.5 12.2-9.5" stroke="#93c5fd" stroke-width="2.6" stroke-linecap="round"/>
-  <circle cx="13.5" cy="14" r="4.2" fill="#34d399"/>
-  <circle cx="13.5" cy="34" r="4.2" fill="#fbbf24"/>
-  <path d="M26.5 24l4.8 4.8L41 19" stroke="#f8fafc" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="12" y1="2" x2="52" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e222a"/>
+      <stop offset="100%" stop-color="#0f1116"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#bg)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" stroke="#ffffff" stroke-opacity=".12" stroke-width="1.5"/>
+  <path d="M22 19V45" stroke="#f8fafc" stroke-width="5.2" stroke-linecap="round"/>
+  <path d="M22 41C22 31.5 31 31.5 36.5 28.5C40.2 26.5 42 24.5 42 22" stroke="#f8fafc" stroke-width="5.2" stroke-linecap="round"/>
+  <circle cx="22" cy="19" r="5" fill="#f8fafc"/>
+  <circle cx="22" cy="45" r="5" fill="#f8fafc"/>
+  <circle cx="42" cy="22" r="5.3" fill="#4d6bfe"/>
 </svg>

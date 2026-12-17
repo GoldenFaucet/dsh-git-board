@@ -2,14 +2,26 @@
 
 本文件记录 dsh-git-board 的用户可见变更。格式参考 Keep a Changelog，版本遵循语义化版本。更早的上游 `dsh-ide-git` 变更记录可在[上游仓库](https://github.com/KannaKuron/dsh-ide-git)及其 Git 历史中查看。
 
-## Unreleased
+## v0.3.0 — 2026-12-17
+
+> 本版本引入基于 Shadow Git 的去重检查点引擎与非 Git 工作区支持，重构宿主核心模块与客户端异步生命周期，并更新极简品牌视觉与文档。
+
+### Added
+
+- **Shadow Git 检查点引擎**：每个工作区在 `DSH_HOME/plugin-data/dsh-git-board/rollback/shadow-git/<workspace-hash>.git` 维护独立 bare 仓库，去重记录每轮快照且不污染工作区 `.git`；宿主机缺少 `git` 时自动降级为 `file-blobs`。新增按轮次查询文件与 Diff、单文件恢复、删除与清理等接口（`rollbackTurnFiles`、`rollbackTurnDiff`、`rollbackRestoreFiles`、`rollbackDelete`、`rollbackClear`、`rollbackInventory`、`rollbackConfigGet` / `Set`）。
+- **非 Git 工作区与会话历史检查点视图**：工作区未初始化 Git 时自动切换为紧凑型「会话历史」检查点视图，支持查看当前或同目录全部会话的检查点、对比 Diff 与单文件/整轮恢复；支持非 Git 工作区一键初始化 Git（`repoInit`）及输入框初始化开关；「全部仓库」总览页新增带确认的安全移除 `.git` 操作（`repoRemoveGit`）。
+- **按工作区 / 对话管理与清理检查点**：DSH 设置页「Git 面板」入口支持按工作区与对话维度查看检查点清单和存储占用，支持单独清理指定工作区/对话、清理过期快照或清空全部快照，并支持自定义保留上限与过期天数。
+- **市场展示与品牌视觉更新**：新增 `screenshots.json` 声明三张界面截图展示顺序（工作台、三方冲突编辑器、全部仓库总览）；重绘极简几何 Logo（`icon.svg`、`assets/icon-180.png`、`assets/logo.png`），新增中文 README 首图 `assets/hero-banner.png`，并重写 `README.md`。
 
 ### Changed
 
-- 修复设置页「按工作区 / 对话清理」列表条目被压扁的问题：限高滚动容器里的每个工作区/对话条目保持自身高度，条目超出时由列表滚动查看。
+- **宿主端架构重构**：将 2404 行单体 `src/host/rollback.js` 拆分为 `src/host/rollback/` 下 6 个职责子模块（`store`、`capture`、`diff`、`session`、`restore`、`query`），保留 `rollback.js` barrel 导出向后兼容；新增 `src/host/routes.js` 统一维护路由与 `WRITE_METHODS` 单一真源（补齐 `rebaseAbort`）；新增 `src/host/queue.js`（基于 `AsyncLocalStorage` 可重入队列）统一 `withRepoLock` / `withShadowLock` / `enqueueSession`；新增 `src/host/fs-util.js` 统一 `pathExists`、随机后缀原子写 `writeFileAtomic` 与 `realpath` 路径围栏 `resolveInside`；`src/host/git.js` 抽出 `sanitizedGitEnv()` 与 `parseNumstatZ()`；`src/host/config.js` 改为全异步 `fs/promises` 并移除 `process.cwd()` 扫描。
+- **设置页与提交框统一**：重构设置页为分组卡片并增强 schemastery 回退解析；窄右侧栏与宽栏统一使用完整提交框，不再把「修补」「提交并推送」收进 `⋯` 菜单或丢失「全部暂存」，窄栏自动收紧间距并换行。
 
-- 窄右侧栏的提交区不再把「修补」「提交并推送」收进 `⋯` 菜单（也不再丢失「全部暂存」）：窄栏与宽栏统一使用完整提交框，操作按钮在窄栏自动收紧间距并换行，最右侧的「提交并推送」不再被裁切。
-- 市场展示：新增 `screenshots.json`，声明三张现有界面截图的固定展示顺序（工作台、三方冲突编辑器、全部仓库总览）；中文 README 将“内置 Git 面板插件”改为“可视化 Git 面板插件”。
+### Fixed
+
+- **宿主端并发、安全与边界修复**：修复 `undo.js` 大文件快照 OOM（读前按 `stat.size` 拦截）与批量分支恢复中途失败残留（改为预检 + 失败回滚）；修复 `rollbackToPoint` 携带 `cwd` 自死锁、`rollbackRestoreFiles` 缺仓库写锁、影子库读写与 `rollbackClear('all')` 并发互踩；修复 `write.js` `commit` 在未确认 `push` 时先提交的问题；修复 `read.js` `compare` 重命名条目路径为空；区分请求参数缺失与用户输入为空的宿主错误提示。
+- **客户端竞态、状态残留与性能修复**：为 `selectCommit` / `closeDetail`、`browseBranch`、`openGitOutput`、`openManualRepo`、`loadCheckpointFiles` 补齐请求代次与挂载守卫；修复切换仓库（`pickRepo`）时多选、折叠、浏览上下文与用户身份残留；修复 `submitDialog` 与 checkpoint 恢复回调的过期闭包；面板 12 秒轮询增加指纹 + 90s `stats` 节流，且过期 summary 不再污染 `headRef`；`clone` 客户端超时对齐至 610s；补齐拖拽监听与定时器卸载清理；统一 worktree 与分支删除到 `busyDepthRef` 并发计数；修复设置页限高滚动容器内按工作区/对话清理列表条目被压扁的问题。
 
 ## v0.2.0 — 2026-12-15
 

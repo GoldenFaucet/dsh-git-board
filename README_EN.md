@@ -1,3 +1,5 @@
+![dsh-git-board](assets/hero-banner.png)
+
 # dsh-git-board
 
 [简体中文](README.md) | English
