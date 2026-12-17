@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { WRITE_METHODS } from '../src/host/routes.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..')
@@ -21,6 +22,7 @@ const manifest = JSON.parse(read('dsh.plugin.json'))
 const hostFiles = [
   'src/index.js',
   ...readdirSync(join(root, 'src/host')).filter((name) => name.endsWith('.js')).sort().map((name) => 'src/host/' + name),
+  ...readdirSync(join(root, 'src/host/rollback')).filter((name) => name.endsWith('.js')).sort().map((name) => 'src/host/rollback/' + name),
 ]
 const host = hostFiles.map(read).join('\n')
 const client = read('src/client.js')
@@ -823,7 +825,7 @@ test('host half is an ESM cordis plugin with argv-only git calls', () => {
   assert.match(host, /spawn\(gitBinary\(\), args, \{\s*cwd/)
   assert.doesNotMatch(host, /(^|[^.\w])exec\(/m, 'no shell exec')
   assert.doesNotMatch(host, /execSync\(|shell:\s*true/, 'no shell exec / shell:true')
-  assert.doesNotMatch(host, /from '(?!node:|\.\/)/, 'host half may only import node: builtins or its own relative modules')
+  assert.doesNotMatch(host, /from '(?!node:|\.\.?\/)/, 'host half may only import node: builtins or its own relative modules')
 })
 
 test('host half keeps the destructive-confirm guards', () => {
@@ -953,13 +955,13 @@ test('history scope and merge modes follow issue #25', () => {
   assert.ok(host.includes("if (payload.noCommit === true) args.push('--no-commit')"), 'host must pass --no-commit')
   // A stopped merge needs a way out; the abort is a write method like rebaseAbort.
   assert.ok(host.includes('async function mergeAbort(payload) {'), 'host must offer mergeAbort')
-  assert.ok(host.includes("'merge', 'mergeAbort', 'rebase'"), 'mergeAbort must join the write queue')
+  assert.ok(WRITE_METHODS.has('merge') && WRITE_METHODS.has('mergeAbort') && WRITE_METHODS.has('rebase'), 'mergeAbort must join the write queue')
   assert.ok(client.includes("run: () => { void run('mergeAbort', {}) }"), 'the more menu must expose Abort merge')
 })
 
 test('host half serialises writes and refuses the dangerous cases', () => {
   for (const needle of [
-    'const WRITE_METHODS = new Set([',
+    'const WRITE_METHODS = new Set(',
     'function withRepoLock(key, work) {',
     "const PROTECTED_BRANCHES = new Set(['main', 'master', 'trunk'])",
     "refusing to delete the checked-out branch",
@@ -974,14 +976,12 @@ test('host half serialises writes and refuses the dangerous cases', () => {
   // explicit paths, so the root is filtered out before git sees it.
   assert.ok(host.includes("entry !== '.' && entry !== './'"), 'discard must not accept the repository root')
   // Checkpoint management writes join the queue; reading the policy stays read-only.
-  const writeMethods = /const WRITE_METHODS = new Set\(\[([\s\S]*?)\]\)/.exec(host)
-  assert.ok(writeMethods !== null, 'the host write-method table exists')
   for (const method of ['rollbackDelete', 'rollbackClear', 'rollbackRestoreFiles', 'rollbackConfigSet']) {
-    assert.match(writeMethods[1], new RegExp("'" + method + "'"), 'checkpoint management write missing: ' + method)
+    assert.ok(WRITE_METHODS.has(method), 'checkpoint management write missing: ' + method)
   }
-  assert.doesNotMatch(writeMethods[1], /'rollbackConfigGet'/, 'rollbackConfigGet is read-only and stays out of WRITE_METHODS')
-  assert.doesNotMatch(writeMethods[1], /'rollbackStatus'/, 'rollbackStatus is read-only and stays out of WRITE_METHODS')
-  assert.doesNotMatch(writeMethods[1], /'rollbackInventory'/, 'rollbackInventory is read-only and stays out of WRITE_METHODS')
+  for (const method of ['rollbackConfigGet', 'rollbackStatus', 'rollbackInventory', 'undoList', 'conflictGet', 'stashList']) {
+    assert.ok(WRITE_METHODS.has(method) === false, method + ' is read-only and stays out of WRITE_METHODS')
+  }
 })
 
 test('client half offers an undo toast and a safe confirm', () => {
@@ -2024,7 +2024,7 @@ test('the rail settings live in the row Config, and the order is persisted there
   // is the host-provided schema module every sibling plugin uses for row Config.
   const dynamicImports = [...host.matchAll(/await import\('([^']+)'\)/g)].map((match) => match[1])
   assert.deepEqual(dynamicImports, ['@deepseek-ai/schemastery'], 'the only allowed non-node reach, and it must stay dynamic')
-  assert.doesNotMatch(host, /from '(?!node:|\.\/)/, 'host half may only import node: builtins or its own relative modules')
+  assert.doesNotMatch(host, /from '(?!node:|\.\.?\/)/, 'host half may only import node: builtins or its own relative modules')
 
   // Client wiring: the detail-page seat, the rc.1 configForms service, one-shot
   // migration, and a gear that always opens the editor with the reorder controls.
@@ -2835,7 +2835,9 @@ test('upstream management: bind, drop and create-tracking from menus (v0.20.0, i
   assert.match(host, /git\(root, \['branch', '--unset-upstream', branch\]\)/, 'the unset verb uses branch --unset-upstream')
   assert.match(host, /payload\.track === true && start !== undefined\) args\.push\('--track'\)/, 'checkout -b gains --track for remote starts')
   // The write is serialised like every other mutating method.
-  assert.match(host, /'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream',/, 'branch-upstream is a declared write method')
+  for (const method of ['stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream']) {
+    assert.ok(WRITE_METHODS.has(method), method + ' is a declared write method')
+  }
   // Branch-row menu: local rows bind/drop, remote rows create a local branch.
   assert.match(client, /id: 'setUpstream'/, 'branch rows can set an upstream')
   assert.match(client, /id: 'unsetUpstream'/, 'branch rows can drop an upstream')
@@ -3082,9 +3084,7 @@ test('every repository in the workspace gets its own card (issue #37)', () => {
   assert.match(all, /request\('changes', \{ cwd: path, repoRoot: path \}\)/,
     'the overview reads only status rows for each repository')
   assert.doesNotMatch(all, /request\('(summary|stats)'/, 'the overview does not request full summary or deferred stats')
-  const writes = /const WRITE_METHODS = new Set\(\[([\s\S]*?)\]\)/.exec(host)
-  assert.ok(writes !== null, 'the host write-method table exists')
-  assert.doesNotMatch(writes[1], /['"]changes['"]/, 'the read-only changes method does not enter the write queue')
+  assert.equal(WRITE_METHODS.has('changes'), false, 'the read-only changes method does not enter the write queue')
   assert.match(all, /jobs\.active < ALL_SUMMARY_CONCURRENCY/, 'the fan-out is bounded')
   assert.match(all, /jobs\.queued\.indexOf\(path\) >= 0 \|\| jobs\.running\.indexOf\(path\) >= 0/,
     'a manual refresh and the schedule never double-read one repository')
@@ -3448,12 +3448,19 @@ test('client stylesheet defines every selector exactly once', () => {
 })
 
 test('host filesystem work uses async fs.promises and avoids blocking Sync calls', () => {
-  const targets = ['src/host/write.js', 'src/host/undo.js', 'src/host/conflict.js', 'src/host/repos.js', 'src/host/rollback.js']
   const blocking = /\b(?:readFileSync|writeFileSync|existsSync|mkdirSync|lstatSync|statSync|readdirSync|unlinkSync|rmSync|renameSync|realpathSync|appendFileSync|mkdtempSync|copyFileSync|openSync|closeSync|chmodSync|readlinkSync)\b/
-  for (const name of targets) {
+  for (const name of hostFiles) {
     const source = read(name)
     assert.doesNotMatch(source, blocking, name + ' still blocks the host event loop with a synchronous fs call')
-    assert.match(source, /from 'node:fs\/promises'/, name + ' imports the promise-based fs API')
+  }
+  const fsUsers = [
+    'src/host/write.js', 'src/host/undo.js', 'src/host/conflict.js', 'src/host/repos.js', 'src/host/git.js',
+    'src/host/fs-util.js', 'src/host/config.js', 'src/host/shadow-git.js',
+    'src/host/rollback/capture.js', 'src/host/rollback/query.js',
+    'src/host/rollback/restore.js', 'src/host/rollback/store.js',
+  ]
+  for (const name of fsUsers) {
+    assert.match(read(name), /from 'node:fs\/promises'/, name + ' imports the promise-based fs API')
   }
 })
 
@@ -3489,8 +3496,8 @@ test('README keeps namespace upgrade notes in the install section and links GitH
 })
 
 test('non-Git workspace offers Git init button and AllRepos offers safe .git-only removal', () => {
-  assert.match(host, /'repoInit'/, 'repoInit is registered in WRITE_METHODS')
-  assert.match(host, /'repoRemoveGit'/, 'repoRemoveGit is registered in WRITE_METHODS')
+  assert.ok(WRITE_METHODS.has('repoInit'), 'repoInit is registered in WRITE_METHODS')
+  assert.ok(WRITE_METHODS.has('repoRemoveGit'), 'repoRemoveGit is registered in WRITE_METHODS')
   assert.match(client, /'data-action': 'init-git-repo'/, 'standalone header exposes Create Git repository button')
   assert.match(client, /'data-action': 'composer-init-git'/, 'composer status exposes Create Git repository button for non-Git workspaces')
   assert.match(client, /if \(initGitEnabled !== true \|\| typeof cwd !== 'string' \|\| cwd === ''\) return null/,

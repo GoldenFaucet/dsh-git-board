@@ -7,13 +7,14 @@
  * completed. This keeps a stale editor from overwriting a file that has
  * already been resolved or was never conflicted.
  */
-import { access, lstat, mkdtemp, realpath, rm, unlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { PanelError, badRequest, cwdOf } from './core.js'
 import { git, runGit, repoRootOf, parsePorcelain } from './git.js'
 import { operationOf } from './undo.js'
 import { callSessionLlm } from './commit-message.js'
+import { pathExists, resolveInside, writeFileAtomic } from './fs-util.js'
 
 const MAX_CONFLICT_TEXT_BYTES = 1024 * 1024
 const MAX_AI_CONFLICT_BYTES = 48 * 1024
@@ -58,21 +59,15 @@ async function requireUnmerged(root, rel) {
   return entries
 }
 
-async function pathExists(target) {
-  try { await access(target); return true } catch { return false }
-}
-
 async function containedTarget(root, rel) {
-  const realRoot = await realpath(root)
-  const target = path.resolve(realRoot, rel)
-  const relative = path.relative(realRoot, target)
-  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
-    throw badRequest('path must stay inside the repository')
-  }
-  const parent = await realpath(path.dirname(target))
-  const parentRelative = path.relative(realRoot, parent)
-  if (parentRelative.startsWith('..') || path.isAbsolute(parentRelative)) {
-    throw badRequest('path must stay inside the repository')
+  let target
+  try {
+    target = await resolveInside(root, rel)
+  } catch (error) {
+    if (error !== null && typeof error === 'object' && (error.code === 'path-escape' || error.code === 'ENOENT')) {
+      throw badRequest('path must stay inside the repository')
+    }
+    throw error
   }
   let stat = null
   try { stat = await lstat(target) } catch (error) {
@@ -234,7 +229,9 @@ async function conflictSave(payload) {
     throw new PanelError('not-editable', 'this conflict cannot be edited as text (' + (view.reason || view.mode) + '); take one whole version instead', 409)
   }
   const target = await containedTarget(root, rel)
-  await writeFile(target, payload.content, 'utf8')
+  let mode
+  try { mode = (await lstat(target)).mode & 0o777 } catch { mode = undefined }
+  await writeFileAtomic(target, payload.content, mode === undefined ? 'utf8' : { encoding: 'utf8', mode })
   await stageWithLiteralPath(root, rel)
   return { path: rel, staged: true }
 }

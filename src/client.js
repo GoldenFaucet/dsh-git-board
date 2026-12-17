@@ -168,6 +168,7 @@ window.__ModuleLoader__.load({
     const GRAPH_MAX_LANES = 7
     const LANE_COLORS = ['#4d6bfe', '#e2a03f', '#3fb950', '#d2679b', '#59b0d6', '#b083f0', '#d2694a', '#8a9aa8']
     const AUTO_REFRESH_MS = 12000
+    const PANEL_STATS_THROTTLE_MS = 90000
     /* The load trace stays invisible through a normal local round-trip and
        only materialises once a phase has outlived this budget. It then polls
        the host's active-git registry once a second: a named command proves
@@ -1625,6 +1626,62 @@ window.__ModuleLoader__.load({
     const EMPTY_FOLDED_DIRS = Object.freeze({})
     const CHANGE_GROUP_KEYS = ['conflicted', 'staged', 'unstaged', 'untracked', 'ignored']
 
+    /* One grouping rule for both selection verbs and folder verbs. With
+       `folder === undefined` the keys are resolved against the CURRENT summary
+       (staged / other / tracked / untracked lanes). With a folder string the
+       paths below it are collected instead, in the same lane order as the
+       original per-folder walk: conflicted entries stay stageable (`other`)
+       but never enter the bulk-discard lanes. */
+    function changeGroupsOf(changes, selection, folder) {
+      const groups = { staged: [], other: [], tracked: [], untracked: [] }
+      if (changes === null || changes === undefined || typeof changes !== 'object') return groups
+      const add = (list, entryPath) => { if (list.indexOf(entryPath) < 0) list.push(entryPath) }
+      if (folder === undefined) {
+        if (selection === null || selection === undefined) return groups
+        const byKey = new Map()
+        for (const entry of changes.staged) byKey.set('staged:' + entry.path, entry)
+        for (const entry of changes.unstaged) byKey.set('unstaged:' + entry.path, entry)
+        for (const entry of changes.untracked) byKey.set('untracked:' + entry.path, entry)
+        for (const entry of changes.conflicted) byKey.set('conflicted:' + entry.path, entry)
+        for (const key of selection) {
+          const entry = byKey.get(key)
+          if (entry === undefined) continue
+          if (key.indexOf('staged:') === 0) add(groups.staged, entry.path)
+          else add(groups.other, entry.path)
+          // Conflicted rides the tracked lane, like the single-file discard does.
+          if (key.indexOf('untracked:') === 0) add(groups.untracked, entry.path)
+          else add(groups.tracked, entry.path)
+        }
+        return groups
+      }
+      const matches = folder === ''
+        ? () => true
+        : (entry) => entry.path === folder || entry.path.startsWith(folder + '/')
+      for (const entry of changes.conflicted) {
+        if (matches(entry) === false) continue
+        /* A conflict needs an explicit resolution; "discard this folder" must
+           not resolve it silently, matching Discard All Changes. It stays
+           stageable because staging is how a conflict is marked resolved. */
+        add(groups.other, entry.path)
+      }
+      for (const entry of changes.staged) {
+        if (matches(entry) === false) continue
+        add(groups.staged, entry.path)
+        add(groups.tracked, entry.path)
+      }
+      for (const entry of changes.unstaged) {
+        if (matches(entry) === false) continue
+        add(groups.other, entry.path)
+        add(groups.tracked, entry.path)
+      }
+      for (const entry of changes.untracked) {
+        if (matches(entry) === false) continue
+        add(groups.other, entry.path)
+        add(groups.untracked, entry.path)
+      }
+      return groups
+    }
+
     /* ============================== api ============================== */
 
     /* ---- remote channel fallback core (pure: tests/smoke.mjs slices this
@@ -1694,7 +1751,11 @@ window.__ModuleLoader__.load({
          The flag tells this real timeout apart from any other rejection. */
       const controller = typeof AbortController === 'function' ? new AbortController() : null
       let timedOut = false
-      const timer = controller === null ? null : setTimeout(() => { timedOut = true; controller.abort() }, REQUEST_TIMEOUT_MS)
+      /* Clone is the one host method allowed to run for up to ten minutes, so
+         its client budget sits just above that ceiling; every other call keeps
+         the shared default. */
+      const timeoutMs = method === 'clone' ? 610000 : REQUEST_TIMEOUT_MS
+      const timer = controller === null ? null : setTimeout(() => { timedOut = true; controller.abort() }, timeoutMs)
       const init = {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -1705,7 +1766,7 @@ window.__ModuleLoader__.load({
         return await send(method, init)
       } catch (error) {
         if (timedOut === true) {
-          const failure = new Error('the host did not answer within ' + String(Math.round(REQUEST_TIMEOUT_MS / 1000)) + 's')
+          const failure = new Error('the host did not answer within ' + String(Math.round(timeoutMs / 1000)) + 's')
           failure.code = 'timeout'
           throw failure
         }
@@ -5308,35 +5369,39 @@ window.__ModuleLoader__.load({
           ], false, t('settings.date.example') + sample)
         })(),
       ]))
+      /* Local row renderer for one rail-visibility entry: the toggle keeps the
+         optimistic intent + dirty target contract while the row itself stays a
+         plain presentational helper. */
+      const railItemOf = (spec) => {
+        const inputId = 'board-rail-' + spec.id
+        const visible = shown(spec)
+        const field = railFieldOf(spec.id)
+        const toggle = (event) => {
+          if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
+          const attr = event !== undefined && event !== null && event.target !== null && event.target !== undefined
+            && typeof event.target.getAttribute === 'function'
+            ? event.target.getAttribute('aria-checked')
+            : null
+          const fromControl = attr === 'true' ? true : (attr === 'false' ? false : null)
+          const wanted = fromControl !== null
+            ? fromControl
+            : (Object.prototype.hasOwnProperty.call(intent.current, field)
+              ? intent.current[field] !== true
+              : config.hidden.indexOf(spec.id) < 0 !== true)
+          intent.current[field] = wanted
+          dirty.current.set(field, wanted)
+          setPending((now) => Object.assign({}, now, { [field]: wanted }))
+          setNote('')
+          bump()
+          scheduleFlush()
+        }
+        return E('div', { key: spec.id, className: 'board-settings-rail-item', 'data-rail-action': spec.id },
+          E('span', { className: 'board-settings-glyph', 'aria-hidden': 'true' }, E(Icon, { name: spec.icon, size: 14 })),
+          E('span', { id: inputId + '-label', className: 'board-settings-rail-label' }, t(spec.key)),
+          switchFor(inputId, inputId + '-label', visible, readOnly === true, toggle))
+      }
       groups.push(group('rail', 'settings.group.rail', railGroupActions, [
-        E('div', { key: 'rail-grid', className: 'board-settings-rail-grid' }, RAIL_SPECS.map((spec) => {
-          const inputId = 'board-rail-' + spec.id
-          const visible = shown(spec)
-          const field = railFieldOf(spec.id)
-          const toggle = (event) => {
-            if (readOnly === true) { setNote(t('settings.rail.readonly')); return }
-            const attr = event !== undefined && event !== null && event.target !== null && event.target !== undefined
-              && typeof event.target.getAttribute === 'function'
-              ? event.target.getAttribute('aria-checked')
-              : null
-            const fromControl = attr === 'true' ? true : (attr === 'false' ? false : null)
-            const wanted = fromControl !== null
-              ? fromControl
-              : (Object.prototype.hasOwnProperty.call(intent.current, field)
-                ? intent.current[field] !== true
-                : config.hidden.indexOf(spec.id) < 0 !== true)
-            intent.current[field] = wanted
-            dirty.current.set(field, wanted)
-            setPending((now) => Object.assign({}, now, { [field]: wanted }))
-            setNote('')
-            bump()
-            scheduleFlush()
-          }
-          return E('div', { key: spec.id, className: 'board-settings-rail-item', 'data-rail-action': spec.id },
-            E('span', { className: 'board-settings-glyph', 'aria-hidden': 'true' }, E(Icon, { name: spec.icon, size: 14 })),
-            E('span', { id: inputId + '-label', className: 'board-settings-rail-label' }, t(spec.key)),
-            switchFor(inputId, inputId + '-label', visible, readOnly === true, toggle))
-        }))
+        E('div', { key: 'rail-grid', className: 'board-settings-rail-grid' }, RAIL_SPECS.map(railItemOf))
       ]))
       groups.push(group('aiCommit', 'settings.group.aiCommit', null, [
         (() => {
@@ -7300,6 +7365,8 @@ window.__ModuleLoader__.load({
       const [box, setBox] = useState(null)
       const stateRef = useRef(null)
       const frameRef = useRef(0)
+      const swallowTimerRef = useRef(null)
+      const teardownRef = useRef(null)
       const swallowRef = useRef(false)
       const optionsRef = useRef(options)
       optionsRef.current = options
@@ -7344,7 +7411,34 @@ window.__ModuleLoader__.load({
         cancelAnimationFrame(frameRef.current)
         frameRef.current = requestAnimationFrame(sync)
       }
-      useEffect(() => () => cancelAnimationFrame(frameRef.current), [])
+      /* Unmount: drop any pending frame / swallow reset and detach the window
+         listeners a drag may still hold. */
+      useEffect(() => () => {
+        cancelAnimationFrame(frameRef.current)
+        frameRef.current = 0
+        if (swallowTimerRef.current !== null) { clearTimeout(swallowTimerRef.current); swallowTimerRef.current = null }
+        if (teardownRef.current !== null) { teardownRef.current(); teardownRef.current = null }
+        swallowRef.current = false
+        stateRef.current = null
+      }, [])
+      const finish = (swallow) => {
+        if (teardownRef.current !== null) { teardownRef.current(); teardownRef.current = null }
+        cancelAnimationFrame(frameRef.current)
+        frameRef.current = 0
+        const wasActive = stateRef.current !== null && stateRef.current.active === true
+        stateRef.current = null
+        setBox(null)
+        if (swallow === true && wasActive === true) {
+          if (swallowTimerRef.current !== null) clearTimeout(swallowTimerRef.current)
+          swallowTimerRef.current = setTimeout(() => {
+            swallowTimerRef.current = null
+            swallowRef.current = false
+          }, 0)
+        } else if (swallow === false) {
+          swallowRef.current = false
+        }
+        return wasActive
+      }
       const onPointerDown = (event) => {
         if (event.button !== 0) return
         const opts = optionsRef.current
@@ -7355,6 +7449,7 @@ window.__ModuleLoader__.load({
         // history/tree lists dragged out blue text before); the real clicks
         // still fire — only the selection machinery is suppressed.
         event.preventDefault()
+        if (teardownRef.current !== null) finish(false)
         stateRef.current = {
           startX: event.clientX,
           startY: event.clientY,
@@ -7374,18 +7469,22 @@ window.__ModuleLoader__.load({
           schedule()
         }
         const onUp = () => {
-          window.removeEventListener('pointermove', onMove)
-          window.removeEventListener('pointerup', onUp)
-          cancelAnimationFrame(frameRef.current)
-          const wasActive = stateRef.current !== null && stateRef.current.active === true
-          stateRef.current = null
-          setBox(null)
           // The drag's pointerup is followed by a synthetic click on whatever
           // row is under it — swallow exactly that one click.
-          if (wasActive === true) setTimeout(() => { swallowRef.current = false }, 0)
+          finish(true)
+        }
+        const onCancel = () => { finish(false) }
+        const onBlur = () => { finish(false) }
+        teardownRef.current = () => {
+          window.removeEventListener('pointermove', onMove)
+          window.removeEventListener('pointerup', onUp)
+          window.removeEventListener('pointercancel', onCancel)
+          window.removeEventListener('blur', onBlur)
         }
         window.addEventListener('pointermove', onMove)
         window.addEventListener('pointerup', onUp)
+        window.addEventListener('pointercancel', onCancel)
+        window.addEventListener('blur', onBlur)
       }
       return { box: box, onPointerDown: onPointerDown, swallowRef: swallowRef }
     }
@@ -7535,11 +7634,18 @@ window.__ModuleLoader__.load({
          over a big workspace claims the project has no commits at all. */
       const commitsLoaded = props.commitsLoaded === true
       const historyScrollRef = useRef(null)
-      const [me, setMe] = useState(() => (props.base !== undefined && gitMeCache.has(props.base.repoRoot) === true ? gitMeCache.get(props.base.repoRoot) : null))
+      /* Tagged with the root it was read for: a repository switch clears the
+         visible identity synchronously (null when uncached) instead of showing
+         the previous repo's author until the new request lands. */
+      const [me, setMe] = useState(() => {
+        const root = props.base === undefined ? undefined : props.base.repoRoot
+        return root !== undefined && gitMeCache.has(root) === true ? { root: root, who: gitMeCache.get(root) } : null
+      })
       useEffect(() => {
         const base = props.base
         if (base === undefined || base.repoRoot === undefined) return
-        if (gitMeCache.has(base.repoRoot) === true) { setMe(gitMeCache.get(base.repoRoot)); return }
+        if (gitMeCache.has(base.repoRoot) === true) { setMe({ root: base.repoRoot, who: gitMeCache.get(base.repoRoot) }); return }
+        setMe(null)
         let alive = true
         props.request('me', Object.assign({}, base)).then((data) => {
           const who = data !== null && typeof data === 'object' && typeof data.name === 'string' && data.name !== ''
@@ -7548,10 +7654,11 @@ window.__ModuleLoader__.load({
           gitMeCache.delete(base.repoRoot)
           gitMeCache.set(base.repoRoot, who)
           while (gitMeCache.size > 64) gitMeCache.delete(gitMeCache.keys().next().value)
-          if (alive === true) setMe(who)
+          if (alive === true) setMe({ root: base.repoRoot, who: who })
         }).catch((error) => { void error })
         return () => { alive = false }
       }, [props.base])
+      const meWho = me !== null && props.base !== undefined && me.root === props.base.repoRoot ? me.who : null
       const viewport = useViewportBox(historyScrollRef)
       /* v0.19.3: the commit log rubber-bands exactly like the changes list —
          same hook, same gestures. Fixed HISTORY_ROW_H rows make the rects a
@@ -7873,7 +7980,7 @@ window.__ModuleLoader__.load({
                  when this branch has no commits of mine — selecting it over an
                  empty list is the answer "I never committed here". */
               options: [allOption]
-                .concat(me !== null && me.name !== '' ? [{ value: me.name, label: t('history.me') + ' (' + me.name + ')' }] : [])
+                .concat(meWho !== null && meWho.name !== '' ? [{ value: meWho.name, label: t('history.me') + ' (' + meWho.name + ')' }] : [])
                 .concat(authors.map((name) => ({ value: name, label: name }))),
               onOpenMenu: (event, options) => openFilterMenu(event, options, author, setAuthor),
             }),
@@ -9030,6 +9137,18 @@ window.__ModuleLoader__.load({
          shared repo/branch watchers compare against synchronously, and the
          current remote availability (see refresh below). */
       const busyDepthRef = useRef(0)
+      /* Mounted guard + request stamps for async work that may outlive a
+         repository switch or the panel itself. */
+      const mountedRef = useRef(true)
+      const cpWarmTimerRef = useRef(null)
+      const simpleSplitTeardownRef = useRef(null)
+      const detailSeq = useRef(0)
+      const gitOutputSeqRef = useRef(0)
+      const openManualSeqRef = useRef(0)
+      const browseSeqRef = useRef(0)
+      const cpFilesEpochRef = useRef(0)
+      const cpFilesReqRef = useRef({})
+      const refreshRef = useRef(null)
       const repoRootRef = useRef(repoRoot)
       /* remoteReady is read by refresh(), which must not be re-created when the
          first branch load flips it: a changing refresh identity re-runs the
@@ -9091,6 +9210,7 @@ window.__ModuleLoader__.load({
         const rect = host.getBoundingClientRect()
         if (rect.height <= 0) return
         let latest = null
+        if (simpleSplitTeardownRef.current !== null) simpleSplitTeardownRef.current()
         document.body.classList.add('board-pane-dragging', 'board-pane-dragging-h')
         const onMove = (moveEvent) => {
           const raw = (moveEvent.clientY - rect.top) / rect.height
@@ -9098,19 +9218,34 @@ window.__ModuleLoader__.load({
           latest = next
           setRatio(next)
         }
+        let teardown = null
         const onUp = () => {
-          document.body.classList.remove('board-pane-dragging', 'board-pane-dragging-h')
+          if (teardown !== null) teardown()
+          else document.body.classList.remove('board-pane-dragging', 'board-pane-dragging-h')
           if (persistKey && latest !== null) {
             try { localStorage.setItem(persistKey, String(latest)) } catch (error) { void error }
           }
+        }
+        teardown = () => {
+          if (simpleSplitTeardownRef.current === teardown) simpleSplitTeardownRef.current = null
+          document.body.classList.remove('board-pane-dragging', 'board-pane-dragging-h')
           window.removeEventListener('pointermove', onMove)
           window.removeEventListener('pointerup', onUp)
           window.removeEventListener('pointercancel', onUp)
         }
+        simpleSplitTeardownRef.current = teardown
         window.addEventListener('pointermove', onMove)
         window.addEventListener('pointerup', onUp)
         window.addEventListener('pointercancel', onUp)
       }
+      useEffect(() => {
+        mountedRef.current = true
+        return () => {
+          mountedRef.current = false
+          if (cpWarmTimerRef.current !== null) { clearTimeout(cpWarmTimerRef.current); cpWarmTimerRef.current = null }
+          if (simpleSplitTeardownRef.current !== null) { simpleSplitTeardownRef.current(); simpleSplitTeardownRef.current = null }
+        }
+      }, [])
       useEffect(() => {
         if (splitTab === 'diff' && patch === '' && patchLoading === false) setSplitTab('history')
       }, [splitTab, patch, patchLoading])
@@ -9247,7 +9382,10 @@ window.__ModuleLoader__.load({
           /* Warm the other scope after paint. It only writes the cache: the
              visible list belongs exclusively to the current request. */
           if (hasActiveSession === true && typeof rollbackCwd === 'string' && rollbackCwd !== '') {
-            setTimeout(() => {
+            if (cpWarmTimerRef.current !== null) clearTimeout(cpWarmTimerRef.current)
+            cpWarmTimerRef.current = setTimeout(() => {
+              cpWarmTimerRef.current = null
+              if (mountedRef.current !== true) return
               const otherKey = useSession === true ? 'repo:' + rollbackCwd : 'session:' + checkpointsSessionId
               const existing = checkpointCacheGet(otherKey)
               if (existing !== null && (Date.now() - existing.at) < CHECKPOINTS_PREFETCH_STALE_MS) return
@@ -9257,6 +9395,7 @@ window.__ModuleLoader__.load({
               Promise.resolve()
                 .then(() => request('rollbackStatus', otherQuery))
                 .then((otherData) => {
+                  if (mountedRef.current !== true) return
                   const otherRaw = otherData !== null && typeof otherData === 'object' && Array.isArray(otherData.checkpoints) ? otherData.checkpoints : []
                   const otherStorage = otherData !== null && typeof otherData === 'object' && otherData.storage !== null && typeof otherData.storage === 'object' ? otherData.storage : null
                   checkpointCacheSet(otherKey, pickActiveCheckpoints(otherRaw), otherStorage)
@@ -9283,17 +9422,25 @@ window.__ModuleLoader__.load({
       const loadCheckpointFiles = useCallback(async (checkpointId, ownerSessionId) => {
         const sid = typeof ownerSessionId === 'string' && ownerSessionId !== '' ? ownerSessionId : checkpointsSessionId
         if (typeof sid !== 'string' || sid === '' || sid === 'default' || !checkpointId) return []
+        const epoch = cpFilesEpochRef.current
+        const previous = cpFilesReqRef.current[checkpointId] || 0
+        const seq = previous + 1
+        cpFilesReqRef.current[checkpointId] = seq
+        const current = () => mountedRef.current === true && cpFilesEpochRef.current === epoch && cpFilesReqRef.current[checkpointId] === seq
         setCheckpointFilesLoading((prev) => Object.assign({}, prev, { [checkpointId]: true }))
         try {
           const data = await request('rollbackTurnFiles', { sessionId: sid, checkpointId: checkpointId })
+          if (current() !== true) return []
           const files = data !== null && typeof data === 'object' && Array.isArray(data.files) ? data.files : []
           setCheckpointFiles((prev) => Object.assign({}, prev, { [checkpointId]: files }))
           return files
         } catch (caught) {
+          if (current() !== true) return []
           setErrorCode(null)
           setError(caught instanceof Error ? caught.message : String(caught))
           return []
         } finally {
+          if (mountedRef.current !== true || cpFilesReqRef.current[checkpointId] !== seq) return
           setCheckpointFilesLoading((prev) => {
             const next = Object.assign({}, prev)
             delete next[checkpointId]
@@ -9305,12 +9452,13 @@ window.__ModuleLoader__.load({
       const toggleCheckpoint = useCallback((checkpoint) => {
         if (!checkpoint || typeof checkpoint.id !== 'string') return
         const checkpointId = checkpoint.id
-        setExpandedCheckpointId((prev) => {
-          const next = prev === checkpointId ? null : checkpointId
-          if (next !== null && checkpointFiles[next] === undefined) void loadCheckpointFiles(next, checkpointOwnerSession(checkpoint))
-          return next
-        })
-      }, [checkpointFiles, loadCheckpointFiles, checkpointOwnerSession])
+        /* Side effects stay OUTSIDE the state updater: React may invoke an
+           updater twice (StrictMode) or defer it, which used to fire the file
+           request twice or after unmount. */
+        const next = expandedCheckpointId === checkpointId ? null : checkpointId
+        setExpandedCheckpointId(next)
+        if (next !== null && checkpointFiles[next] === undefined) void loadCheckpointFiles(next, checkpointOwnerSession(checkpoint))
+      }, [expandedCheckpointId, checkpointFiles, loadCheckpointFiles, checkpointOwnerSession])
 
       const openCheckpointDiff = useCallback(async (checkpoint, file) => {
         if (!checkpoint || !file) return
@@ -9380,7 +9528,7 @@ window.__ModuleLoader__.load({
           checkpointCacheForget(sid, rollbackCwd)
           setNote(fill(t('checkpoints.restored'), { n: restored.length }))
           await loadCheckpointFiles(checkpoint.id, sid)
-          await refresh()
+          if (typeof refreshRef.current === 'function') await refreshRef.current()
         } catch (caught) {
           failCheckpoint('checkpoints.restoreFailed', caught)
         } finally {
@@ -9500,13 +9648,13 @@ window.__ModuleLoader__.load({
           }
           setExpandedCheckpointId(null)
           await loadCheckpoints()
-          await refresh()
+          if (typeof refreshRef.current === 'function') await refreshRef.current()
         } catch (caught) {
           failCheckpoint('checkpoints.rewindFailed', caught)
         } finally {
           setCheckpointBusy(null)
         }
-      }, [checkpointsSessionId, checkpointBusy, hasActiveSession, loadCheckpoints, failCheckpoint, t])
+      }, [checkpointsSessionId, checkpointBusy, hasActiveSession, rollbackCwd, loadCheckpoints, failCheckpoint, t])
       /* ---- multi-select (issue #13): the change list's selection lives here
          so the right-click menu, the keyboard and the selection bar act on one
          set; the branch tree and the history keep theirs closer to their rows
@@ -9969,14 +10117,18 @@ window.__ModuleLoader__.load({
          by reopening — it is a debugging view, not a live stream. */
       const [gitOutput, setGitOutput] = useState(null)
       const openGitOutput = useCallback(async () => {
+        const seq = gitOutputSeqRef.current + 1
+        gitOutputSeqRef.current = seq
         try {
           const data = await request('gitLogs', {})
+          if (gitOutputSeqRef.current !== seq || mountedRef.current !== true) return
           setGitOutput(Array.isArray(data.entries) ? data.entries : [])
         } catch (caught) {
+          if (gitOutputSeqRef.current !== seq || mountedRef.current !== true) return
           setErrorCode(null)
           setError(caught instanceof Error ? caught.message : String(caught))
         }
-      }, [request])
+      }, [])
 
 
       /* Phase-two merge (issue #11): fold the [path, additions, deletions,
@@ -10022,8 +10174,14 @@ window.__ModuleLoader__.load({
       const summarySeqRef = useRef(0)
       const branchesSeqRef = useRef(0)
       const commitsSeqRef = useRef(0)
+      /* Panel-poll stats throttle: identical summary fingerprint within the
+         window reuses the last numstat pack instead of spawning two more
+         numstat passes; the slow floor still re-checks in-place edits. */
+      const panelStatsStampRef = useRef('')
+      const panelStatsAtRef = useRef(0)
+      const panelStatsPayloadRef = useRef(null)
 
-      const loadSummary = useCallback(async (onPhase) => {
+      const loadSummary = useCallback(async (onPhase, throttleStats) => {
         /* Two-phase (issue #11): the rows land first (`stats: false` skips the
            two numstat passes), then the +/- numbers merge in behind them. The
            panel is usable the moment the rows arrive; the numbers are exact
@@ -10036,14 +10194,32 @@ window.__ModuleLoader__.load({
         if (phase !== null) phase('summary', 'active')
         try {
           const data = await request('summary', Object.assign({}, base, { ignored: showIgnored, stats: false }))
-          if (summarySeqRef.current !== seq) return data
+          /* A superseded request (repo switch / newer load / unmount) answers
+             nothing: returning the stale payload used to let the poll record
+             the old repo's HEAD and trigger branch/log reloads. */
+          if (summarySeqRef.current !== seq || mountedRef.current !== true) return null
           setSummary(data)
           summaryDone = true
           if (phase !== null) phase('summary', 'done')
           if (data.statsDeferred === true) {
+            const stamp = String(repoRoot) + '::' + composerFingerprintOf(data)
+            const now = Date.now()
+            const throttled = throttleStats === true && panelStatsStampRef.current === stamp
+              && panelStatsAtRef.current !== 0 && now - panelStatsAtRef.current < PANEL_STATS_THROTTLE_MS
+            if (throttled === true) {
+              const merged = applyStats(data, panelStatsPayloadRef.current)
+              if (summarySeqRef.current !== seq || mountedRef.current !== true) return null
+              setSummary(merged)
+              if (phase !== null) phase('stats', 'skipped')
+              return merged
+            }
             if (phase !== null) phase('stats', 'active')
-            const merged = applyStats(data, await request('stats', base))
-            if (summarySeqRef.current !== seq) return merged
+            const statsPayload = await request('stats', base)
+            if (summarySeqRef.current !== seq || mountedRef.current !== true) return null
+            panelStatsStampRef.current = stamp
+            panelStatsAtRef.current = now
+            panelStatsPayloadRef.current = statsPayload
+            const merged = applyStats(data, statsPayload)
             setSummary(merged)
             if (phase !== null) phase('stats', 'done')
             return merged
@@ -10051,19 +10227,26 @@ window.__ModuleLoader__.load({
           if (phase !== null) phase('stats', 'skipped')
           return data
         } catch (caught) {
+          if (summarySeqRef.current !== seq || mountedRef.current !== true) return null
           if (phase !== null && summarySeqRef.current === seq) {
             phase(summaryDone ? 'stats' : 'summary', 'error')
             if (!summaryDone) phase('stats', 'skipped')
           }
           throw caught
         }
-      }, [base, showIgnored])
+      }, [base, showIgnored, repoRoot])
 
       const loadBranches = useCallback(async () => {
         const seq = branchesSeqRef.current + 1
         branchesSeqRef.current = seq
-        const data = await request('branches', base)
-        if (branchesSeqRef.current !== seq) return data
+        let data = null
+        try {
+          data = await request('branches', base)
+        } catch (caught) {
+          if (branchesSeqRef.current !== seq || mountedRef.current !== true) return null
+          throw caught
+        }
+        if (branchesSeqRef.current !== seq || mountedRef.current !== true) return null
         setBranches(data)
         remoteReadyRef.current = data !== null && Array.isArray(data.remotes) && data.remotes.length > 0
         return data
@@ -10089,8 +10272,14 @@ window.__ModuleLoader__.load({
         if (browseRev === '*') payload.allBranches = true
         else if (browseRev !== '') payload.rev = browseRev
         if (activePath !== undefined && activePath !== '') payload.path = activePath
-        const data = await request('log', payload)
-        if (commitsSeqRef.current !== seq) return data
+        let data = null
+        try {
+          data = await request('log', payload)
+        } catch (caught) {
+          if (commitsSeqRef.current !== seq || mountedRef.current !== true) return null
+          throw caught
+        }
+        if (commitsSeqRef.current !== seq || mountedRef.current !== true) return null
         setCommits((previous) => (skip === undefined || skip === 0 ? data.commits : previous.concat(data.commits)))
         setHasMore(data.hasMore)
         setCommitsLoaded(true)
@@ -10143,6 +10332,9 @@ window.__ModuleLoader__.load({
               try { return await loadCommits(0) } finally { if (phase !== null) phase('log', 'done') }
             })()
             const [summaryData, branchesData, page] = await Promise.all([loadSummary(phase), branchesWork, commitsWork])
+            /* Any arm superseded by a repo switch / newer request / unmount
+               returns null; nothing from that round may seed refs or caches. */
+            if (summaryData === null || branchesData === null || page === null) return
             /* Keep the poll's HEAD signature in step (v0.18.7): after an
                in-panel commit/checkout the next tick must not re-pull
                branches + history all over again. */
@@ -10163,6 +10355,10 @@ window.__ModuleLoader__.load({
           if (withFetch === true) setRefreshSpinning(false)
         }
       }, [guard, loadSummary, loadBranches, loadCommits, repoRoot, base, browseRev, beginTrace, tracePhase, endTrace])
+      /* Later-declared async callbacks (checkpoint restore/rewind) read the
+         latest refresh identity through this ref instead of closing over a
+         TDZ binding or a stale render. */
+      refreshRef.current = refresh
 
       /* Double-click a branch (or the HEAD row): browse its history. The merge
          anchor comes from the PREVIOUSLY browsed branch — 'merge-point' finds
@@ -10173,27 +10369,32 @@ window.__ModuleLoader__.load({
         const previous = lastBrowseRef.current
         if (previous === name) return
         lastBrowseRef.current = name
+        const seq = browseSeqRef.current + 1
+        browseSeqRef.current = seq
         setMergeAnchor(null)
         setBrowseRev(name)
         if (previous !== null) {
           try {
             const data = await request('merge-point', Object.assign({}, base, { from: previous, to: name }))
+            if (browseSeqRef.current !== seq || mountedRef.current !== true) return
             if (data !== null && typeof data === 'object' && typeof data.hash === 'string' && data.hash !== '') setMergeAnchor(data.hash)
           } catch (error) { void error }
         }
-      }, [base, request])
+      }, [base])
       /* The history scope control: '' = HEAD, '*' = every branch + remote,
          anything else = that branch. Changing it is a fresh view, not a filter
          over the rows already loaded, so the merge anchor from a previous
          double-click no longer applies either. */
       const setHistoryScope = useCallback((value) => {
         lastBrowseRef.current = null
+        browseSeqRef.current += 1
         setMergeAnchor(null)
         setBrowseRev(typeof value === 'string' ? value : '')
       }, [])
       /* A repository switch forgets the browsing context entirely. */
       useEffect(() => {
         lastBrowseRef.current = null
+        browseSeqRef.current += 1
         setBrowseRev('')
         setMergeAnchor(null)
       }, [repoRoot])
@@ -10246,7 +10447,10 @@ window.__ModuleLoader__.load({
           inFlight = true
           void (async () => {
             try {
-              const data = await loadSummary()
+              const data = await loadSummary(null, true)
+              /* A superseded / unmounted poll has no data to record: leave
+                 headRef alone and never fan out into branches/log reloads. */
+              if (data === null || data === undefined) return
               /* v0.18.7: the poll used to be summary-only, so commits and
                  checkouts made OUTSIDE the panel (terminal, another tool)
                  never reached the history and branch lists until a manual
@@ -10304,6 +10508,33 @@ window.__ModuleLoader__.load({
            repository again, recursively. */
         repoRootRef.current = path
         setRepoRoot(path)
+        /* Invalidate EVERY in-flight request tied to the previous repository:
+           detail, checkpoint files/list, git output, manual-open, branch
+           merge anchor and summary/branches/log refreshes. */
+        detailSeq.current += 1
+        summarySeqRef.current += 1
+        branchesSeqRef.current += 1
+        commitsSeqRef.current += 1
+        cpLoadSeqRef.current += 1
+        cpFilesEpochRef.current += 1
+        gitOutputSeqRef.current += 1
+        openManualSeqRef.current += 1
+        browseSeqRef.current += 1
+        panelStatsStampRef.current = ''
+        panelStatsAtRef.current = 0
+        panelStatsPayloadRef.current = null
+        /* Cross-repository selection leftovers were P0: a staged path from
+           repo A could be acted on in repo B via a same-named file. Clear all
+           selection / fold / browse state synchronously. */
+        pickOwnerRef.current = null
+        changeAnchor.current = null
+        setChangeSelection(new Set())
+        setPickedCommits(new Set())
+        setBranchPicks(new Set())
+        setFoldedDirs({})
+        lastBrowseRef.current = null
+        setBrowseRev('')
+        setMergeAnchor(null)
         /* Shared write: the composer status pill watches this store and
            follows, so both seats always name the same repository. */
         rememberRepoShared(sessionId, path)
@@ -10333,7 +10564,10 @@ window.__ModuleLoader__.load({
          remembered-manual list both know it. The host has already validated
          the path; a bad one rejects and stays as an inline picker error. */
       const openManualRepo = useCallback(async (path) => {
+        const seq = openManualSeqRef.current + 1
+        openManualSeqRef.current = seq
         const result = await request('openRepo', { path: path })
+        if (openManualSeqRef.current !== seq || mountedRef.current !== true) return null
         const row = result !== null && typeof result === 'object' ? result.repo : null
         if (row === null || typeof row.path !== 'string' || row.path === '') throw new Error('the host did not return a repository')
         setRepoState((state) => {
@@ -10570,14 +10804,19 @@ window.__ModuleLoader__.load({
       }, [repoRoot, diffContext, diffPath, props.ctx, scope, setNote, t])
 
       const selectCommit = useCallback(async (commit) => {
+        const run = detailSeq.current + 1
+        detailSeq.current = run
         setSelectedHash(commit.hash)
         setSelectedPath(null)
         resetDiff()
         setView('detail')
         setDetail(null)
         try {
-          setDetail(await request('commitDetail', Object.assign({}, base, { hash: commit.hash })))
+          const data = await request('commitDetail', Object.assign({}, base, { hash: commit.hash }))
+          if (detailSeq.current !== run || mountedRef.current !== true) return
+          setDetail(data)
         } catch (caught) {
+          if (detailSeq.current !== run || mountedRef.current !== true) return
           setErrorCode(null)
           setError(caught instanceof Error ? caught.message : String(caught))
         }
@@ -10591,6 +10830,7 @@ window.__ModuleLoader__.load({
         setView('history')
         setSelectedPath(null)
         resetDiff()
+        detailSeq.current += 1
       }, [resetDiff])
 
       const checkout = useCallback(async (entry) => {
@@ -10776,87 +11016,67 @@ window.__ModuleLoader__.load({
          worktree-dirty, which reopens the confirm with the destructive force
          wording). Busy is held by hand because refresh() has its own guard. */
       const createWorktree = async (draft) => {
-        setBusy(true)
-        setError(null)
-        setErrorCode(null)
-        try {
-          await request('worktreeAdd', Object.assign({}, base, draft))
-          setDialog(null)
-          pushToast({ text: fill(t('toast.worktreeAdded'), { path: draft.path }), icon: 'check', tone: 'ok' })
-          await refresh()
-          return null
-        } catch (caught) {
-          return caught instanceof Error ? caught.message : String(caught)
-        } finally {
-          setBusy(false)
-        }
+        let failure = null
+        await guard(async () => {
+          try {
+            await request('worktreeAdd', Object.assign({}, base, draft))
+            setDialog(null)
+            pushToast({ text: fill(t('toast.worktreeAdded'), { path: draft.path }), icon: 'check', tone: 'ok' })
+            await refresh()
+          } catch (caught) {
+            failure = caught instanceof Error ? caught.message : String(caught)
+          }
+        })
+        return failure
       }
       const removeWorktree = async (tree, force) => {
-        setBusy(true)
-        setError(null)
-        setErrorCode(null)
-        try {
-          await request('worktreeRemove', Object.assign({}, base, { path: tree.path, confirm: true, force: force === true }))
-          setDialog(null)
-          pushToast({ text: fill(t('toast.worktreeRemoved'), { path: tree.path }), icon: 'check', tone: 'ok' })
-          await refresh()
-          return null
-        } catch (caught) {
-          const message = caught instanceof Error ? caught.message : String(caught)
-          if (caught instanceof Error && caught.code === 'worktree-dirty' && force !== true) {
-            setDialog({ kind: 'worktreeRemove', tree: tree, force: true })
-            return message
+        let outcome = null
+        await guard(async () => {
+          try {
+            await request('worktreeRemove', Object.assign({}, base, { path: tree.path, confirm: true, force: force === true }))
+            setDialog(null)
+            pushToast({ text: fill(t('toast.worktreeRemoved'), { path: tree.path }), icon: 'check', tone: 'ok' })
+            await refresh()
+            outcome = null
+          } catch (caught) {
+            const message = caught instanceof Error ? caught.message : String(caught)
+            if (caught instanceof Error && caught.code === 'worktree-dirty' && force !== true) {
+              setDialog({ kind: 'worktreeRemove', tree: tree, force: true })
+              outcome = message
+              return
+            }
+            setDialog(null)
+            setErrorCode(null)
+            setError(message)
+            outcome = message
           }
-          setDialog(null)
-          setErrorCode(null)
-          setError(message)
-          return message
-        } finally {
-          setBusy(false)
-        }
+        })
+        return outcome
       }
       const pruneWorktrees = async () => {
-        setBusy(true)
-        setError(null)
-        setErrorCode(null)
-        try {
-          const data = await request('worktreePrune', Object.assign({}, base, { confirm: true }))
-          setDialog(null)
-          pushToast({ text: t('toast.worktreePruned'), icon: 'check', tone: 'ok' })
-          await refresh()
-          return data
-        } catch (caught) {
-          setDialog(null)
-          setErrorCode(null)
-          setError(caught instanceof Error ? caught.message : String(caught))
-          return null
-        } finally {
-          setBusy(false)
-        }
+        let outcome = null
+        await guard(async () => {
+          try {
+            const data = await request('worktreePrune', Object.assign({}, base, { confirm: true }))
+            setDialog(null)
+            pushToast({ text: t('toast.worktreePruned'), icon: 'check', tone: 'ok' })
+            await refresh()
+            outcome = data
+          } catch (caught) {
+            setDialog(null)
+            setErrorCode(null)
+            setError(caught instanceof Error ? caught.message : String(caught))
+            outcome = null
+          }
+        })
+        return outcome
       }
 
       /* Resolve the change selection against the CURRENT summary: paths move
          between groups on every stage/unstage, so the key ('group:path') is
          the only stable handle and the entry lookup must be fresh. */
       const changeSelectionGroups = () => {
-        const changes = summary === null ? null : summary.changes
-        const groups = { staged: [], other: [], tracked: [], untracked: [] }
-        if (changes === null) return groups
-        const byKey = new Map()
-        for (const entry of changes.staged) byKey.set('staged:' + entry.path, entry)
-        for (const entry of changes.unstaged) byKey.set('unstaged:' + entry.path, entry)
-        for (const entry of changes.untracked) byKey.set('untracked:' + entry.path, entry)
-        for (const entry of changes.conflicted) byKey.set('conflicted:' + entry.path, entry)
-        for (const key of changeSelection) {
-          const entry = byKey.get(key)
-          if (entry === undefined) continue
-          if (key.indexOf('staged:') === 0) groups.staged.push(entry.path)
-          else groups.other.push(entry.path)
-          // Conflicted rides the tracked lane, like the single-file discard does.
-          if (key.indexOf('untracked:') === 0) groups.untracked.push(entry.path)
-          else groups.tracked.push(entry.path)
-        }
-        return groups
+        return changeGroupsOf(summary === null ? null : summary.changes, changeSelection, undefined)
       }
       const bulkStageChanges = () => {
         const groups = changeSelectionGroups()
@@ -10883,35 +11103,7 @@ window.__ModuleLoader__.load({
          stageable but are left out of the bulk-discard set — the same rule as
          Discard All Changes. */
       const changeGroupsUnder = useCallback((folder) => {
-        const groups = { staged: [], other: [], tracked: [], untracked: [] }
-        if (summary === null) return groups
-        const matches = folder === '' || folder === undefined
-          ? () => true
-          : (entry) => entry.path === folder || entry.path.startsWith(folder + '/')
-        const add = (list, entryPath) => { if (list.indexOf(entryPath) < 0) list.push(entryPath) }
-        for (const entry of summary.changes.conflicted) {
-          if (matches(entry) === false) continue
-          /* A conflict needs an explicit resolution; "discard this folder" must
-             not resolve it silently, matching Discard All Changes. It stays
-             stageable because staging is how a conflict is marked resolved. */
-          add(groups.other, entry.path)
-        }
-        for (const entry of summary.changes.staged) {
-          if (matches(entry) === false) continue
-          add(groups.staged, entry.path)
-          add(groups.tracked, entry.path)
-        }
-        for (const entry of summary.changes.unstaged) {
-          if (matches(entry) === false) continue
-          add(groups.other, entry.path)
-          add(groups.tracked, entry.path)
-        }
-        for (const entry of summary.changes.untracked) {
-          if (matches(entry) === false) continue
-          add(groups.other, entry.path)
-          add(groups.untracked, entry.path)
-        }
-        return groups
+        return changeGroupsOf(summary === null ? null : summary.changes, null, folder === undefined ? '' : folder)
       }, [summary])
       const groupOfPath = useCallback((target) => {
         if (summary === null) return null
@@ -11391,7 +11583,7 @@ window.__ModuleLoader__.load({
           await run('commit', { message: value, paths: paths, amend: state.amend === true, signoff: state.sign === true })
           return
         }
-      }, [run])
+      }, [run, summary])
 
       /* ---------- toasts + undo ---------- */
 
@@ -11418,18 +11610,19 @@ window.__ModuleLoader__.load({
          toast. The quiet attempt deliberately bypasses guard(): the first
          refusal is a question, not an error banner. */
       const attemptBranchDelete = useCallback(async (payload) => {
-        setBusy(true)
-        setError(null)
-        setErrorCode(null)
-        try {
-          return { data: await request('branchDelete', Object.assign({}, base, payload)) }
-        } catch (caught) {
-          const failure = caught instanceof Error ? caught : new Error(String(caught))
-          return { error: failure }
-        } finally {
-          setBusy(false)
-        }
-      }, [base])
+        const outcome = await guard(async () => {
+          try {
+            return { data: await request('branchDelete', Object.assign({}, base, payload)) }
+          } catch (caught) {
+            const failure = caught instanceof Error ? caught : new Error(String(caught))
+            return { error: failure }
+          }
+        })
+        /* guard answers undefined only when its own work threw; the request
+           error above is converted to a value so the first refusal stays a
+           quiet question for the force-delete confirmation. */
+        return outcome === undefined ? { error: new Error('branch delete failed') } : outcome
+      }, [base, guard])
 
       const finishBranchDelete = useCallback(async (data, names) => {
         await refresh()
@@ -14331,7 +14524,7 @@ window.__ModuleLoader__.load({
       '.board-rw-point{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:none;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;transition:color .12s ease,background .12s ease}',
       '.board-rw-point:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}',
       '.board-rw-point:disabled{opacity:.5;cursor:default}',
-      '.board-rw-confirm{position:absolute;right:0;top:calc(100% + 6px);z-index:40;box-sizing:border-box;width:min(260px,78vw);padding:10px;border-radius:var(--dsw-radius-md,6px);border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1)));color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent,0 8px 22px rgba(0,0,0,.32));display:flex;flex-direction:column;gap:8px;text-align:left}',
+      '.board-rw-confirm{position:absolute;right:0;top:calc(100% + 6px);z-index:40;box-sizing:border-box;width:min(260px,78vw);padding:10px;border-radius:var(--dsw-radius-md,6px);border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent,0 8px 22px rgba(0,0,0,.32));display:flex;flex-direction:column;gap:8px;text-align:left}',
       '.board-rw-confirm-title{font-size:13px;font-weight:600;line-height:1.35}',
       '.board-rw-confirm-detail{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);white-space:normal}',
       '.board-rw-error{font-size:12px;line-height:1.5;color:var(--dsw-alias-state-error-primary);white-space:normal;overflow-wrap:anywhere}',

@@ -8,9 +8,12 @@
  */
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readdir, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, rm, stat, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { withShadowLock, normalizeLockPath } from './core.js'
+import { gitBinary, sanitizedGitEnv } from './git.js'
+import { pathExists, resolveInside, writeFileAtomic } from './fs-util.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -51,24 +54,6 @@ const DEFAULT_EXCLUDES = [
 ]
 
 let cachedGitAvailable = null
-const shadowLocks = new Map()
-
-function withShadowLock(shadowDir, work) {
-  const key = process.platform === 'win32' ? shadowDir.toLowerCase() : shadowDir
-  const previous = shadowLocks.get(key) || Promise.resolve()
-  const next = previous.then(work, work)
-  const settled = next.then(() => undefined, () => undefined)
-  shadowLocks.set(key, settled)
-  settled.then(() => {
-    if (shadowLocks.get(key) === settled) shadowLocks.delete(key)
-  })
-  return next
-}
-
-function normalizeWorkspaceKey(workspaceRoot) {
-  const resolved = path.resolve(workspaceRoot)
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
-}
 
 function toPosixPath(relPath) {
   return String(relPath).replace(/\\/g, '/')
@@ -89,26 +74,15 @@ function validateRelativePath(workspaceRoot, relPath) {
 }
 
 async function runShadowGit(args, options = {}) {
-  const env = options.env
-    ? { ...process.env, ...options.env }
-    : { ...process.env }
-  // Prevent ambient git variables from hijacking --git-dir / --work-tree.
-  delete env.GIT_DIR
-  delete env.GIT_WORK_TREE
-  if (!options.env || !Object.prototype.hasOwnProperty.call(options.env, 'GIT_INDEX_FILE')) {
-    delete env.GIT_INDEX_FILE
-  }
-  env.GIT_TERMINAL_PROMPT = '0'
-
   const execOpts = {
     cwd: options.cwd,
-    env,
+    env: sanitizedGitEnv(options.env),
     maxBuffer: GIT_MAX_BUFFER,
     timeout: options.timeoutMs || GIT_TIMEOUT_MS,
     windowsHide: true,
     encoding: options.encoding === 'buffer' ? 'buffer' : 'utf8',
   }
-  const { stdout } = await execFileAsync('git', args, execOpts)
+  const { stdout } = await execFileAsync(gitBinary(), args, execOpts)
   return stdout
 }
 
@@ -128,7 +102,7 @@ export async function isGitAvailable() {
 }
 
 export function shadowDirForWorkspace(shadowRoot, workspaceRoot) {
-  const key = normalizeWorkspaceKey(workspaceRoot)
+  const key = normalizeLockPath(workspaceRoot)
   const hash = createHash('sha256').update(key).digest('hex').slice(0, 24)
   return path.join(path.resolve(shadowRoot), `${hash}.git`)
 }
@@ -136,13 +110,7 @@ export function shadowDirForWorkspace(shadowRoot, workspaceRoot) {
 export async function ensureShadowRepo(shadowRoot, workspaceRoot) {
   const shadowDir = shadowDirForWorkspace(shadowRoot, workspaceRoot)
   const headFile = path.join(shadowDir, 'HEAD')
-  let exists = false
-  try {
-    await stat(headFile)
-    exists = true
-  } catch {
-    exists = false
-  }
+  const exists = await pathExists(headFile)
 
   if (!exists) {
     await mkdir(shadowDir, { recursive: true })
@@ -164,7 +132,7 @@ export async function ensureShadowRepo(shadowRoot, workspaceRoot) {
   const infoDir = path.join(shadowDir, 'info')
   await mkdir(infoDir, { recursive: true })
   const excludePath = path.join(infoDir, 'exclude')
-  await writeFile(excludePath, `${DEFAULT_EXCLUDES.join('\n')}\n`, 'utf8')
+  await writeFileAtomic(excludePath, `${DEFAULT_EXCLUDES.join('\n')}\n`, 'utf8')
 
   return shadowDir
 }
@@ -200,10 +168,10 @@ async function removeOversizedFromIndex(shadowDir, indexFile) {
     const oidsInput = `${slice.map((e) => e.oid).join('\n')}\n`
     const sizesOut = await new Promise((resolve, reject) => {
       const child = execFile(
-        'git',
+        gitBinary(),
         ['--git-dir', shadowDir, 'cat-file', '--batch-check=%(objectsize)'],
         {
-          env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+          env: sanitizedGitEnv(),
           maxBuffer: GIT_MAX_BUFFER,
           timeout: GIT_TIMEOUT_MS,
           windowsHide: true,
@@ -271,71 +239,79 @@ export async function captureSnapshot(shadowRoot, workspaceRoot, refName, messag
 
 export async function diffCommits(shadowRoot, workspaceRoot, fromCommit, toCommit) {
   const shadowDir = shadowDirForWorkspace(shadowRoot, workspaceRoot)
-  const raw = await runShadowGit([
-    '--git-dir', shadowDir,
-    'diff-tree', '-r', '--no-renames', '--name-status', '-z',
-    fromCommit, toCommit,
-  ])
-  if (!raw) return []
-  const tokens = raw.split('\0')
-  const result = []
-  for (let i = 0; i + 1 < tokens.length; i += 2) {
-    const status = tokens[i]
-    const filePath = tokens[i + 1]
-    if (!status || !filePath) continue
-    let change = 'modified'
-    if (status.startsWith('A')) change = 'added'
-    else if (status.startsWith('D')) change = 'deleted'
-    else change = 'modified'
-    result.push({ path: filePath, change })
-  }
-  return result
+  return withShadowLock(shadowDir, async () => {
+    const raw = await runShadowGit([
+      '--git-dir', shadowDir,
+      'diff-tree', '-r', '--no-renames', '--name-status', '-z',
+      fromCommit, toCommit,
+    ])
+    if (!raw) return []
+    const tokens = raw.split('\0')
+    const result = []
+    for (let i = 0; i + 1 < tokens.length; i += 2) {
+      const status = tokens[i]
+      const filePath = tokens[i + 1]
+      if (!status || !filePath) continue
+      let change = 'modified'
+      if (status.startsWith('A')) change = 'added'
+      else if (status.startsWith('D')) change = 'deleted'
+      else change = 'modified'
+      result.push({ path: filePath, change })
+    }
+    return result
+  })
 }
 
 export async function diffFilePatch(shadowRoot, workspaceRoot, fromCommit, toCommit, relPath) {
   const shadowDir = shadowDirForWorkspace(shadowRoot, workspaceRoot)
   const posix = toPosixPath(relPath).replace(/^\/+/, '')
-  const out = await runShadowGit([
-    '--git-dir', shadowDir,
-    'diff', '--no-color', '--no-ext-diff',
-    fromCommit, toCommit, '--', posix,
-  ])
-  return out
+  return withShadowLock(shadowDir, async () => {
+    const out = await runShadowGit([
+      '--git-dir', shadowDir,
+      'diff', '--no-color', '--no-ext-diff',
+      fromCommit, toCommit, '--', posix,
+    ])
+    return out
+  })
 }
 
 export async function readFileAtCommit(shadowRoot, workspaceRoot, commit, relPath) {
   const shadowDir = shadowDirForWorkspace(shadowRoot, workspaceRoot)
   const posix = toPosixPath(relPath).replace(/^\/+/, '')
-  try {
-    const buf = await runShadowGit(
-      ['--git-dir', shadowDir, 'show', `${commit}:${posix}`],
-      { encoding: 'buffer' },
-    )
-    return Buffer.isBuffer(buf) ? buf : Buffer.from(buf)
-  } catch {
-    return null
-  }
+  return withShadowLock(shadowDir, async () => {
+    try {
+      const buf = await runShadowGit(
+        ['--git-dir', shadowDir, 'show', `${commit}:${posix}`],
+        { encoding: 'buffer' },
+      )
+      return Buffer.isBuffer(buf) ? buf : Buffer.from(buf)
+    } catch {
+      return null
+    }
+  })
 }
 
 export async function restoreFilesFromCommit(shadowRoot, workspaceRoot, commit, paths) {
   const resolvedWorkspace = path.resolve(workspaceRoot)
   const list = Array.isArray(paths) ? paths : []
-  const restored = []
-
-  for (const item of list) {
-    const { posix, abs } = validateRelativePath(resolvedWorkspace, item)
-    const content = await readFileAtCommit(shadowRoot, resolvedWorkspace, commit, posix)
-    if (content !== null) {
-      await mkdir(path.dirname(abs), { recursive: true })
-      await writeFile(abs, content)
-    } else {
-      await unlink(abs).catch((err) => {
-        if (err && err.code !== 'ENOENT') throw err
-      })
+  const shadowDir = shadowDirForWorkspace(shadowRoot, resolvedWorkspace)
+  return withShadowLock(shadowDir, async () => {
+    const restored = []
+    for (const item of list) {
+      const { posix } = validateRelativePath(resolvedWorkspace, item)
+      const abs = await resolveInside(resolvedWorkspace, posix)
+      const content = await readFileAtCommit(shadowRoot, resolvedWorkspace, commit, posix)
+      if (content !== null) {
+        await writeFileAtomic(abs, content)
+      } else {
+        await unlink(abs).catch((err) => {
+          if (err && err.code !== 'ENOENT') throw err
+        })
+      }
+      restored.push(posix)
     }
-    restored.push(posix)
-  }
-  return restored
+    return restored
+  })
 }
 
 export async function deleteRef(shadowRoot, workspaceRoot, refName) {
@@ -360,6 +336,30 @@ export async function deleteWorkspaceShadow(shadowRoot, workspaceRoot) {
   return withShadowLock(shadowDir, async () => {
     await rm(shadowDir, { recursive: true, force: true })
   })
+}
+
+/**
+ * Delete every shadow repository under shadowRoot one by one, each under its
+ * own lock, so a clear-all never races an in-flight capture/diff/restore.
+ */
+export async function deleteAllWorkspaceShadows(shadowRoot) {
+  const resolvedRoot = path.resolve(shadowRoot)
+  let entries = []
+  try {
+    entries = await readdir(resolvedRoot, { withFileTypes: true })
+  } catch {
+    return 0
+  }
+  let removed = 0
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.endsWith('.git')) continue
+    const shadowDir = path.join(resolvedRoot, entry.name)
+    await withShadowLock(shadowDir, async () => {
+      await rm(shadowDir, { recursive: true, force: true })
+      removed += 1
+    })
+  }
+  return removed
 }
 
 export async function gcShadow(shadowRoot, workspaceRoot) {

@@ -3,6 +3,8 @@
  * write queue. No git process runs here; see ./git.js.
  */
 import path from 'node:path'
+import { createKeyedQueue, normalizeLockPath } from './queue.js'
+import { WRITE_METHODS } from './routes.js'
 
 /* ============================== errors ============================== */
 
@@ -62,30 +64,16 @@ function cwdOf(payload) {
  * a double click could still start two writers, and git dislikes concurrent
  * index writers — so the host serialises writes per repository.
  */
-const repoQueues = new Map()
+const repoQueue = createKeyedQueue({ normalizeKey: normalizeLockPath, reentrant: true })
+const shadowQueue = createKeyedQueue({ normalizeKey: normalizeLockPath, reentrant: true })
 
 function withRepoLock(key, work) {
-  const previous = repoQueues.get(key) === undefined ? Promise.resolve() : repoQueues.get(key)
-  const next = previous.then(work, work)
-  const settled = next.then(() => undefined, () => undefined)
-  repoQueues.set(key, settled)
-  settled.then(() => { if (repoQueues.get(key) === settled) repoQueues.delete(key) })
-  return next
+  return repoQueue.withKey(normalizeLockPath(key), work)
 }
 
-const WRITE_METHODS = new Set([
-  'stage', 'unstage', 'discard', 'gitignoreAdd', 'commit', 'checkout', 'branchCreate', 'branchRename', 'branch-upstream',
-  'branchDelete', 'worktreeAdd', 'worktreeRemove', 'worktreePrune', 'merge', 'mergeAbort', 'rebase', 'cherryPick', 'revert', 'reset', 'fetch', 'pull',
-  'push', 'stashPush', 'stashApply', 'stashDrop', 'stashClear', 'tagCreate', 'tagDelete', 'tagDeleteRemote', 'pushTags', 'clone', 'remoteAdd', 'remoteRemove', 'branchDeleteRemote', 'undoApply',
-  'conflictSave', 'conflictTake', 'conflictContinue', 'conflictAbort',
-  'rollbackToPoint', 'rollbackRestore',
-  'rollbackDelete', 'rollbackClear', 'rollbackRestoreFiles', 'rollbackConfigSet',
-  'repoInit', 'repoRemoveGit',
-])
-
-function normalizeLockPath(value) {
-  const resolved = path.resolve(value)
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+/** Serialize every reader/writer of one shadow-git repository. */
+function withShadowLock(shadowDir, work) {
+  return shadowQueue.withKey(normalizeLockPath(shadowDir), work)
 }
 
 function lockKeyOf(payload) {
@@ -128,6 +116,7 @@ export {
 
   requireRelativePath, optionalPaths, clampInt,
 
-  withRepoLock, WRITE_METHODS, lockKeyOf,
+  withRepoLock, withShadowLock, WRITE_METHODS, lockKeyOf,
+  createKeyedQueue, normalizeLockPath,
 
 }

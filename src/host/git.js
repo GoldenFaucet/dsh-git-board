@@ -8,7 +8,7 @@
 
 import { spawn } from 'node:child_process'
 
-import { realpathSync } from 'node:fs'
+import { realpath } from 'node:fs/promises'
 
 import path from 'node:path'
 
@@ -117,14 +117,39 @@ function gitBinary() {
  *  is honoured by git >= 2.31; the client still decodes quoted headers so an
  *  older git keeps working. A caller that already owns GIT_CONFIG_COUNT keeps
  *  its own configuration instead of having it overwritten here. */
-function gitEnv() {
-  const env = { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' }
+const AMBIENT_GIT_VARIABLES = [
+  'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_COMMON_DIR', 'GIT_NAMESPACE',
+  'GIT_PREFIX', 'GIT_SHALLOW_FILE', 'GIT_GRAFT_FILE',
+]
+
+/**
+ * Clean environment for every git child. Ambient repository-selection
+ * variables (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, ...) are removed so a
+ * host shell or hook cannot hijack the repository being operated on; callers
+ * that legitimately need one (shadow-git's GIT_INDEX_FILE) pass it via `extra`.
+ */
+function sanitizedGitEnv(extra) {
+  const env = { ...process.env }
+  for (const name of AMBIENT_GIT_VARIABLES) delete env[name]
+  env.GIT_OPTIONAL_LOCKS = '0'
+  env.GIT_TERMINAL_PROMPT = '0'
   if (process.env.GIT_CONFIG_COUNT === undefined) {
     env.GIT_CONFIG_COUNT = '1'
     env.GIT_CONFIG_KEY_0 = 'core.quotePath'
     env.GIT_CONFIG_VALUE_0 = 'false'
   }
+  if (extra !== undefined && extra !== null && typeof extra === 'object') {
+    for (const [name, value] of Object.entries(extra)) {
+      if (value === undefined || value === null) delete env[name]
+      else env[name] = String(value)
+    }
+  }
   return env
+}
+
+function gitEnv() {
+  return sanitizedGitEnv()
 }
 
 function runGit(cwd, args, options = {}) {
@@ -136,7 +161,7 @@ function runGit(cwd, args, options = {}) {
       child = spawn(gitBinary(), args, {
         cwd,
         windowsHide: true,
-        env: { ...gitEnv(), ...(options.env === undefined ? {} : options.env) },
+        env: sanitizedGitEnv(options.env),
       })
     } catch (error) {
       reject(new PanelError('git-missing', 'cannot start git: ' + messageOf(error), 500))
@@ -347,12 +372,15 @@ async function ignoredEntriesOf(root) {
   }
 }
 
-/** `git diff --numstat -z` -> Map(path -> { additions, deletions, binary }). */
-async function numstatOf(root, args) {
-  const result = await runGit(root, ['diff', '--numstat', '-z', ...args])
-  const map = new Map()
-  if (result.code !== 0) return map
-  const records = result.stdout.split('\u0000')
+/**
+ * Parse `git diff --numstat -z` (and `git show --numstat -z`) output.
+ * Returns entries `{ path, origPath?, additions, deletions, binary }` where
+ * `path` is always the post-rename destination and `origPath` the source of a
+ * rename/copy; the NUL-separated rename triple is consumed atomically.
+ */
+function parseNumstatZ(stdout) {
+  const records = String(stdout).split('\u0000')
+  const entries = []
   for (let index = 0; index < records.length; index += 1) {
     const record = records[index]
     if (record === '') continue
@@ -362,18 +390,32 @@ async function numstatOf(root, args) {
     const addRaw = record.slice(0, firstTab)
     const delRaw = record.slice(firstTab + 1, secondTab)
     let filePath = record.slice(secondTab + 1)
+    let origPath
     if (filePath === '') {
-      filePath = records[index + 1] === undefined ? '' : records[index + 1]
-      index += 1
-      const renamed = records[index + 1]
-      if (renamed !== undefined && renamed !== '') index += 1
+      origPath = records[index + 1]
+      filePath = records[index + 2]
+      index += 2
     }
+    if (typeof filePath !== 'string' || filePath === '') continue
     const binary = addRaw === '-' || delRaw === '-'
-    map.set(filePath, {
+    entries.push({
+      path: filePath,
+      ...(typeof origPath === 'string' && origPath !== '' ? { origPath } : {}),
       additions: binary ? 0 : Number.parseInt(addRaw, 10) || 0,
       deletions: binary ? 0 : Number.parseInt(delRaw, 10) || 0,
       binary,
     })
+  }
+  return entries
+}
+
+/** `git diff --numstat -z` -> Map(path -> { additions, deletions, binary }). */
+async function numstatOf(root, args) {
+  const result = await runGit(root, ['diff', '--numstat', '-z', ...args])
+  const map = new Map()
+  if (result.code !== 0) return map
+  for (const entry of parseNumstatZ(result.stdout)) {
+    map.set(entry.path, { additions: entry.additions, deletions: entry.deletions, binary: entry.binary })
   }
   return map
 }
@@ -425,11 +467,11 @@ async function stashCountOf(root) {
 }
 
 /** Same directory, tolerating a trailing slash and macOS /var vs /private/var. */
-function sameDirectory(left, right) {
+async function sameDirectory(left, right) {
   const one = path.resolve(String(left))
   const two = path.resolve(String(right))
   if (one === two) return true
-  try { return realpathSync(one) === realpathSync(two) } catch { return false }
+  try { return (await realpath(one)) === (await realpath(two)) } catch { return false }
 }
 
 /* `--porcelain -z` is the only parseable form: a path may contain spaces and
@@ -476,9 +518,10 @@ async function worktreesOf(root) {
     }
   }
   push()
+  const currentFlags = await Promise.all(trees.map((tree) => sameDirectory(tree.path, root)))
   return trees.map((tree, index) => Object.assign(tree, {
     primary: index === 0,
-    current: sameDirectory(tree.path, root),
+    current: currentFlags[index],
   }))
 }
 
@@ -515,11 +558,11 @@ export {
 
   MAX_DIFF_CHARS, NETWORK_TIMEOUT_MS, FIELD_SEP, RECORD_SEP, gitLog, GIT_LOG_MAX_ENTRIES,
 
-  gitBinary, runGit, git, gitFailure, activeGitCalls, diagnostics,
+  gitBinary, sanitizedGitEnv, runGit, git, gitFailure, activeGitCalls, diagnostics,
 
   repoRootOf, currentBranchOf, upstreamOf, aheadBehindOf,
 
-  parsePorcelain, classify, ignoredEntriesOf, numstatOf, decorate,
+  parsePorcelain, classify, ignoredEntriesOf, parseNumstatZ, numstatOf, decorate,
 
   parseLog, LOG_FORMAT, stashCountOf, sameDirectory, worktreesOf,
 

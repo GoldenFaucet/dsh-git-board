@@ -1,6 +1,7 @@
 /** dsh-git-board host: POST /dsh-git-board/api/<method> and its trust fence. */
 
-import { PanelError, badRequest, messageOf, WRITE_METHODS, withRepoLock, lockKeyOf } from './core.js'
+import { PanelError, badRequest, messageOf, withRepoLock, lockKeyOf } from './core.js'
+import { ROUTE_META } from './routes.js'
 
 import { summary, changes, stats, branches, log, me, mergePoint, commitDetail, diff, compare, gitLogs } from './read.js'
 
@@ -36,7 +37,7 @@ const ROUTE_PREFIX = '/dsh-git-board/api'
 
 
 
-const METHODS = {
+const HANDLERS = {
   version,
   diagnostics,
   'commit-message': commitMessage,
@@ -112,6 +113,25 @@ const METHODS = {
   rollbackRestoreFiles,
   rollbackConfigGet,
   rollbackConfigSet,
+}
+
+/**
+ * Route table: handler + write flag joined from the single metadata source in
+ * routes.js. Any handler without metadata (or metadata without a handler)
+ * fails at module load instead of silently bypassing the write queue.
+ */
+const ROUTES = {}
+for (const [method, meta] of Object.entries(ROUTE_META)) {
+  const handler = HANDLERS[method]
+  if (typeof handler !== 'function') {
+    throw new Error('dsh-git-board: route metadata has no handler for "' + method + '"')
+  }
+  ROUTES[method] = { handler, write: meta.write === true }
+}
+for (const method of Object.keys(HANDLERS)) {
+  if (Object.prototype.hasOwnProperty.call(ROUTES, method) === false) {
+    throw new Error('dsh-git-board: handler "' + method + '" is missing from routes.js metadata')
+  }
 }
 
 /* ============================== http plumbing ============================== */
@@ -270,16 +290,16 @@ async function handle(req, res) {
   }
   const pathname = new URL(req.url === undefined ? '/' : req.url, 'http://dsh.internal').pathname
   const method = pathname.startsWith(ROUTE_PREFIX + '/') ? pathname.slice(ROUTE_PREFIX.length + 1) : ''
-  const handler = Object.prototype.hasOwnProperty.call(METHODS, method) ? METHODS[method] : undefined
-  if (handler === undefined || method.includes('/')) {
+  const route = Object.prototype.hasOwnProperty.call(ROUTES, method) ? ROUTES[method] : undefined
+  if (route === undefined || method.includes('/')) {
     sendJson(res, 404, { ok: false, error: { code: 'not-found', message: 'unknown method "' + method + '"' } })
     return
   }
   try {
     const payload = await readJsonBody(req)
-    const data = WRITE_METHODS.has(method)
-      ? await withRepoLock(lockKeyOf(payload), () => handler(payload))
-      : await handler(payload)
+    const data = route.write
+      ? await withRepoLock(lockKeyOf(payload), () => route.handler(payload))
+      : await route.handler(payload)
     sendJson(res, 200, { ok: true, data: data })
   } catch (error) {
     if (error instanceof PanelError) {
@@ -291,4 +311,4 @@ async function handle(req, res) {
   }
 }
 
-export { ROUTE_PREFIX, handle }
+export { ROUTE_PREFIX, ROUTES, handle }

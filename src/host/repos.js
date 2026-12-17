@@ -1,12 +1,13 @@
 /** dsh-git-board host: repository discovery for the picker, plus git --version. */
 
-import { access, readdir, realpath } from 'node:fs/promises'
+import { readdir, realpath } from 'node:fs/promises'
 
 import path from 'node:path'
 
 import { PanelError, badRequest, cwdOf, requireAbsolute } from './core.js'
 
 import { runGit, originNameOf } from './git.js'
+import { pathExists } from './fs-util.js'
 
 
 
@@ -65,10 +66,6 @@ async function pathIdentity(value) {
   } catch {
     return key
   }
-}
-
-async function pathExists(target) {
-  try { await access(target); return true } catch { return false }
 }
 
 /** One repository row shipped to the client (`kind` drives the picker badge). */

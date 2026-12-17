@@ -2,13 +2,14 @@
 
 import { createHash } from 'node:crypto'
 
-import { access, lstat, mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir, unlink } from 'node:fs/promises'
 
 import path from 'node:path'
 
 import { PanelError, cwdOf, requireRef } from './core.js'
 
 import { git, repoRootOf, runGit } from './git.js'
+import { pathExists, writeFileAtomic } from './fs-util.js'
 
 
 
@@ -72,10 +73,6 @@ function hashOf(data) {
   return createHash('sha1').update(data).digest('hex')
 }
 
-async function pathExists(target) {
-  try { await access(target); return true } catch { return false }
-}
-
 /** Repo-relative POSIX path of a target, or null when it escapes the repo. */
 function relInside(root, target) {
   const rel = path.relative(root, target)
@@ -113,6 +110,9 @@ async function snapshotForUndo(root, paths) {
     }
     if (!stat.isFile()) return false
     if (files.length >= UNDO_MAX_FILES) return false
+    /* Refuse oversized files BEFORE reading: lstat.size is known up front, so
+       a multi-gigabyte file never gets loaded into memory just to be rejected. */
+    if (stat.size > UNDO_MAX_SNAPSHOT_BYTES - bytes) return false
     let data
     try { data = await readFile(target) } catch { return false }
     bytes += data.length
@@ -187,10 +187,23 @@ async function undoApply(payload) {
     /* Batch handles carry `branches: [{name, hash}]`; older single-branch
        handles only have `name`/`hash` — normalise both to one list. */
     const restores = Array.isArray(entry.branches) ? entry.branches : [{ name: entry.name, hash: entry.hash }]
+    /* Pre-check every target before creating anything, then roll back the
+       branches already recreated if a later creation fails. */
     for (const item of restores) {
       const exists = await runGit(root, ['show-ref', '--verify', '--quiet', 'refs/heads/' + item.name])
       if (exists.code === 0) throw new PanelError('undo-conflict', 'branch "' + item.name + '" already exists again', 409)
-      await git(root, ['branch', item.name, item.hash])
+    }
+    const created = []
+    try {
+      for (const item of restores) {
+        await git(root, ['branch', item.name, item.hash])
+        created.push(item.name)
+      }
+    } catch (error) {
+      for (const name of created.reverse()) {
+        try { await git(root, ['branch', '-D', name]) } catch { /* best effort rollback */ }
+      }
+      throw error
     }
   } else if (entry.kind === 'stash-drop') {
     await git(root, ['stash', 'store', '-m', 'dsh-git-board: restored ' + entry.label, entry.hash])
@@ -211,7 +224,7 @@ async function undoApply(payload) {
         continue
       }
       await mkdir(path.dirname(target), { recursive: true })
-      await writeFile(target, file.data)
+      await writeFileAtomic(target, file.data)
     }
   } else {
     throw new PanelError('undo-unsupported', 'this action cannot be undone', 500)

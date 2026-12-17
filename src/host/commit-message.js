@@ -64,6 +64,30 @@ async function collectCommitStream(stream, controller = null, timeouts = {}) {
   return { text: text, finish: finish, sawReasoning: sawReasoning }
 }
 
+/**
+ * Validate a collected model stream's terminal finish reason and return its
+ * text. Shared by commitMessage and callSessionLlm so the unfinished/error
+ * handling can never drift between the two callers; `wording` carries the
+ * endpoint-specific noun phrases used in the user-facing error messages.
+ */
+function finishTextOf(collected, route, wording) {
+  const finish = collected.finish
+  if (finish === null || finish === undefined) {
+    throw routeError(route, 'llm-no-finish', 'the model stream ended without a finish reason; treat the result as unknown, not as success')
+  }
+  if (finish.kind === 'error') throw routeError(route, 'llm-error', failureTextOf(finish.failure))
+  if (finish.kind === 'aborted') throw routeError(route, 'llm-aborted', 'the call was aborted: ' + failureTextOf(finish.failure))
+  if (finish.kind !== 'stop') {
+    /* The max-tokens + no-text + reasoning-delta shape is the exact signature
+       of issue #7: the budget (reasoning included) ran out mid-thought. */
+    if (finish.kind === 'max-tokens' && collected.text.trim() === '' && collected.sawReasoning === true) {
+      throw routeError(route, 'llm-unfinished', 'the model stopped with "max-tokens" before writing ' + wording.target + ': its reasoning spent the whole output budget; lower the reasoning effort in the plugin settings or pick a lighter model')
+    }
+    throw routeError(route, 'llm-unfinished', 'the model stopped with "' + String(finish.kind) + '"; ' + wording.incomplete)
+  }
+  return collected.text
+}
+
 /** The change set, trimmed to a budget the model can actually be asked about. */
 function commitInputOf(stagedPatch, unstagedPatch) {
   const patch = (stagedPatch === '' ? '' : stagedPatch) + (unstagedPatch === '' ? '' : (stagedPatch === '' ? '' : '\n') + unstagedPatch)
@@ -388,22 +412,8 @@ async function commitMessage(payload) {
     const collected = await collectCommitStream(commitServices.llm.stream(options), controller)
     /* An adapter failure is a terminal finish, not a throw: a missing check here
        would turn "the call failed" into "the model said nothing" (假成功). */
-    const finish = collected.finish
-    if (finish === null || finish === undefined) {
-      throw routeError(route, 'llm-no-finish', 'the model stream ended without a finish reason; treat the result as unknown, not as success')
-    }
-    if (finish.kind === 'error') throw routeError(route, 'llm-error', failureTextOf(finish.failure))
-    if (finish.kind === 'aborted') throw routeError(route, 'llm-aborted', 'the call was aborted: ' + failureTextOf(finish.failure))
-    if (finish.kind !== 'stop') {
-      /* The max-tokens + no-text + reasoning-delta shape is the exact signature
-         of issue #7: the budget (reasoning included) ran out mid-thought. Say
-         what happened and what to do, instead of a bare finish kind. */
-      if (finish.kind === 'max-tokens' && collected.text.trim() === '' && collected.sawReasoning === true) {
-        throw routeError(route, 'llm-unfinished', 'the model stopped with "max-tokens" before writing the message: its reasoning spent the whole output budget; lower the reasoning effort in the plugin settings or pick a lighter model')
-      }
-      throw routeError(route, 'llm-unfinished', 'the model stopped with "' + String(finish.kind) + '"; the message may be incomplete')
-    }
-    const message = cleanupCommitMessage(collected.text)
+    const rawMessage = finishTextOf(collected, route, { target: 'the message', incomplete: 'the message may be incomplete' })
+    const message = cleanupCommitMessage(rawMessage)
     if (message === '') throw routeError(route, 'empty-output', 'the model returned no text')
     return {
       message: message,
@@ -440,20 +450,9 @@ async function callSessionLlm(payload, request) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null
   if (controller !== null) options.signal = controller.signal
   const collected = await collectCommitStream(commitServices.llm.stream(options), controller)
-  const finish = collected.finish
-  if (finish === null || finish === undefined) {
-    throw routeError(route, 'llm-no-finish', 'the model stream ended without a finish reason; treat the result as unknown, not as success')
-  }
-  if (finish.kind === 'error') throw routeError(route, 'llm-error', failureTextOf(finish.failure))
-  if (finish.kind === 'aborted') throw routeError(route, 'llm-aborted', 'the call was aborted: ' + failureTextOf(finish.failure))
-  if (finish.kind !== 'stop') {
-    if (finish.kind === 'max-tokens' && collected.text.trim() === '' && collected.sawReasoning === true) {
-      throw routeError(route, 'llm-unfinished', 'the model stopped with "max-tokens" before writing a result: its reasoning spent the whole output budget; lower the reasoning effort in the plugin settings or pick a lighter model')
-    }
-    throw routeError(route, 'llm-unfinished', 'the model stopped with "' + String(finish.kind) + '"; the result may be incomplete')
-  }
+  const text = finishTextOf(collected, route, { target: 'a result', incomplete: 'the result may be incomplete' })
   return {
-    text: collected.text,
+    text: text,
     provider: route.provider,
     model: route.model,
     routeSource: route.source,

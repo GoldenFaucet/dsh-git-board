@@ -6,7 +6,7 @@ import { PanelError, badRequest, cwdOf, requireRef, requireRelativePath, clampIn
 
 import {
 
-  git, runGit, repoRootOf, parseLog, LOG_FORMAT, decorate, parsePorcelain, classify, numstatOf,
+  git, runGit, repoRootOf, parseLog, LOG_FORMAT, decorate, parsePorcelain, classify, numstatOf, parseNumstatZ,
 
   ignoredEntriesOf, stashCountOf, worktreesOf, currentBranchOf, upstreamOf,
 
@@ -154,7 +154,7 @@ async function branches(payload) {
     // without this the CURRENT branch was flagged as occupied by its own working
     // tree (reported on v0.3.11: main showed the marker while checked out here).
     // Only a SECOND working tree holding a branch blocks checking it out here.
-    if (sameDirectory(tree.path, root)) continue
+    if (await sameDirectory(tree.path, root)) continue
     busy.set(tree.branch, tree.path)
   }
   for (const record of out.split(RECORD_SEP)) {
@@ -264,32 +264,13 @@ async function commitDetail(payload) {
   const parts = metaOut.trim().split(FIELD_SEP)
   const parents = parts[2] === undefined || parts[2].trim() === '' ? [] : parts[2].trim().split(' ')
   const numstatOut = await git(root, ['show', '--numstat', '-z', '--format=', '-m', '--first-parent', hash])
-  const files = []
-  const records = numstatOut.split('\u0000')
-  for (let index = 0; index < records.length; index += 1) {
-    const record = records[index]
-    if (record === '') continue
-    const firstTab = record.indexOf('\t')
-    const secondTab = record.indexOf('\t', firstTab + 1)
-    if (firstTab < 0 || secondTab < 0) continue
-    let filePath = record.slice(secondTab + 1)
-    let origPath
-    if (filePath === '') {
-      origPath = records[index + 1]
-      filePath = records[index + 2]
-      index += 2
-    }
-    const addRaw = record.slice(0, firstTab)
-    const delRaw = record.slice(firstTab + 1, secondTab)
-    const binary = addRaw === '-' || delRaw === '-'
-    files.push({
-      path: filePath === undefined ? '' : filePath,
-      origPath: origPath === undefined || origPath === '' ? undefined : origPath,
-      additions: binary ? 0 : Number.parseInt(addRaw, 10) || 0,
-      deletions: binary ? 0 : Number.parseInt(delRaw, 10) || 0,
-      binary,
-    })
-  }
+  const files = parseNumstatZ(numstatOut).map((entry) => ({
+    path: entry.path,
+    origPath: entry.origPath,
+    additions: entry.additions,
+    deletions: entry.deletions,
+    binary: entry.binary,
+  }))
   return {
     hash: parts[0],
     shortHash: parts[1],
@@ -371,24 +352,7 @@ async function compare(payload) {
   const base = requireRef(payload.base, 'base')
   const head = requireRef(payload.head, 'head')
   const stat = await git(root, ['diff', '--numstat', '-z', base + '...' + head])
-  const files = []
-  const records = stat.split('\u0000')
-  for (let index = 0; index < records.length; index += 1) {
-    const record = records[index]
-    if (record === '') continue
-    const firstTab = record.indexOf('\t')
-    const secondTab = record.indexOf('\t', firstTab + 1)
-    if (firstTab < 0 || secondTab < 0) continue
-    const addRaw = record.slice(0, firstTab)
-    const delRaw = record.slice(firstTab + 1, secondTab)
-    const binary = addRaw === '-' || delRaw === '-'
-    files.push({
-      path: record.slice(secondTab + 1),
-      additions: binary ? 0 : Number.parseInt(addRaw, 10) || 0,
-      deletions: binary ? 0 : Number.parseInt(delRaw, 10) || 0,
-      binary,
-    })
-  }
+  const files = parseNumstatZ(stat)
   const logOut = await git(root, ['log', '--max-count=100', '--date-order', '--pretty=format:' + LOG_FORMAT, base + '..' + head])
   return { base, head, files, commits: parseLog(logOut) }
 }

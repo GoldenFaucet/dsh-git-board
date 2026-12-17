@@ -10,7 +10,7 @@
    `@deepseek-ai/schemastery` is resolved LAZILY: a static peer import would make
    the Loader silently skip the whole row when the package is not resolvable, so
    the failure degrades to an unvalidated Config instead. */
-import fs from 'node:fs'
+import { readFile, readdir, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
@@ -60,7 +60,7 @@ function stringEntryFromExports(exportsField) {
 }
 
 /** Candidate entry files for a package directory, preferring exports → module → main, then conventional files. */
-function packageEntryCandidates(pkgDir) {
+async function packageEntryCandidates(pkgDir) {
   const candidates = []
   const push = (value) => {
     if (typeof value !== 'string' || value.trim() === '') return
@@ -68,7 +68,7 @@ function packageEntryCandidates(pkgDir) {
     if (!candidates.includes(resolved)) candidates.push(resolved)
   }
   let pkg = null
-  try { pkg = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8')) } catch { pkg = null }
+  try { pkg = JSON.parse(await readFile(path.join(pkgDir, 'package.json'), 'utf8')) } catch { pkg = null }
   if (pkg !== null && typeof pkg === 'object') {
     if (pkg.exports !== undefined) push(stringEntryFromExports(pkg.exports))
     push(pkg.module)
@@ -82,10 +82,10 @@ function packageEntryCandidates(pkgDir) {
 
 /** Import the first existing entry of a package directory that yields a valid Schema. */
 async function importSchemaFromPackageDir(pkgDir) {
-  for (const entry of packageEntryCandidates(pkgDir)) {
-    let stat = null
-    try { stat = fs.statSync(entry) } catch { stat = null }
-    if (stat === null || !stat.isFile()) continue
+  for (const entry of await packageEntryCandidates(pkgDir)) {
+    let info = null
+    try { info = await stat(entry) } catch { info = null }
+    if (info === null || !info.isFile()) continue
     try {
       const mod = await import(pathToFileURL(entry).href)
       const schema = schemaFromModule(mod)
@@ -104,11 +104,11 @@ async function importSchemaEntry(entry) {
   if (target.startsWith('file:')) {
     try { target = fileURLToPath(target) } catch { return null }
   }
-  let stat = null
-  try { stat = fs.statSync(target) } catch { stat = null }
-  if (stat !== null && stat.isDirectory()) return importSchemaFromPackageDir(target)
+  let info = null
+  try { info = await stat(target) } catch { info = null }
+  if (info !== null && info.isDirectory()) return importSchemaFromPackageDir(target)
   if (path.basename(target) === 'package.json') return importSchemaFromPackageDir(path.dirname(target))
-  if (stat === null || !stat.isFile()) return null
+  if (info === null || !info.isFile()) return null
   try {
     const mod = await import(pathToFileURL(path.resolve(target)).href)
     return schemaFromModule(mod)
@@ -119,7 +119,7 @@ async function importSchemaEntry(entry) {
 }
 
 /** Resolve the real package entry from one base directory (createRequire first, direct node_modules probe second). */
-function packageEntriesFromDir(dir) {
+async function packageEntriesFromDir(dir) {
   const entries = []
   const push = (value) => {
     if (typeof value !== 'string' || value === '') return
@@ -132,15 +132,15 @@ function packageEntriesFromDir(dir) {
   }
   const pkgDir = path.join(dir, 'node_modules', '@deepseek-ai', 'schemastery')
   try {
-    if (fs.statSync(path.join(pkgDir, 'package.json')).isFile()) {
-      for (const entry of packageEntryCandidates(pkgDir)) push(entry)
+    if ((await stat(path.join(pkgDir, 'package.json'))).isFile()) {
+      for (const entry of await packageEntryCandidates(pkgDir)) push(entry)
     }
   } catch { /* no direct install under this base dir */ }
   return entries
 }
 
-/** Base directories worth probing: cwd, the entry script and 4 parents, DSH profiles. */
-function collectCandidateDirs() {
+/** Base directories worth probing: this module and 4 parents, the entry script and 4 parents, DSH profiles. */
+async function collectCandidateDirs() {
   const dirs = []
   const seen = new Set()
   const add = (dir) => {
@@ -152,7 +152,18 @@ function collectCandidateDirs() {
     seen.add(key)
     dirs.push(resolved)
   }
-  try { add(process.cwd()) } catch { /* cwd unavailable */ }
+  /* Deliberately no process.cwd() probe: a linked install must resolve its
+     schema relative to the plugin/host entry, never relative to an arbitrary
+     workspace the host happens to be launched in. */
+  try {
+    let current = path.dirname(fileURLToPath(import.meta.url))
+    for (let level = 0; level <= 4; level += 1) {
+      add(current)
+      const parent = path.dirname(current)
+      if (parent === current) break
+      current = parent
+    }
+  } catch { /* import.meta.url is not a usable path */ }
   try {
     if (typeof process.argv[1] === 'string' && process.argv[1] !== '') {
       let current = path.dirname(path.resolve(process.argv[1]))
@@ -169,11 +180,8 @@ function collectCandidateDirs() {
   const profilesDir = path.join(dshHome, 'profiles')
   add(path.join(profilesDir, 'desktop'))
   try {
-    for (const name of fs.readdirSync(profilesDir)) {
-      const full = path.join(profilesDir, name)
-      try {
-        if (fs.statSync(full).isDirectory()) add(full)
-      } catch { /* vanished or unreadable profile entry: skip */ }
+    for (const entry of await readdir(profilesDir, { withFileTypes: true })) {
+      if (entry.isDirectory()) add(path.join(profilesDir, entry.name))
     }
   } catch { /* profiles dir missing or unreadable: skip */ }
   return dirs
@@ -195,8 +203,8 @@ async function loadSchemastery() {
   }
 
   const tried = new Set()
-  for (const dir of collectCandidateDirs()) {
-    for (const entry of packageEntriesFromDir(dir)) {
+  for (const dir of await collectCandidateDirs()) {
+    for (const entry of await packageEntriesFromDir(dir)) {
       let key = entry
       if (!key.startsWith('file:')) {
         try { key = path.resolve(key) } catch { /* keep raw */ }

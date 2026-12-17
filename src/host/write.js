@@ -1,12 +1,12 @@
 /** dsh-git-board host: mutating methods. Every destructive one checks confirm. */
 
-import { access, appendFile, lstat, readFile, rm, stat } from 'node:fs/promises'
+import { appendFile, lstat, readFile, rm, stat } from 'node:fs/promises'
 
 import path from 'node:path'
 
 import {
 
-  PanelError, badRequest, cwdOf, requireAbsolute, requireRef, requireMessage,
+  PanelError, badRequest, messageOf, cwdOf, requireAbsolute, requireRef, requireMessage,
 
   optionalRevs, optionalPaths, requireRelativePath,
 
@@ -23,6 +23,7 @@ import {
 import { PROTECTED_BRANCHES, pushUndo, snapshotForUndo, snapshotState } from './undo.js'
 
 import { invalidateRepoScanCache } from './repos.js'
+import { pathExists } from './fs-util.js'
 
 
 
@@ -72,10 +73,6 @@ async function renameTargetsOf(root, paths) {
 /* Two spellings of one path on a case-insensitive filesystem share an inode.
    Deleting the destination of a case-only rename after the source came back
    would delete the restored file itself. */
-async function pathExists(target) {
-  try { await access(target); return true } catch { return false }
-}
-
 async function sameFile(left, right) {
   try {
     const a = await stat(left)
@@ -209,6 +206,9 @@ async function commit(payload) {
   const root = await repoRootOf(cwd, payload)
   const message = requireMessage(payload.message)
   const paths = (payload.paths === undefined || payload.paths === null) ? [] : optionalPaths(payload, 'paths')
+  /* Refuse an unconfirmed commit-and-push BEFORE any git mutation: the old
+     check ran after `git commit` had already created the commit. */
+  if (payload.push === true && payload.confirm !== true) throw badRequest('pushing requires confirm: true')
   if (paths.length > 0) await git(root, ['add', '-A', '--', ...paths])
   const args = ['commit', '-m', message]
   if (payload.amend === true) args.push('--amend')
@@ -218,10 +218,13 @@ async function commit(payload) {
   if (payload.push === true) {
     // Commit-and-push is one gesture in the panel, so the commit is published in
     // the same request. A failed push must not hide the commit that did land.
-    if (payload.confirm !== true) throw badRequest('pushing requires confirm: true')
-    const pushed = await runGit(root, ['push'])
-    result.pushed = pushed.code === 0
-    if (pushed.code !== 0) result.pushError = (pushed.stderr.trim() || pushed.stdout.trim() || 'push failed')
+    try {
+      await git(root, ['push'], { timeoutMs: NETWORK_TIMEOUT_MS })
+      result.pushed = true
+    } catch (error) {
+      result.pushed = false
+      result.pushError = messageOf(gitFailure('push', error))
+    }
   }
   return result
 }
@@ -271,7 +274,7 @@ async function worktreeAdd(payload) {
   const cwd = cwdOf(payload)
   const root = await repoRootOf(cwd, payload)
   const target = requireAbsolute(payload.path, 'path')
-  if (sameDirectory(target, root)) throw badRequest('path must differ from the current worktree')
+  if (await sameDirectory(target, root)) throw badRequest('path must differ from the current worktree')
   if (await pathExists(target)) throw new PanelError('worktree-exists', 'path already exists: ' + target, 409)
   const branch = requireRef(payload.branch, 'branch')
   const checked = await runGit(root, ['check-ref-format', '--branch', branch])
@@ -294,7 +297,10 @@ async function worktreeRemove(payload) {
   if (payload.confirm !== true) throw badRequest('removing a worktree requires confirm: true')
   const target = requireAbsolute(payload.path, 'path')
   const trees = await worktreesOf(root)
-  const tree = trees.find((entry) => sameDirectory(entry.path, target))
+  let tree
+  for (const entry of trees) {
+    if (await sameDirectory(entry.path, target)) { tree = entry; break }
+  }
   if (tree === undefined) throw new PanelError('worktree-missing', 'not a worktree of this repository: ' + target, 409)
   if (tree.current === true) throw new PanelError('protected-worktree', 'refusing to remove the worktree this panel is showing', 409)
   if (tree.primary === true) throw new PanelError('protected-worktree', 'refusing to remove the primary worktree', 409)
@@ -739,7 +745,7 @@ async function repoRemoveGit(payload) {
   const topResult = await runGit(target, ['rev-parse', '--show-toplevel'])
   if (topResult.code !== 0) throw new PanelError('not-a-repo', 'not a git repository: ' + target, 409)
   const top = topResult.stdout.trim()
-  if (top === '' || !sameDirectory(top, target)) {
+  if (top === '' || !(await sameDirectory(top, target))) {
     throw new PanelError('not-a-repo', 'path is not the root of a git repository: ' + target, 409)
   }
   const gitEntry = path.join(target, '.git')
